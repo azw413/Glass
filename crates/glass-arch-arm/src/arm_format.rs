@@ -1,9 +1,9 @@
 //! Lightweight pretty-printer for ARMv7 (A32) and Thumb (T32)
 //! decoded instructions.
 //!
-//! The upstream `armv8-encode` crate exposes ARMv7 instructions as
+//! The upstream `mcforge` crate exposes ARMv7 instructions as
 //! a typed `(mnemonic, operands)` pair where each operand is one
-//! of [`armv8_encode::isa::armv7::operand::DecodedOperand`] variants.
+//! of [`mcforge::isa::armv7::operand::DecodedOperand`] variants.
 //! This module turns that into a single human-readable line for the
 //! listing.
 //!
@@ -16,9 +16,9 @@
 //! (addressing modes, shifted-register notation, condition-code
 //! suffixes pulled out of the mnemonic) is a follow-up.
 
-use armv8_encode::isa::armv7::arm::sweep::ArmDecodedInstruction;
-use armv8_encode::isa::armv7::operand::{DecodedOperand, Register, RegisterClass};
-use armv8_encode::isa::armv7::sweep::ThumbDecodedInstruction;
+use mcforge::isa::armv7::arm::sweep::ArmDecodedInstruction;
+use mcforge::isa::armv7::operand::{DecodedOperand, Register, RegisterClass};
+use mcforge::isa::armv7::sweep::ThumbDecodedInstruction;
 
 pub fn format_arm(insn: &ArmDecodedInstruction) -> String {
     format_arm_with_symbols(insn, |_| None)
@@ -110,6 +110,10 @@ where
         // round-trips correctly because the OpaqueBits stays on
         // the DecodedInsn.
         DecodedOperand::OpaqueBits { .. } => None,
+        // mcforge marks the operand enum non-exhaustive. If a future
+        // variant appears, preserve its operand position rather than
+        // silently changing the operand count.
+        _ => Some("<operand>".to_string()),
     }
 }
 
@@ -122,6 +126,9 @@ fn register_name(r: &Register) -> String {
         (RegisterClass::S, n) => format!("s{n}"),
         (RegisterClass::D, n) => format!("d{n}"),
         (RegisterClass::Q, n) => format!("q{n}"),
+        // Future register banks added upstream have no established
+        // assembly spelling here; use a neutral placeholder.
+        (_, n) => format!("reg{n}"),
     }
 }
 

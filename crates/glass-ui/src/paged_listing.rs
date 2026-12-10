@@ -53,7 +53,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
-use armv8_encode::mc::InstructionInfo;
+use mcforge::mc::InstructionInfo;
 use glass_arch_arm::format as fmt;
 use gpui::SharedString;
 
@@ -213,7 +213,7 @@ impl PagedListing {
                 decoded
                     .as_ref()
                     .map(|i| {
-                        use armv8_encode::mc::InstructionInfo;
+                        use mcforge::mc::InstructionInfo;
                         i.control_flow().is_terminator()
                     })
                     .unwrap_or(false)
@@ -627,7 +627,7 @@ fn build_section_arrows(
             continue;
         };
         let Ok(insn) =
-            armv8_encode::isa::aarch64::decode_instruction(addr, word)
+            mcforge::isa::aarch64::decode_instruction(addr, word)
         else {
             continue;
         };
@@ -726,13 +726,13 @@ fn decode_for_prepass(
     text: &TextSectionBytes,
     insn_idx: u32,
 ) -> (bool, Option<u8>, bool, Option<u64>) {
-    use armv8_encode::isa::aarch64::{
+    use mcforge::isa::aarch64::{
         Aarch64Mnemonic, DecodedOperand, RegisterClass,
     };
     let Some((addr, _bytes, word)) = text.word_at(insn_idx as usize) else {
         return (false, None, false, None);
     };
-    let Ok(insn) = armv8_encode::isa::aarch64::decode_instruction(addr, word) else {
+    let Ok(insn) = mcforge::isa::aarch64::decode_instruction(addr, word) else {
         return (false, None, false, None);
     };
     let terminates = fmt::is_terminator(insn.mnemonic);
@@ -764,7 +764,7 @@ fn decoded_at(
         return p.get(insn_idx as usize).cloned();
     }
     let (addr, _bytes, word) = text.word_at(insn_idx as usize)?;
-    let insn = armv8_encode::isa::aarch64::decode_instruction(addr, word).ok()?;
+    let insn = mcforge::isa::aarch64::decode_instruction(addr, word).ok()?;
     Some(glass_arch_arm::DecodedInsn::Aarch64(insn))
 }
 
@@ -816,7 +816,7 @@ mod tests {
             base,
             bytes: Arc::new(bytes),
             precomputed: None,
-            arch: armv8_encode::container::Architecture::Aarch64,
+            arch: mcforge::container::Architecture::Aarch64,
         }
     }
 
@@ -873,7 +873,7 @@ mod tests {
             base: 0x1000,
             bytes: Arc::new(bytes),
             precomputed: None,
-            arch: armv8_encode::container::Architecture::Aarch64,
+            arch: mcforge::container::Architecture::Aarch64,
         };
         // A symbol wedged between two instructions (non-4-aligned).
         let p = PagedListing::new(text, syms(&[(0x1002, "between")]), empty_peek(), 4);
@@ -913,7 +913,7 @@ mod tests {
         //      sections) as a header → inflated row total.
         // Either makes `sum(page rows) != total_rows()` and panics the
         // renderer with an out-of-bounds page offset.
-        use armv8_encode::isa::x86::{disassemble_bytes, Bitness};
+        use mcforge::isa::x86::{disassemble_bytes, Bitness};
         let bytes = vec![
             0x48, 0x89, 0xd8, // mov rax, rbx            (3 bytes)
             0x48, 0x8d, 0x05, 0x00, 0x01, 0x00, 0x00, // lea rax,[rip+0x100] (7)
@@ -931,7 +931,7 @@ mod tests {
                 base,
                 bytes: Arc::new(bytes.clone()),
                 precomputed: Some(Arc::new(precomputed.clone())),
-                arch: armv8_encode::container::Architecture::X86_64,
+                arch: mcforge::container::Architecture::X86_64,
             };
             let mut sym_list = vec![(0x1000u64, "start")];
             if far_symbol {

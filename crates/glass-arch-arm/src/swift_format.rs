@@ -1,7 +1,7 @@
 //! Rendered text + typed-chunk row model for a Swift nominal type.
 //!
 //! Parallels [`crate::objc_format`] for the Objective-C side. Walks a
-//! [`SwiftType`] (from `armv8_encode::container`) and produces a
+//! [`SwiftType`] (from `mcforge::container`) and produces a
 //! sequence of rows the glass-ui Swift tab renders. Rows reuse the
 //! same `Chunk` / `ChunkKind` model as the listing, so vtable
 //! [`ChunkKind::Address`] chunks with `target: Some(addr)` become
@@ -12,7 +12,7 @@
 //! the fields and vtable entries at a glance, with addresses they can
 //! jump into".
 
-use armv8_encode::container::{SwiftType, SwiftTypeKind};
+use mcforge::container::{SwiftType, SwiftTypeKind};
 
 use crate::format::{Chunk, ChunkKind};
 use crate::symbol_map::demangle;
@@ -120,6 +120,9 @@ pub fn render_type(t: &SwiftType) -> Vec<SwiftRow> {
         SwiftTypeKind::Class => "class",
         SwiftTypeKind::Struct => "struct",
         SwiftTypeKind::Enum => "enum",
+        // Future Swift nominal kinds can still be displayed with a
+        // neutral keyword rather than failing to render the type.
+        _ => "type",
     };
     let header = vec![
         chunk(ChunkKind::Directive, kw),
@@ -210,7 +213,7 @@ fn chunk(kind: ChunkKind, s: &str) -> Chunk {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use armv8_encode::container::{SwiftField, SwiftVTableEntry};
+    use mcforge::container::{SwiftField, SwiftVTableEntry};
 
     fn mk_class() -> SwiftType {
         SwiftType {

@@ -1,7 +1,7 @@
 //! Rendered text + typed-chunk row model for an Objective-C class.
 //!
 //! Walks an [`ObjCClass`] / [`ObjCCategory`] (from
-//! `armv8_encode::container`) and produces a sequence of rows the
+//! `mcforge::container`) and produces a sequence of rows the
 //! glass-ui ObjC tab renders. Each row carries `Chunk`s in the same
 //! shape the disassembly listing uses, so `ChunkKind::Address`
 //! chunks with `target: Some(addr)` become clickable jump-to-listing
@@ -12,7 +12,7 @@
 //! methods and ivars at a glance, with addresses they can jump
 //! into".
 
-use armv8_encode::container::{ObjCCategory, ObjCClass, ObjCIvar, ObjCMethod, ObjCProperty};
+use mcforge::container::{ObjCCategory, ObjCClass, ObjCIvar, ObjCMethod, ObjCProperty};
 
 use crate::format::{Chunk, ChunkKind};
 use crate::symbol_map::demangle;

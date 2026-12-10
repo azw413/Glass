@@ -5,7 +5,7 @@
 //! entries; pulling it into a dedicated verb makes it scriptable.
 
 use anyhow::{Context, Result};
-use armv8_encode::container::{Section, SectionKind};
+use mcforge::container::{Section, SectionKind};
 use serde::Serialize;
 
 use crate::bundle::Bundle;

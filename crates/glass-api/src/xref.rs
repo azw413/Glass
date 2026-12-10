@@ -7,10 +7,10 @@
 //! for native, smali-line scanning for DEX.
 
 use anyhow::{Context, Result};
-use armv8_encode::isa::aarch64::{
+use glass_arch_arm::SymbolMap;
+use mcforge::isa::aarch64::{
     self, Aarch64Mnemonic, DecodedInstruction, DecodedOperand, RegisterClass,
 };
-use glass_arch_arm::SymbolMap;
 use serde::Serialize;
 use smali::smali_ops::{DexOp, MethodRef};
 use smali::types::SmaliOp;
@@ -182,10 +182,10 @@ impl Bundle {
 }
 
 fn collect_native_sites(
-    container: &armv8_encode::container::Container,
+    container: &mcforge::container::Container,
     target: u64,
 ) -> Vec<u64> {
-    use armv8_encode::container::SectionKind;
+    use mcforge::container::SectionKind;
     let mut sites = Vec::new();
     for section in &container.sections {
         if !matches!(section.kind, SectionKind::Text) {

@@ -493,7 +493,7 @@ enum Cmd {
     },
     /// Demangle a single symbol name (no bundle required).
     Demangle { name: String },
-    /// Linear-sweep disassembly of a text section.
+    /// Disassemble a text section.
     Disasm {
         path: PathBuf,
         /// Artifact label or hex-prefix of its id.
@@ -1116,7 +1116,7 @@ fn plt_probe(path: PathBuf) -> Result<()> {
     }
     // Group relocations by section name.
     use std::collections::HashMap;
-    let mut by_sec: HashMap<&str, Vec<&armv8_encode::container::Relocation>> =
+    let mut by_sec: HashMap<&str, Vec<&mcforge::container::Relocation>> =
         HashMap::new();
     for r in &c.relocations {
         let name = c.sections.get(r.section.0).map(|s| s.name.as_str()).unwrap_or("?");
@@ -1164,7 +1164,7 @@ fn dump_string_comments(
         .iter()
         .enumerate()
         .find(|(_, s)| {
-            matches!(s.kind, armv8_encode::container::SectionKind::Text)
+            matches!(s.kind, mcforge::container::SectionKind::Text)
                 && pick.map(|p| p == s.name).unwrap_or(true)
         })
         .ok_or_else(|| anyhow::anyhow!("no matching text section"))?;
@@ -1197,8 +1197,8 @@ fn dump_string_comments(
     let mut data_sections = Vec::new();
     let mut section_meta = Vec::new();
     for s in &bin.container.sections {
-        if matches!(s.kind, armv8_encode::container::SectionKind::Text)
-            || matches!(s.kind, armv8_encode::container::SectionKind::Debug)
+        if matches!(s.kind, mcforge::container::SectionKind::Text)
+            || matches!(s.kind, mcforge::container::SectionKind::Debug)
             || s.bytes.is_empty()
             || s.address == 0
         {

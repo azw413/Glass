@@ -1187,7 +1187,7 @@ pub fn patch(
                 // disasm verb, but here we can reach for the
                 // container's symbols directly through a one-off
                 // build. Cheaper alternative: just rely on
-                // armv8-encode's own decoder via a re-open after
+                // mcforge's own decoder via a re-open after
                 // staging. For v1 of the CLI verb we skip
                 // symbol resolution — users can pass hex.
                 let bytes_vec = glass_api::compile_insn_at(&insn_src, vaddr, None)?;

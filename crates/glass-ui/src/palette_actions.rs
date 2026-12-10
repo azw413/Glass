@@ -443,7 +443,7 @@ impl Shell {
         // architecture uniformly. Asm-grammar patterns may parse
         // as AArch64, ARMv7, or both — we compile against each
         // and only scan the artifacts that match.
-        use armv8_encode::container::Architecture;
+        use mcforge::container::Architecture;
         let atoms_per_arch: Vec<(Option<Architecture>, Vec<glass_api::Atom>)> =
             match self.palette_bin_grammar {
                 crate::BinaryGrammar::Bytes => match glass_api::parse_pattern(&pattern) {
@@ -539,7 +539,7 @@ impl Shell {
                 .precomputed
                 .as_ref()
                 .map(|v| {
-                    use armv8_encode::mc::InstructionInfo;
+                    use mcforge::mc::InstructionInfo;
                     v.iter().map(|i| i.address()).collect()
                 });
             scanned_sections += 1;
@@ -592,7 +592,7 @@ impl Shell {
                 // pass it through for signature consistency.
                 let preview = glass_api::build_preview(
                     false,
-                    armv8_encode::container::Architecture::Aarch64,
+                    mcforge::container::Architecture::Aarch64,
                     addr,
                     &bytes[start..abs_end.min(bytes.len())],
                 );

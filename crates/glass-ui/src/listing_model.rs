@@ -380,7 +380,7 @@ pub fn build_listing_rows_for_range_with_progress(
         }
 
         // Decode + format.
-        let decoded = armv8_encode::isa::aarch64::decode_instruction(addr, word).ok();
+        let decoded = mcforge::isa::aarch64::decode_instruction(addr, word).ok();
         let (mnemonic, mut operands, terminates, target_addr) = match &decoded {
             Some(insn) => {
                 let m = fmt::mnemonic_chunk(insn).text;
@@ -509,10 +509,10 @@ pub fn build_listing_rows_for_range_with_progress(
             if let Some(insn) = decoded.as_ref() {
                 if matches!(
                     insn.mnemonic,
-                    armv8_encode::isa::aarch64::Aarch64Mnemonic::Adr
+                    mcforge::isa::aarch64::Aarch64Mnemonic::Adr
                 ) {
                     resolved_addr = insn.operands.iter().find_map(|op| match op {
-                        armv8_encode::isa::aarch64::DecodedOperand::BranchTarget(a) => {
+                        mcforge::isa::aarch64::DecodedOperand::BranchTarget(a) => {
                             Some(*a)
                         }
                         _ => None,
@@ -616,7 +616,7 @@ pub fn build_listing_rows_for_range_with_progress(
         //     (matches the legacy `extract_add_with_imm` arm).
         //   - Any other write to Xd clears the origin slot.
         if let Some(insn) = decoded.as_ref() {
-            use armv8_encode::isa::aarch64::{Aarch64Mnemonic, DecodedOperand, RegisterClass};
+            use mcforge::isa::aarch64::{Aarch64Mnemonic, DecodedOperand, RegisterClass};
             let first_x = insn.operands.iter().find_map(|op| match op {
                 DecodedOperand::Register(r)
                     if matches!(r.class, RegisterClass::X | RegisterClass::XOrSp) =>
@@ -711,7 +711,7 @@ fn assign_arrows(rows: &mut [ListingRow]) {
             } else {
                 continue;
             };
-            let Ok(insn) = armv8_encode::isa::aarch64::decode_instruction(addr_of_row, word)
+            let Ok(insn) = mcforge::isa::aarch64::decode_instruction(addr_of_row, word)
             else {
                 continue;
             };
@@ -844,7 +844,7 @@ fn build_listing_rows_precomputed_range(
     end_insn: u32,
     rows: &mut Vec<ListingRow>,
 ) {
-    use armv8_encode::mc::InstructionInfo;
+    use mcforge::mc::InstructionInfo;
     let Some(precomputed) = text.precomputed.as_ref() else {
         return;
     };
@@ -1055,7 +1055,7 @@ fn assign_arrows_armv7(
     rows: &mut [ListingRow],
     precomputed: &[glass_arch_arm::DecodedInsn],
 ) {
-    use armv8_encode::mc::{ControlFlow, InstructionInfo};
+    use mcforge::mc::{ControlFlow, InstructionInfo};
     // address → row-index lookup; function ranges split at every
     // SymbolHeader (matches the AArch64 path's segmentation rule).
     let mut addr_to_row: std::collections::HashMap<u64, usize> =

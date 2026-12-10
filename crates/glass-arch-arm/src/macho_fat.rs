@@ -1,7 +1,7 @@
 //! Fat Mach-O thinning. Apple ships universal binaries with a small
 //! big-endian fat header followed by N `fat_arch` records pointing at
-//! per-architecture thin slices. `armv8-encode` only decodes thin
-//! arm64, so we slice the file ourselves before handing bytes off.
+//! per-architecture thin slices. Glass's mobile workflow prefers the
+//! arm64/arm64e slice, so we extract it before handing bytes off.
 
 use anyhow::{anyhow, Result};
 

@@ -160,17 +160,21 @@ glass demangle _ZN5glass4mainE
 ## Disassembly
 
 ### `disasm <path> --artifact <ref> [--section <name>] [--limit <n>]`
-Linear-sweep disassembly of a text section. When `--section` is
-omitted, picks the first text section in the artifact. Each row
-includes address, raw bytes, mnemonic, operands, the covering
-symbol (if any), and a resolved branch / ADRP / RIP-relative target
-comment.
+Disassembly of a text section. When `--section` is omitted, picks the
+first text section in the artifact. Each row includes address, raw
+bytes, mnemonic, operands, the covering symbol (if any), and a
+resolved branch / PC-relative target comment.
 
 Supported architectures: AArch64, ARMv7 (ARM + Thumb), and
-x86 / x86_64 (ELF, Mach-O, and PE/COFF containers). AArch64 and ARM
-decode fixed-width words; x86 is decoded as a variable-length stream.
-Architectures Glass can't decode are reported by `binary-info` and
-should be inspected with `sections` / the GUI hex viewer instead.
+x86 / x86_64 (ELF, Mach-O, and PE/COFF containers). AArch64 uses a
+fixed-width linear sweep and x86 uses a variable-length linear sweep.
+ARMv7 uses symbol-driven recursive descent instead: Thumb is
+variable-width and literal pools or jump tables can be interleaved
+with code, so only bytes reachable as instructions are returned;
+inline data and unreachable padding are omitted rather than
+mis-decoded. Architectures Glass can't decode are reported by
+`binary-info` and should be inspected with `sections` / the GUI hex
+viewer instead.
 
 ```sh
 glass disasm ./libfoo.so --artifact libfoo.so --section .text --limit 100
@@ -479,7 +483,9 @@ The pattern grammar dispatches on the target artifact's
 architecture: AArch64 artifacts (`arm64-v8a`, `arm64`) accept
 AArch64 syntax; ARMv7 artifacts (`armeabi-v7a`) accept ARMv7
 syntax. Thumb is tried first per instruction; ARM mode (A32) is
-the automatic fallback when no Thumb form matches.
+the automatic fallback when no Thumb form matches. x86 / x86_64
+artifacts do not have a typed-assembly grammar yet; use `bin-search`
+with a hex byte pattern for those.
 
 ```sh
 # every `mov w0, #N` site, whatever N is (AArch64)

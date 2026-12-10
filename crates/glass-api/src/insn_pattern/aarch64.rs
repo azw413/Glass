@@ -1,7 +1,7 @@
 //! AArch64 typed-assembly pattern compiler.
 //!
 //! Parses one or more `;`-separated AArch64 instructions and
-//! drives `armv8_encode::isa::aarch64::encode_instruction` after
+//! drives `mcforge::isa::aarch64::encode_instruction` after
 //! substituting placeholder values for wildcards. The wildcard
 //! grammar (`<*>`, `<W>`, `<X>`, `<imm>`, …) maps to bit ranges
 //! the opcode table exposes; bits a wildcard owns get cleared in
@@ -13,7 +13,7 @@
 //! live in `super::shared` and are shared with the ARMv7 path.
 
 use anyhow::{anyhow, Context, Result};
-use armv8_encode::isa::aarch64::{
+use mcforge::isa::aarch64::{
     self, iter_opcodes, Aarch64Mnemonic, Aarch64Opcode, AddressingMode, DecodedOperand,
     InstructionTemplate, MemoryOffset, MemoryOperand, Register, RegisterClass,
 };
@@ -114,7 +114,7 @@ fn compile_one(
     address: u64,
     symbol_lookup: Option<SymbolLookup>,
 ) -> Result<(u32, u32)> {
-    use armv8_encode::isa::aarch64::Aarch64Opnd;
+    use mcforge::isa::aarch64::Aarch64Opnd;
 
     let (mnem_str, rest) = split_mnemonic(s);
     let mnemonic = parse_mnemonic(mnem_str)?;
@@ -180,7 +180,7 @@ fn compile_one(
                 OperandToken::ResolvedSymbol(_) => {
                     // Symbols on a branch / PC-relative / ADRP
                     // slot are exactly what we want; reward.
-                    use armv8_encode::isa::aarch64::Aarch64Opnd::*;
+                    use mcforge::isa::aarch64::Aarch64Opnd::*;
                     if matches!(
                         kind,
                         AddrPcrel14 | AddrPcrel19 | AddrPcrel21 | AddrPcrel26
@@ -292,9 +292,9 @@ fn compile_one(
 /// immediate inside a different operand kind.
 fn wildcard_prefers_kind(
     w: WildcardKind,
-    k: armv8_encode::isa::aarch64::Aarch64Opnd,
+    k: mcforge::isa::aarch64::Aarch64Opnd,
 ) -> bool {
-    use armv8_encode::isa::aarch64::Aarch64Opnd::*;
+    use mcforge::isa::aarch64::Aarch64Opnd::*;
     match w {
         WildcardKind::Any => false,
         WildcardKind::Imm => matches!(
@@ -315,8 +315,8 @@ fn wildcard_prefers_kind(
 /// out — but it must satisfy the encoder so we get the right
 /// `word` to mask. Returns `Err(kind_name)` for slot kinds
 /// we can't synthesise a placeholder for.
-fn placeholder_for_kind(kind: armv8_encode::isa::aarch64::Aarch64Opnd) -> Result<DecodedOperand, &'static str> {
-    use armv8_encode::isa::aarch64::Aarch64Opnd::*;
+fn placeholder_for_kind(kind: mcforge::isa::aarch64::Aarch64Opnd) -> Result<DecodedOperand, &'static str> {
+    use mcforge::isa::aarch64::Aarch64Opnd::*;
     let x0 = Register { class: RegisterClass::X, index: 0 };
     let w0 = Register { class: RegisterClass::W, index: 0 };
     let sp = Register { class: RegisterClass::XOrSp, index: 31 };
@@ -388,10 +388,10 @@ enum OperandToken {
 /// the user typed a label into for whatever reason) gets a
 /// plain `Immediate` and the encoder validates from there.
 fn resolved_symbol_operand(
-    kind: armv8_encode::isa::aarch64::Aarch64Opnd,
+    kind: mcforge::isa::aarch64::Aarch64Opnd,
     abs: u64,
 ) -> DecodedOperand {
-    use armv8_encode::isa::aarch64::Aarch64Opnd::*;
+    use mcforge::isa::aarch64::Aarch64Opnd::*;
     match kind {
         AddrPcrel14 | AddrPcrel19 | AddrPcrel21 | AddrPcrel26 => {
             DecodedOperand::BranchTarget(abs)

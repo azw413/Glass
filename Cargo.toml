@@ -66,17 +66,12 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("cargo-cli
 
 [workspace.dependencies]
 # Disassembly + binary loading (handles ELF + Mach-O + PE/COFF internally
-# via `object`). Provides the x86/x86_64 ISA (backed by iced-x86) and
-# PE/COFF container support on top of the AArch64/ARMv7 backends.
-armv8-encode = { git = "https://github.com/azw413/armv8-encode", rev = "d5890af568ec9688e39b4485c51e49d2e5b5d592" }
-# x86/x86_64 decode + encode. armv8-encode wraps this internally but does
-# not re-export it; glass-arch-arm needs it directly to introspect the
-# `iced_x86::Instruction` carried by `X86DecodedInstruction` (operands,
-# branch targets, RIP-relative addresses). Keep the version + feature set
-# in lockstep with armv8-encode's own pin to avoid a duplicate build.
-iced-x86 = { version = "1.21", default-features = false, features = ["decoder", "encoder", "block_encoder", "instr_info", "intel", "std"] }
+# via `object`). Provides the x86/x86_64 ISA and PE/COFF container support
+# on top of the AArch64/ARMv7 backends. Since 0.5.0 the x86 decoded-
+# instruction facade encapsulates iced-x86, so Glass does not depend on it.
+mcforge = "=0.5.0"
 # Android: APK / DEX / smali. GPL-3.0-only — propagates to the whole workspace.
-smali = { git = "https://github.com/azw413/smali" }
+smali = "=0.7.0"
 # UI framework. gpui is publish=false so git-dep only. Pinned to a Zed
 # commit known to compile cleanly — bump deliberately, not on a whim.
 gpui = { git = "https://github.com/zed-industries/zed", rev = "700b0b5de6b1101fbe699f714888d1b68680cb0f" }

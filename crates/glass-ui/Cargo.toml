@@ -18,7 +18,7 @@ glass-arch-dex.workspace = true
 glass-mobile.workspace = true
 glass-device.workspace = true
 glass-frida.workspace = true
-armv8-encode.workspace = true
+mcforge.workspace = true
 smali.workspace = true
 blake3 = { version = "1", features = ["rayon"] }
 parking_lot.workspace = true

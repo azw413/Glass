@@ -18,7 +18,7 @@
 //! without a follow-up call.
 
 use anyhow::{anyhow, Context, Result};
-use armv8_encode::isa::aarch64;
+use mcforge::isa::aarch64;
 use serde::Serialize;
 
 use crate::bundle::Bundle;
@@ -256,7 +256,7 @@ impl Bundle {
             // BSS, Debug, and zero-base sections so we don't
             // spend time on file padding or DWARF blobs at
             // synthetic addresses.
-            use armv8_encode::container::SectionKind;
+            use mcforge::container::SectionKind;
             match section.kind {
                 SectionKind::Bss | SectionKind::Debug => continue,
                 _ => {}
@@ -307,11 +307,11 @@ impl Bundle {
 /// the fallback is the first 8 bytes as space-separated hex.
 pub fn build_preview(
     is_text: bool,
-    arch: armv8_encode::container::Architecture,
+    arch: mcforge::container::Architecture,
     addr: u64,
     bytes: &[u8],
 ) -> String {
-    use armv8_encode::container::Architecture;
+    use mcforge::container::Architecture;
     if is_text {
         match arch {
             Architecture::Aarch64 => {
@@ -330,6 +330,9 @@ pub fn build_preview(
                 }
             }
             Architecture::Other => {}
+            // Future architectures have no ISA-specific preview yet;
+            // fall through to the hex preview below.
+            _ => {}
         }
     }
     bytes
@@ -347,11 +350,11 @@ pub fn build_preview(
 /// `bytes` at `addr` in the architecture's decode width. Falls back to
 /// `None` (caller emits hex) when the slice doesn't decode cleanly.
 fn build_preview_x86(
-    arch: armv8_encode::container::Architecture,
+    arch: mcforge::container::Architecture,
     addr: u64,
     bytes: &[u8],
 ) -> Option<String> {
-    use armv8_encode::isa::x86;
+    use mcforge::isa::x86;
     let bitness = x86::bitness_for_architecture(arch)?;
     let decoded = x86::disassemble_bytes(addr, bytes, bitness).ok()?;
     if decoded.is_empty() {
@@ -395,7 +398,7 @@ fn build_preview_aarch64(addr: u64, bytes: &[u8]) -> Option<String> {
 /// width; ARM-mode steps in fixed 4-byte units. Falls back to
 /// `None` on the first decode failure so the caller can emit hex.
 fn build_preview_armv7(addr: u64, bytes: &[u8]) -> Option<String> {
-    use armv8_encode::isa::armv7;
+    use mcforge::isa::armv7;
     let thumb = addr & 1 == 1;
     let base_addr = addr & !1u64;
     let mut parts: Vec<String> = Vec::new();

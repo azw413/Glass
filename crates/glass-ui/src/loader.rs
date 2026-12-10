@@ -132,9 +132,9 @@ fn snapshot_apk_with_progress(
             aid.clone(),
             glass_arch_arm::SymbolMap::build(&lib.binary.container),
         );
-        // armv8-encode parses the container regardless of architecture
-        // and Glass produces typed listings for both AArch64 and ARMv7.
-        // Anything else (x86_64, …) we register every section —
+        // mcforge parses the container regardless of architecture and
+        // Glass produces typed listings for AArch64, ARMv7, and x86.
+        // Unsupported future architectures register every section —
         // including text — as data so the UI routes clicks to the hex
         // view instead.
         let arch = lib.binary.container.architecture;
@@ -144,9 +144,9 @@ fn snapshot_apk_with_progress(
             .map(|sm| sm.iter().map(|s| s.address).collect())
             .unwrap_or_default();
         for (sec_idx, sec) in lib.binary.container.sections.iter().enumerate() {
-            let kind = NativeSectionKind::from_armv8(sec.kind);
+            let kind = NativeSectionKind::from_container(sec.kind);
             let is_text =
-                matches!(sec.kind, armv8_encode::container::SectionKind::Text);
+                matches!(sec.kind, mcforge::container::SectionKind::Text);
             if listable && is_text {
                 // Pre-compute the ARMv7 disassembly when we have one.
                 let symbol_addrs: Vec<u64> = symbol_addresses_all
@@ -310,9 +310,8 @@ fn snapshot_apk_with_progress(
             // ELF variants split text across `.text.startup` etc. —
             // we surface them all as siblings under the lib.
             //
-            // For non-ARM-family libs (x86_64, …) we can't disassemble
-            // through armv8-encode. Emit Hex leaves so clicking takes
-            // the user to the raw byte view instead.
+            // For architectures outside the decode facade, emit Hex
+            // leaves so clicking takes the user to the raw byte view.
             let overview_id = LeafId(bodies.len());
             bodies.push(SharedString::from("")); // SectionMap renders its own body
             origins.push(SharedString::from(format!("lib/{}", lib.abi)));
@@ -324,7 +323,7 @@ fn snapshot_apk_with_progress(
                 leaf_id: overview_id,
             }];
             for sec in &lib.binary.container.sections {
-                if !matches!(sec.kind, armv8_encode::container::SectionKind::Text) {
+                if !matches!(sec.kind, mcforge::container::SectionKind::Text) {
                     continue;
                 }
                 let leaf_id = LeafId(bodies.len());
@@ -525,7 +524,7 @@ fn snapshot_ipa_with_progress(
     // Helper to register one native artifact (main exec or framework
     // binary). Returns its ArtifactId and a Group node summarising it.
     let mut register_artifact = |bytes: &[u8],
-                                 container: &armv8_encode::container::Container,
+                                 container: &mcforge::container::Container,
                                  display_name: String,
                                  origin: String|
      -> (glass_db::ArtifactId, Node) {
@@ -541,9 +540,9 @@ fn snapshot_ipa_with_progress(
             .map(|sm| sm.iter().map(|s| s.address).collect())
             .unwrap_or_default();
         for (sec_idx, sec) in container.sections.iter().enumerate() {
-            let kind = NativeSectionKind::from_armv8(sec.kind);
+            let kind = NativeSectionKind::from_container(sec.kind);
             let is_text =
-                matches!(sec.kind, armv8_encode::container::SectionKind::Text);
+                matches!(sec.kind, mcforge::container::SectionKind::Text);
             if listable && is_text {
                 let symbol_addrs: Vec<u64> = symbol_addresses_all
                     .iter()
@@ -588,7 +587,7 @@ fn snapshot_ipa_with_progress(
             leaf_id: overview_id,
         }];
         for sec in &container.sections {
-            if !matches!(sec.kind, armv8_encode::container::SectionKind::Text) {
+            if !matches!(sec.kind, mcforge::container::SectionKind::Text) {
                 continue;
             }
             let leaf_id = LeafId(bodies.len());
@@ -617,7 +616,7 @@ fn snapshot_ipa_with_progress(
         // at a precomputed `Vec<ObjCRow>` cached in `objc_classes`
         // so the tab renderer doesn't re-parse on every paint.
         if let Some(image) = container.macho_image.as_ref() {
-            if let Ok(meta) = armv8_encode::container::read_objc_metadata(image) {
+            if let Ok(meta) = mcforge::container::read_objc_metadata(image) {
                 let mut objc_children: Vec<Node> = Vec::new();
                 for class in &meta.classes {
                     let id = LeafId(bodies.len());
@@ -692,7 +691,7 @@ fn snapshot_ipa_with_progress(
             // nominal type under a "Swift" subgroup. Each leaf
             // points at a precomputed `Vec<SwiftRow>` cached in
             // `swift_types` so the tab renderer doesn't reparse.
-            if let Ok(meta) = armv8_encode::container::read_swift_metadata(image) {
+            if let Ok(meta) = mcforge::container::read_swift_metadata(image) {
                 let mut swift_children: Vec<Node> = Vec::new();
                 for t in &meta.types {
                     let id = LeafId(bodies.len());
@@ -959,19 +958,22 @@ fn build_method_call_index(
 }
 
 /// Short tag for non-AArch64 architectures, shown in the tree label.
-fn arch_label(arch: armv8_encode::container::Architecture) -> &'static str {
-    use armv8_encode::container::Architecture as A;
+fn arch_label(arch: mcforge::container::Architecture) -> &'static str {
+    use mcforge::container::Architecture as A;
     match arch {
         A::Aarch64 => "arm64",
         A::Arm => "arm32",
         A::X86_64 => "x86_64",
         A::X86 => "x86",
         A::Other => "other",
+        // Future architectures get the same neutral label rather than
+        // rejecting an otherwise inspectable binary.
+        _ => "other",
     }
 }
 
 /// Snapshot section metadata for a native artifact into a UI-friendly form.
-fn build_section_info(container: &armv8_encode::container::Container) -> Vec<SectionInfo> {
+fn build_section_info(container: &mcforge::container::Container) -> Vec<SectionInfo> {
     // Total on-disk + bss size across all sections — we draw the bar
     // proportional to size rather than file offset because Mach-O segments
     // and ELF sections have very different on-disk vs. virtual extents.
@@ -985,7 +987,7 @@ fn build_section_info(container: &armv8_encode::container::Container) -> Vec<Sec
             name: SharedString::from(s.name.clone()),
             address: s.address,
             size: s.size,
-            kind: NativeSectionKind::from_armv8(s.kind),
+            kind: NativeSectionKind::from_container(s.kind),
             fraction: if total == 0 {
                 0.
             } else {
@@ -1024,8 +1026,8 @@ fn shannon_entropy(bytes: &[u8]) -> f32 {
 /// True for architectures Glass can produce a typed listing for.
 /// Mirrors `glass_arch_arm::disassemble_function_at` — AArch64, ARM
 /// (ARM-mode + Thumb ARMv7), and x86/x86_64.
-fn is_listable(arch: armv8_encode::container::Architecture) -> bool {
-    use armv8_encode::container::Architecture as A;
+fn is_listable(arch: mcforge::container::Architecture) -> bool {
+    use mcforge::container::Architecture as A;
     matches!(arch, A::Aarch64 | A::Arm | A::X86_64 | A::X86)
 }
 
@@ -1037,7 +1039,7 @@ fn is_listable(arch: armv8_encode::container::Architecture) -> bool {
 /// For AArch64 the precomputed slot is left empty — the listing
 /// path keeps its current behavior.
 fn build_text_section_bytes(
-    container: &armv8_encode::container::Container,
+    container: &mcforge::container::Container,
     section_index: usize,
     symbol_addresses: &[u64],
 ) -> TextSectionBytes {
@@ -1047,9 +1049,9 @@ fn build_text_section_bytes(
     // doesn't try to decode fixed 4-byte chunks. AArch64 decodes on
     // demand and leaves the slot empty.
     let precomputed = match container.architecture {
-        armv8_encode::container::Architecture::Arm
-        | armv8_encode::container::Architecture::X86_64
-        | armv8_encode::container::Architecture::X86 => {
+        mcforge::container::Architecture::Arm
+        | mcforge::container::Architecture::X86_64
+        | mcforge::container::Architecture::X86 => {
             glass_arch_arm::precompute_section_insns(
                 container,
                 section_index,
@@ -1103,12 +1105,12 @@ pub fn snapshot_arm64(bin: Arm64Binary) -> Result<LoadedBundle> {
         .map(|sm| sm.iter().map(|s| s.address).collect())
         .unwrap_or_default();
     for (sec_idx, sec) in bin.container.sections.iter().enumerate() {
-        let kind = NativeSectionKind::from_armv8(sec.kind);
-        let is_text = matches!(sec.kind, armv8_encode::container::SectionKind::Text);
+        let kind = NativeSectionKind::from_container(sec.kind);
+        let is_text = matches!(sec.kind, mcforge::container::SectionKind::Text);
         // Only register as a disassemblable text section when the
-        // architecture is one we can decode (AArch64 / ARMv7). For
-        // other arches (x86_64, …) the text bytes go in as data so
-        // the hex view can render them — mirrors the APK/IPA loaders.
+        // architecture is one we can decode. For unsupported arches
+        // the text bytes go in as data so the hex view can render
+        // them — mirrors the APK/IPA loaders.
         if listable && is_text {
             let symbol_addrs: Vec<u64> = symbol_addrs_all
                 .iter()
@@ -1158,15 +1160,15 @@ pub fn snapshot_arm64(bin: Arm64Binary) -> Result<LoadedBundle> {
     });
     let _ = body; // legacy: built earlier; no longer used now that Listing reads from text_sections
     for sec in &bin.container.sections {
-        if !matches!(sec.kind, armv8_encode::container::SectionKind::Text) {
+        if !matches!(sec.kind, mcforge::container::SectionKind::Text) {
             continue;
         }
         let leaf_id = LeafId(bodies.len());
         bodies.push(SharedString::from(""));
         origins.push(origin.clone());
         labels_v.push(SharedString::from(sec.name.clone()));
-        // Disassemble only the arches we can decode; route the rest
-        // (x86_64, …) to the hex view over the same section bytes.
+        // Disassemble only the arches we can decode; route unsupported
+        // architectures to the hex view over the same section bytes.
         if listable {
             kinds_v.push(LeafKind::Listing {
                 artifact: aid.clone(),
@@ -1197,7 +1199,7 @@ pub fn snapshot_arm64(bin: Arm64Binary) -> Result<LoadedBundle> {
         Arc<Vec<glass_arch_arm::swift_format::SwiftRow>>,
     > = std::collections::HashMap::new();
     if let Some(image) = bin.container.macho_image.as_ref() {
-        if let Ok(meta) = armv8_encode::container::read_objc_metadata(image) {
+        if let Ok(meta) = mcforge::container::read_objc_metadata(image) {
             let mut objc_children: Vec<Node> = Vec::new();
             for class in &meta.classes {
                 let id = LeafId(bodies.len());
@@ -1261,7 +1263,7 @@ pub fn snapshot_arm64(bin: Arm64Binary) -> Result<LoadedBundle> {
         // Swift type tree — same shape as the IPA loader's Swift
         // block. Walks `__swift5_types` and emits one leaf per
         // nominal type.
-        if let Ok(meta) = armv8_encode::container::read_swift_metadata(image) {
+        if let Ok(meta) = mcforge::container::read_swift_metadata(image) {
             let mut swift_children: Vec<Node> = Vec::new();
             for t in &meta.types {
                 let id = LeafId(bodies.len());

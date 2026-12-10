@@ -12,8 +12,8 @@
 
 use std::collections::BTreeMap;
 
-use armv8_encode::container::Container;
 use gimli::{BaseAddresses, CieOrFde, EhFrame, LittleEndian, UnwindSection};
+use mcforge::container::Container;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SymbolKind {
@@ -89,8 +89,8 @@ impl SymbolMap {
         // (1) Symbol table — highest priority.
         for sym in container.defined_symbols() {
             let kind = match sym.kind {
-                armv8_encode::container::SymbolKind::Function => SymbolKind::Function,
-                armv8_encode::container::SymbolKind::Object => SymbolKind::Object,
+                mcforge::container::SymbolKind::Function => SymbolKind::Function,
+                mcforge::container::SymbolKind::Object => SymbolKind::Object,
                 _ => SymbolKind::Other,
             };
             // Filter to "code-shaped" entries — skip section/file
@@ -148,7 +148,7 @@ impl SymbolMap {
         }
 
         // (4) Synthetic `<name>@plt` entries for every PLT stub. ELF
-        // PLT slots are not in the static symbol table; armv8-encode
+        // PLT slots are not in the static symbol table; mcforge
         // already pairs each undefined `.dynsym` entry with its
         // corresponding PLT stub address in `elf_image.plt_stubs`.
         // We surface those as function symbols so the listing renders
@@ -169,8 +169,8 @@ impl SymbolMap {
         //      AArch64 stubs have four (plus padding).
         if let Some(image) = container.elf_image.as_ref() {
             let plt_slot = match container.architecture {
-                armv8_encode::container::Architecture::Aarch64 => 16u64,
-                armv8_encode::container::Architecture::Arm => 12u64,
+                mcforge::container::Architecture::Aarch64 => 16u64,
+                mcforge::container::Architecture::Arm => 12u64,
                 _ => 16u64,
             };
             for (sym_id, plt_addr) in &image.plt_stubs {
@@ -206,12 +206,12 @@ impl SymbolMap {
 
         // (5) Synthetic `<name>@stubs` entries for every Mach-O
         // `__stubs` slot — the Mach-O equivalent of ELF's PLT.
-        // armv8-encode pairs each entry with the symbol-table entry
+        // mcforge pairs each entry with the symbol-table entry
         // it binds to via the indirect symbol table.
         if let Some(image) = container.macho_image.as_ref() {
             // arm64 stub entries are 12 bytes (`adrp`/`ldr`/`br`).
             // The actual stride lives on the section's `reserved2`
-            // field, but armv8-encode has already used that to
+            // field, but mcforge has already used that to
             // compute the per-entry address; here we just want a
             // sensible synthetic size for `covering` lookups.
             const AARCH64_STUB_SLOT: u64 = 12;
@@ -247,7 +247,7 @@ impl SymbolMap {
         // mangled-Swift name in the symtab is less useful than
         // the dotted ObjC form.
         if let Some(image) = container.macho_image.as_ref() {
-            if let Ok(meta) = armv8_encode::container::read_objc_metadata(image) {
+            if let Ok(meta) = mcforge::container::read_objc_metadata(image) {
                 for class in &meta.classes {
                     let raw_class = &class.name;
                     let pretty_class = demangle_objc_class(raw_class);
@@ -319,7 +319,7 @@ impl SymbolMap {
         // as the ObjC pass: overwrite only when the existing
         // name isn't already in canonical ObjC / Swift form.
         if let Some(image) = container.macho_image.as_ref() {
-            if let Ok(meta) = armv8_encode::container::read_swift_metadata(image) {
+            if let Ok(meta) = mcforge::container::read_swift_metadata(image) {
                 for t in &meta.types {
                     let display_type = demangle_swift(&t.mangled_name);
                     if let Some(acc) = t.metadata_accessor_vaddr {
@@ -583,7 +583,7 @@ struct FdeEntry {
 fn parse_eh_frame_fdes(container: &Container) -> Vec<FdeEntry> {
     // Find an `.eh_frame` section by name. ELF: `.eh_frame`. Mach-O:
     // `__eh_frame` (in `__TEXT,__eh_frame`). We match on both since
-    // armv8-encode preserves the original name and section_kind for
+    // mcforge preserves the original name and section_kind for
     // these is `Other`.
     let Some(eh) = container
         .sections
@@ -600,8 +600,9 @@ fn parse_eh_frame_fdes(container: &Container) -> Vec<FdeEntry> {
     // encodings (the common case in shipped ELF), we need eh_frame
     // base = its load address; without it gimli can't add the offset.
     let bases = BaseAddresses::default().set_eh_frame(eh.address);
-    // Endianness: AArch64 is always little-endian, both for ELF and
-    // Mach-O. armv8-encode is AArch64-only, so this is safe.
+    // Glass's AArch64/ARMv7/x86 decode paths currently assume little-endian
+    // targets, and mcforge does not expose endianness on `Container`; use the
+    // same assumption for `.eh_frame` rather than silently mixing byte orders.
     let frame = EhFrame::new(&eh.bytes, LittleEndian);
     let mut entries = frame.entries(&bases);
 

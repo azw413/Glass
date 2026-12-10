@@ -40,10 +40,10 @@ It also produces a small enough output (one or two byte-mask
 atoms) that the existing bin-search engine handles it without
 any changes.
 
-## armv8-encode coverage audit
+## mcforge coverage audit
 
 All Phase A–C prerequisites landed upstream and the workspace
-pins armv8-encode at commit `83806e6a`:
+uses the published mcforge `0.4.1` crate:
 
 | Component | State | Notes |
 |---|---|---|
@@ -137,7 +137,7 @@ mismatch.
 
 ## Variants index
 
-Built once at startup from armv8-encode's opcode table. Each row:
+Built once at startup from mcforge's opcode table. Each row:
 
 ```rust
 pub struct Variant {
@@ -146,7 +146,7 @@ pub struct Variant {
     pub display: &'static str,
     /// Slot specifications for the dropdown's operand template.
     pub slots: Vec<SlotSpec>,
-    /// armv8-encode's base opcode (the bits that are always set
+    /// mcforge's base opcode (the bits that are always set
     /// regardless of operand values).
     pub base_word: u32,
     /// Per-slot bit range in the encoded word. Empty for slots
@@ -227,7 +227,7 @@ fn compile(line: &InsnPatternLine, index: &VariantIndex) -> CompiledInsn {
         let bit_range = &variant.slot_bits[slot_idx];
         match slot_value {
             SlotValue::Concrete(op) => {
-                // Use armv8-encode's existing operand encoder.
+                // Use mcforge's existing operand encoder.
                 let bits = encode_operand(variant, slot_idx, op)?;
                 value_word |= bits;
             }
@@ -350,7 +350,7 @@ its own doc (`docs/Patching.md`).
 ### Phase A — `compile_to_atoms` (concrete operands)
 
 Live in `crates/glass-api/src/insn_pattern.rs`. Mnemonic +
-operand parser, drives `armv8_encode::encode_instruction`,
+operand parser, drives `mcforge::isa::aarch64::encode_instruction`,
 emits four byte atoms per instruction with `mask = 0xff`.
 
 ### Phase B — autocomplete
@@ -387,7 +387,7 @@ own design doc.
   the dropdown should show "mov" once and let the user pick
   variants by operand template. The opcode table has multiple
   entries — we'd dedupe by display name, but the alias mapping
-  isn't trivial. armv8-encode might have a `display_alias()`
+  isn't trivial. mcforge might have a `display_alias()`
   helper (saw a reference earlier); worth checking what it
   returns.
 - **Vector registers**. `add v0.4s, v1.4s, v2.4s` has the

@@ -1,10 +1,11 @@
-//! Disassembly verbs — linear sweep, per-function, single-word decode.
+//! Disassembly verbs — section disassembly, per-function, single-word decode.
 
 use anyhow::{Context, Result};
-use armv8_encode::container::{Architecture, Container, SectionKind};
-use armv8_encode::isa::aarch64;
-use armv8_encode::isa::x86;
-use glass_arch_arm::{format as fmt, DecodedInsn, SymbolMap};
+use glass_arch_arm::{format as fmt, DecodedInsn, SymbolKind, SymbolMap};
+use mcforge::container::{Architecture, Container, SectionKind};
+use mcforge::isa::aarch64;
+use mcforge::isa::x86;
+use mcforge::mc::InstructionInfo;
 use serde::Serialize;
 
 use crate::bundle::Bundle;
@@ -27,18 +28,20 @@ pub struct DisasmRow {
     pub operands: String,
     /// Only populated when the row's address starts a known symbol.
     pub symbol: Option<String>,
-    /// Resolved branch / ADRP target text — e.g. "foo+0x4" or `None`.
+    /// Resolved branch / PC-relative target text — e.g. "foo+0x4" or `None`.
     pub comment: Option<String>,
     pub undecoded: bool,
 }
 
 impl Bundle {
-    /// Linear sweep over a text section. Picks the first text
-    /// section in `artifact_ref` when `section_filter` is None.
-    /// `limit` caps the number of rows; subsequent rows are
-    /// dropped silently (the `shown` field carries the actual
-    /// count and `total_instructions` the section's instruction
-    /// count).
+    /// Disassemble a text section. Picks the first text section in
+    /// `artifact_ref` when `section_filter` is None. AArch64 and x86
+    /// use architecture-appropriate linear sweeps; ARMv7 uses
+    /// symbol-driven recursive descent because Thumb is variable-width
+    /// and literal pools are interleaved with code. `limit` caps the
+    /// number of rows; subsequent rows are dropped silently (the
+    /// `shown` field carries the actual count and `total_instructions`
+    /// the decoded instruction count).
     pub fn disasm(
         &self,
         artifact_ref: &str,
@@ -54,11 +57,13 @@ impl Bundle {
             })
             .with_context(|| format!("no artifact matches {artifact_ref:?}"))?;
         let container = &art.binary.container;
-        // The AArch64 sweep decodes fixed 4-byte words; ARMv7 and x86
-        // need their own paths. Anything the ISA layer can't decode
-        // (`Other`) has no meaningful linear-sweep listing — refuse it
-        // and point at the byte view, mirroring the GUI's hex routing.
-        if matches!(container.architecture, Architecture::Other) {
+        if !matches!(
+            container.architecture,
+            Architecture::Aarch64
+                | Architecture::Arm
+                | Architecture::X86_64
+                | Architecture::X86
+        ) {
             anyhow::bail!(
                 "artifact {:?} is an architecture Glass can't disassemble \
                  (supported: AArch64, ARMv7, x86, x86_64). Inspect its \
@@ -66,7 +71,7 @@ impl Bundle {
                 art.label,
             );
         }
-        let section = pick_text_section(container, section_filter)
+        let (section_index, section) = pick_text_section(container, section_filter)
             .with_context(|| {
                 if let Some(name) = section_filter {
                     format!("section {name:?} not found / not text")
@@ -76,16 +81,23 @@ impl Bundle {
             })?;
         let symbols = SymbolMap::build(container);
         let cap = limit.unwrap_or(usize::MAX);
-        // x86/x86_64 is variable-length: decode the stream rather than
-        // chunking by 4. ARM-family stays on the fixed-width sweep.
         let (total_instructions, rows) = match container.architecture {
+            Architecture::Aarch64 => {
+                let total = section.bytes.len() / 4;
+                (total, sweep_section_aarch64(section, &symbols, cap))
+            }
+            Architecture::Arm => sweep_section_armv7(
+                container,
+                section_index,
+                section,
+                &symbols,
+                cap,
+            ),
             Architecture::X86_64 | Architecture::X86 => {
                 sweep_section_x86(container.architecture, section, &symbols, cap)
             }
-            _ => {
-                let total = section.bytes.len() / 4;
-                (total, sweep_section(section, &symbols, cap))
-            }
+            // Unsupported architectures were rejected above.
+            _ => (0, Vec::new()),
         };
         let shown = rows.len();
         Ok(DisasmListing {
@@ -102,15 +114,16 @@ impl Bundle {
 fn pick_text_section<'a>(
     container: &'a Container,
     name: Option<&str>,
-) -> Option<&'a armv8_encode::container::Section> {
+) -> Option<(usize, &'a mcforge::container::Section)> {
     container
         .sections
         .iter()
-        .find(|s| matches!(s.kind, SectionKind::Text) && name.is_none_or(|n| s.name == n))
+        .enumerate()
+        .find(|(_, s)| matches!(s.kind, SectionKind::Text) && name.is_none_or(|n| s.name == n))
 }
 
-fn sweep_section(
-    section: &armv8_encode::container::Section,
+fn sweep_section_aarch64(
+    section: &mcforge::container::Section,
     symbols: &SymbolMap,
     cap: usize,
 ) -> Vec<DisasmRow> {
@@ -187,15 +200,140 @@ fn sweep_section(
     rows
 }
 
+/// ARMv7 section disassembly. ARMv7 cannot be linear-swept safely:
+/// ARM and Thumb instructions have different widths/modes and literal
+/// pools are interleaved with code. Use the same symbol-driven
+/// recursive-descent decode as the GUI, returning only bytes that are
+/// reachable as instructions. Inline data and unreachable padding are
+/// omitted rather than mis-decoded as AArch64 words.
+fn sweep_section_armv7(
+    container: &Container,
+    section_index: usize,
+    section: &mcforge::container::Section,
+    symbols: &SymbolMap,
+    cap: usize,
+) -> (usize, Vec<DisasmRow>) {
+    let section_end = section.address.saturating_add(section.size);
+    let entry_points: Vec<u64> = symbols
+        .iter()
+        .filter(|symbol| matches!(symbol.kind, SymbolKind::Function))
+        .filter(|symbol| {
+            let address = symbol.address & !1u64;
+            address >= section.address && address < section_end
+        })
+        .map(|symbol| symbol.address)
+        .collect();
+    let Some(decoded) =
+        glass_arch_arm::precompute_section_insns(container, section_index, &entry_points)
+    else {
+        return (0, Vec::new());
+    };
+    let total = decoded.len();
+    let rows = decoded
+        .into_iter()
+        .take(cap)
+        .map(|insn| {
+            let bytes_str = insn
+                .raw_bytes()
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<Vec<_>>()
+                .join(" ");
+            decoded_insn_row(insn, bytes_str, symbols, true)
+        })
+        .collect();
+    (total, rows)
+}
+
+/// Project one architecture-neutral decoded instruction into the CLI's
+/// row shape. `armv7_mode_bits` controls whether symbol lookup also
+/// checks the Thumb low-bit form; x86 functions may legitimately start
+/// at odd addresses, so their symbol addresses must not be masked.
+fn decoded_insn_row(
+    insn: DecodedInsn,
+    bytes: String,
+    symbols: &SymbolMap,
+    armv7_mode_bits: bool,
+) -> DisasmRow {
+    let addr = insn.address();
+    let branch_target = insn.branch_target();
+    let pcrel_target = insn.pcrel_target();
+    let line = insn.format_text();
+    let symbol = if armv7_mode_bits {
+        symbols.at(addr).or_else(|| symbols.at(addr | 1))
+    } else {
+        symbols.at(addr)
+    }
+    .map(|symbol| symbol.display_name.clone());
+    let comment = branch_target
+        .and_then(|target| symbol_comment(symbols, target, armv7_mode_bits))
+        .or_else(|| {
+            // PC-relative targets are data addresses (literal pools,
+            // RIP-relative data); unlike branch targets they do not
+            // carry ARMv7's Thumb mode marker convention.
+            pcrel_target.and_then(|target| symbol_comment(symbols, target, false))
+        });
+    let (mnemonic, operands) = match line.split_once(' ') {
+        Some((mnemonic, rest)) => (mnemonic.to_string(), rest.to_string()),
+        None => (line, String::new()),
+    };
+    DisasmRow {
+        address: format!("0x{addr:016x}"),
+        bytes,
+        mnemonic,
+        operands,
+        symbol,
+        comment,
+        undecoded: false,
+    }
+}
+
+/// Resolve `target` against exact and covering symbols. ARMv7 Thumb
+/// symbol-table addresses carry the low-bit mode marker, while decoded
+/// branch targets are real instruction addresses with that bit clear;
+/// when `armv7_mode_bits` is set, check both forms and report offsets
+/// from the real entry address.
+fn symbol_comment(
+    symbols: &SymbolMap,
+    target: u64,
+    armv7_mode_bits: bool,
+) -> Option<String> {
+    let exact = if armv7_mode_bits {
+        symbols.at(target).or_else(|| symbols.at(target | 1))
+    } else {
+        symbols.at(target)
+    };
+    let symbol = exact.or_else(|| {
+        if armv7_mode_bits {
+            symbols
+                .covering(target)
+                .or_else(|| symbols.covering(target | 1))
+        } else {
+            symbols.covering(target)
+        }
+    })?;
+    let entry = if armv7_mode_bits && matches!(symbol.kind, SymbolKind::Function) {
+        symbol.address & !1u64
+    } else {
+        symbol.address
+    };
+    let offset = target.saturating_sub(entry);
+    Some(if offset == 0 {
+        symbol.display_name.clone()
+    } else {
+        format!("{}+0x{offset:x}", symbol.display_name)
+    })
+}
+
 /// Variable-length sweep for x86/x86_64. Returns `(total_instruction
-/// count, capped rows)`. iced decodes the section as one contiguous
+/// count, capped rows)`. mcforge decodes the section as one contiguous
 /// stream; if a mid-section byte fails to decode (data/padding mixed
 /// into `.text`), we keep the valid prefix rather than dropping the
 /// whole listing. Branch and RIP-relative targets are resolved through
 /// the symbol map for the comment column.
 fn sweep_section_x86(
     arch: Architecture,
-    section: &armv8_encode::container::Section,
+    section: &mcforge::container::Section,
     symbols: &SymbolMap,
     cap: usize,
 ) -> (usize, Vec<DisasmRow>) {
@@ -213,6 +351,9 @@ fn sweep_section_x86(
             x86::disassemble_bytes(base, &bytes[..off.min(bytes.len())], bitness)
                 .unwrap_or_default()
         }
+        // Future upstream error kinds do not carry a failure address we
+        // can recover a prefix from.
+        Err(_) => Vec::new(),
     };
     let total = decoded.len();
     let mut rows = Vec::with_capacity(total.min(cap));
@@ -225,33 +366,8 @@ fn sweep_section_x86(
             .map(|b| format!("{b:02x}"))
             .collect::<Vec<_>>()
             .join(" ");
-        let symbol = symbols.at(addr).map(|s| s.display_name.clone());
         let di = DecodedInsn::X86(insn);
-        // Resolve a direct branch target first, else a RIP-relative
-        // data reference, into a "sym+0xNN" comment.
-        let comment = di.branch_target().or_else(|| di.pcrel_target()).and_then(|t| {
-            let sym = symbols.covering(t)?;
-            let off = t - sym.address;
-            Some(if off == 0 {
-                sym.display_name.clone()
-            } else {
-                format!("{}+0x{off:x}", sym.display_name)
-            })
-        });
-        let line = di.format_text();
-        let (mnemonic, operands) = match line.split_once(' ') {
-            Some((m, rest)) => (m.to_string(), rest.to_string()),
-            None => (line, String::new()),
-        };
-        rows.push(DisasmRow {
-            address: format!("0x{addr:016x}"),
-            bytes: bytes_str,
-            mnemonic,
-            operands,
-            symbol,
-            comment,
-            undecoded: false,
-        });
+        rows.push(decoded_insn_row(di, bytes_str, symbols, false));
     }
     (total, rows)
 }
@@ -286,5 +402,99 @@ pub fn decode_word(word: u32, addr: u64) -> DecodeResult {
             operands: format!("0x{word:08x}"),
             undecoded: true,
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::symbol_comment;
+    use glass_arch_arm::{Symbol, SymbolKind, SymbolMap, SymbolSources};
+    use std::path::PathBuf;
+
+    fn armv7_fixture_path() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("glass-arch-arm")
+            .join("tests")
+            .join("libtool-checker.so")
+    }
+
+    #[test]
+    fn disasm_armv7_text_uses_armv7_decoder() {
+        let bundle = crate::open(armv7_fixture_path()).expect("open fixture");
+        let listing = bundle
+            .disasm("libtool-checker.so", Some(".text"), None)
+            .expect("disassemble .text");
+
+        // Thumb `bx lr` is a two-byte instruction. The previous
+        // implementation chunked every ARMv7 section into four-byte
+        // AArch64 words, so this row could never appear with the
+        // correct width or operands.
+        let bx_lr = listing
+            .rows
+            .iter()
+            .find(|row| row.bytes == "70 47")
+            .unwrap_or_else(|| {
+                panic!(
+                    "expected a Thumb bx lr row; first rows: {:?}",
+                    listing.rows.iter().take(12).collect::<Vec<_>>()
+                )
+            });
+        assert_eq!(bx_lr.mnemonic, "bx");
+        assert_eq!(bx_lr.operands, "lr");
+        assert!(!bx_lr.undecoded);
+    }
+
+    #[test]
+    fn disasm_armv7_plt_uses_arm_mode_decoder() {
+        let bundle = crate::open(armv7_fixture_path()).expect("open fixture");
+        let listing = bundle
+            .disasm("libtool-checker.so", Some(".plt"), None)
+            .expect("disassemble .plt");
+
+        // `00 c6 8f e2` is the first A32 instruction of each PLT
+        // stub. The AArch64 decoder rejects it and used to render
+        // `.word 0xe28fc600` instead.
+        let plt_entry = listing
+            .rows
+            .iter()
+            .find(|row| row.bytes == "00 c6 8f e2")
+            .unwrap_or_else(|| {
+                panic!(
+                    "expected an A32 PLT row; rows: {:?}",
+                    listing.rows.iter().take(12).collect::<Vec<_>>()
+                )
+            });
+        assert_eq!(plt_entry.mnemonic, "add");
+        assert!(!plt_entry.undecoded);
+    }
+
+    #[test]
+    fn symbol_comment_masks_thumb_mode_bit_only_for_function_entries() {
+        let make = |name: &str, address, size, kind| Symbol {
+            name: name.to_string(),
+            display_name: name.to_string(),
+            address,
+            size,
+            kind,
+            sources: SymbolSources::SYMTAB,
+        };
+        let symbols = SymbolMap::from_symbols([
+            make("thumb_fn", 0x1001, 0x20, SymbolKind::Function),
+            make("odd_data", 0x2001, 4, SymbolKind::Object),
+        ]);
+
+        assert_eq!(
+            symbol_comment(&symbols, 0x1000, true).as_deref(),
+            Some("thumb_fn")
+        );
+        assert_eq!(
+            symbol_comment(&symbols, 0x1002, true).as_deref(),
+            Some("thumb_fn+0x2")
+        );
+        assert_eq!(
+            symbol_comment(&symbols, 0x2001, false).as_deref(),
+            Some("odd_data")
+        );
     }
 }

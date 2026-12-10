@@ -60,7 +60,7 @@ pub struct IpaBundle {
     /// to splice the edited plist back into the zip.
     pub info_archive_path: String,
     /// Main executable, sliced to arm64/arm64e if the file was fat.
-    /// `None` if the executable is missing or armv8-encode couldn't
+    /// `None` if the executable is missing or mcforge couldn't
     /// parse it (e.g. the arm64 slice was absent on an older binary).
     pub main_executable: Option<Arm64Binary>,
     /// Embedded `Frameworks/*.framework` / `*.dylib` metadata.
@@ -134,9 +134,9 @@ fn open_apk(path: &Path) -> Result<ApkBundle> {
                 match Arm64Binary::from_bytes(PathBuf::from(&name), bytes) {
                     Ok(binary) => native_libs.push(NativeLib { abi, name: lib_name, binary }),
                     Err(e) => {
-                        // armv8-encode parses every ABI (AArch64, ARMv7,
-                        // x86, x86_64) — non-ARM ones load too and the UI
-                        // routes them to the hex view. We only land here
+                        // mcforge parses every ABI (AArch64, ARMv7,
+                        // x86, x86_64), so non-ARM ones load too. We only
+                        // land here
                         // when the container genuinely fails to parse, so
                         // skip just that lib and keep loading the APK.
                         tracing::debug!("skipping {name}: {e}");
@@ -203,7 +203,7 @@ fn open_ipa(path: &Path) -> Result<IpaBundle> {
 
     // Embedded frameworks / dylibs. We read the bytes (and thin-slice)
     // eagerly so the UI can list and later disassemble them, but we
-    // don't run armv8-encode on them yet.
+    // don't run mcforge on them yet.
     let mut frameworks = Vec::new();
     let names: Vec<String> = zip.file_names().map(|s| s.to_string()).collect();
     let frameworks_prefix = format!("{app_dir}/Frameworks/");

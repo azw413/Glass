@@ -1,12 +1,12 @@
 //! ObjC + Swift type metadata verbs — `types` (list) and `type` (detail).
 //!
-//! These wrap the readers in `armv8_encode::container`
+//! These wrap the readers in `mcforge::container`
 //! (`read_objc_metadata`, `read_swift_metadata`) and project the
 //! results into JSON-friendly shapes. iOS-only; APKs / ELFs return
 //! empty.
 
 use anyhow::{Context, Result};
-use armv8_encode::container::{
+use mcforge::container::{
     read_objc_metadata, read_swift_metadata, ObjCCategory, ObjCClass, ObjCIvar,
     ObjCMethod, ObjCMetadata, ObjCProperty, ObjCProtocol, SwiftMetadata, SwiftType,
     SwiftTypeKind,
@@ -384,6 +384,10 @@ fn swift_kind(k: SwiftTypeKind) -> TypeKind {
         SwiftTypeKind::Class => TypeKind::SwiftClass,
         SwiftTypeKind::Struct => TypeKind::SwiftStruct,
         SwiftTypeKind::Enum => TypeKind::SwiftEnum,
+        // Future Swift nominal kinds are closest to the struct-shaped
+        // detail payload (fields plus optional vtable); this arm is
+        // only for forward compatibility with non-exhaustive mcforge.
+        _ => TypeKind::SwiftStruct,
     }
 }
 
@@ -485,6 +489,9 @@ fn swift_detail_variant(t: &SwiftType, artifact_label: &str, raw: bool) -> TypeD
         SwiftTypeKind::Class => TypeDetail::SwiftClass(d),
         SwiftTypeKind::Struct => TypeDetail::SwiftStruct(d),
         SwiftTypeKind::Enum => TypeDetail::SwiftEnum(d),
+        // See swift_kind: use the struct-shaped detail representation
+        // for forward-compatible unknown nominal kinds.
+        _ => TypeDetail::SwiftStruct(d),
     }
 }
 

@@ -4,13 +4,13 @@
 A fast, native, **mobile-app first** interactive disassembler. Spiritual successor to IDA Pro for the Android / iOS reverse engineering workflow, built around:
 
 - `smali` for APK / DEX / smali handling
-- `armv8-encode` for AArch64 and ARMv7 (A32 / Thumb) — native `.so`, iOS Mach-O
+- `mcforge` for AArch64, ARMv7 (A32 / Thumb), and x86 / x86_64 — native `.so`, Mach-O, ELF, and PE/COFF binaries
 - `gpui` (Zed) for GPU-accelerated native UI
 - `redb` for content-addressed persistence
 - An in-built MCP server so any MCP-aware host (Claude Desktop, Cursor, Zed) can drive Glass directly
 - `rquickjs` for scriptable plugins (planned)
 
-License: GPL-3.0-only (inherited from `smali`).
+License: GPL-3.0-only (inherited from `smali` and `mcforge`).
 
 ## Why?
 
@@ -19,13 +19,13 @@ We’ve all used IDA Pro — it’s the industry standard for reversing and has 
 ## Features
 * Buttery smooth 120fps GPU accelerated rendering
 * Lightning fast analysis: 1-2 seconds for most larger binaries compared with minutes on IDA Pro
-* AArch64 **and** ARMv7 (ARM mode + Thumb) disassembly — covers iOS arm64 / arm64e and both common Android ABIs.
+* AArch64, ARMv7 (ARM mode + Thumb), and x86 / x86_64 disassembly — covers iOS arm64 / arm64e and all four common Android ABIs.
 * Fully linked and annotated disassemblies with control flow lines, data literals in comments, clickable links to other functions. All coloured for easy visibility.
 * Control flow graphs showing basic blocks and clickable links to other functions
 * Full project search for symbols or string literals across DEX, code and data sections
 * Native binary layout overview with section data
 * Xref search of callers, references to data
-* Binary and instruction search across **every** native artifact in the bundle (so both `arm64-v8a` and `armeabi-v7a` copies of a library are searched in one query). Byte-pattern grammar with masking + gaps; typed-assembly grammar for AArch64 and ARMv7, with an ISA-aware autocomplete dropdown.
+* Binary and instruction search across native artifacts in the bundle (so multi-ABI Android libraries are searched in one query). Byte-pattern grammar with masking + gaps works across every architecture; typed-assembly grammar for AArch64 and ARMv7, with an ISA-aware autocomplete dropdown.
 * Annotate any line (code or data) with a colour and/or comment so you can easily find it again later.
 * In-place editing of instructions and data (double-click an item). Smali class editor + AArch64 / ARMv7 instruction editor; right-click any listing row to open a byte-level hex view at the same address as an escape hatch.
 * MCP server exposes every analysis verb as a tool for any MCP-aware host — Claude Desktop, Cursor, Zed.
@@ -160,7 +160,7 @@ Full grammar + worked examples: [`docs/BinSearch.md`](docs/BinSearch.md).
 
 ### Instruction search
 
-Write the assembly, Glass compiles it to bytes. A `;`-separated sequence is encoded via [armv8-encode](https://github.com/azw413/armv8-encode) — **AArch64** (`mov w0, #1`, `adrp x1, *`) and **ARMv7** in both modes (Thumb `mov r1, r7` / `bxeq lr` / `push {r4-r7, lr}` and A32). Any wildcards are translated to operand-bit masks before the byte engine takes over. The scan is global — every native artifact in the bundle gets the right ISA's atoms (Android apps with both `arm64-v8a` and `armeabi-v7a` libraries are searched in a single query).
+Write the assembly, Glass compiles it to bytes. A `;`-separated sequence is encoded via [mcforge](https://github.com/azw413/mcforge) — **AArch64** (`mov w0, #1`, `adrp x1, *`) and **ARMv7** in both modes (Thumb `mov r1, r7` / `bxeq lr` / `push {r4-r7, lr}` and A32). Any wildcards are translated to operand-bit masks before the byte engine takes over. The scan is global across artifacts for the typed-assembly ISAs Glass supports — Android apps with both `arm64-v8a` and `armeabi-v7a` libraries are searched in a single query. x86 / x86_64 artifacts can be scanned with the byte-pattern grammar; typed x86 assembly is not implemented yet.
 
 Inside Binary mode in the GUI, ⌘B toggles between **Bytes** and **Asm** grammars; an ISA-aware autocomplete dropdown shows variants that still match what you've typed — `r1` filters out AArch64 candidates, `w0` filters out ARMv7 ones.
 
@@ -198,12 +198,12 @@ Full design + phasing: [`docs/InsnPattern.md`](docs/InsnPattern.md). CLI/MCP ref
 
 ## Current Status
 
-Glass is usable today for reversing Android (APK / DEX / native `.so`) and iOS (IPA / Mach-O) apps targeting AArch64 **and** 32-bit ARMv7 (`armeabi-v7a` libraries, A32 + Thumb).
+Glass is usable today for reversing Android (APK / DEX / native `.so`) and iOS (IPA / Mach-O) apps targeting AArch64, 32-bit ARMv7 (`armeabi-v7a` libraries, A32 + Thumb), and x86 / x86_64.
 
 ### What works
 
 **File loading**
-- Open Android bundles (`.apk`, `.aab`), iOS bundles (`.ipa`), or any standalone ELF / Mach-O binary (`.so`, `.dylib`, raw executables) directly — Glass auto-detects the format.
+- Open Android bundles (`.apk`, `.aab`), iOS bundles (`.ipa`), or any standalone ELF / Mach-O / PE binary (`.so`, `.dylib`, `.exe`, `.dll`, raw executables) directly — Glass auto-detects the format.
 - Fat / universal Mach-O is handled transparently: `arm64e` is preferred, plain `arm64` is the fallback. Works on bundles and on standalone files alike (e.g. `glass gui /usr/lib/dyld`).
 - Loader pipeline reports progress (Reading archive → Parsing DEX / Disassembling native → Building symbols).
 - Per-artifact content-addressed IDs (blake3, rayon-parallel for large libs). Annotations follow the artifact, not the container — the same `libfoo.so` shipped in two APKs (or the same `libswiftCore.dylib` across two IPAs) shares analysis state.
@@ -221,7 +221,7 @@ Glass is usable today for reversing Android (APK / DEX / native `.so`) and iOS (
 - Class tree across all DEX files in the APK.
 - Smali listing per class with syntax-aware tokenization (directives, types, method names, string literals, etc.).
 - Method cross-references resolve to the right class + line.
-- Native `.so` files under `lib/<abi>/` loaded per ABI; AArch64 (`arm64-v8a`) and ARMv7 (`armeabi-v7a`) both get full disassembly views. Other ABIs (x86 / x86_64) route to the hex view until a decoder lands.
+- Native `.so` files under `lib/<abi>/` loaded per ABI; AArch64 (`arm64-v8a`), ARMv7 (`armeabi-v7a`), x86, and x86_64 all get disassembly views.
 
 **Editing**
 - Smali class editor (double-click a class header / field / method to open inline editors).
@@ -244,6 +244,11 @@ Glass is usable today for reversing Android (APK / DEX / native `.so`) and iOS (
 - Thumb `ldr Rt, [pc, #imm]` literal-pool loads dereference one level into rodata for the same kind of inline string comment AArch64's ADRP+ADD path produces.
 - Control-flow arrow gutter on conditional and unconditional branches (same lane assignment as AArch64).
 
+**x86 / x86_64 native (ELF, Mach-O, PE/COFF)**
+- Variable-length linear-sweep disassembly through `mcforge`'s encapsulated x86 decoder, with correct per-row byte widths and virtualized rendering.
+- Direct branch and RIP-relative references resolve through the symbol map; CFG and listing code use the same architecture-neutral instruction facade as the ARM paths.
+- Android x86 / x86_64 emulator libraries use the same overview and listing views as ARM artifacts. Typed-assembly search and in-place typed-instruction editing remain AArch64 / ARMv7-only for now.
+
 **UI**
 - Tabbed right pane with overflow-safe dropdown, close buttons, click-to-activate.
 - Horizontal + vertical scrollbars on listing, hex, and manifest views.
@@ -256,7 +261,6 @@ Glass is usable today for reversing Android (APK / DEX / native `.so`) and iOS (
 
 ### What's missing
 
-- x86 / x86_64 disassembly (those code sections currently route to the hex view).
 - ARMv7 in-place edits that need to *grow without an adjacent NOP* — refused with a clear error today; would need section-level relayout + branch-target rebinding to support.
 - iOS entitlements and `embedded.mobileprovision` parsing.
 - Cross-references DEX ↔ native via JNI signatures.
@@ -379,7 +383,7 @@ Two ways to grab a prebuilt zip without building locally:
 | Crate            | Purpose                                                          |
 |------------------|------------------------------------------------------------------|
 | `glass-core`     | Shared types (`CodeKind`, IDs)                                   |
-| `glass-arch-arm` | AArch64 + ARMv7 disassembly, symbol map, PLT synthesis, demangling |
+| `glass-arch-arm` | AArch64 + ARMv7 + x86/x86_64 disassembly, symbol map, PLT synthesis, demangling |
 | `glass-arch-dex` | DEX / smali facade over `smali`                                  |
 | `glass-mobile`   | APK + IPA bundle loading, native-lib extraction, manifest        |
 | `glass-db`       | Content-addressed persistence (redb): bundles, tabs, settings    |
@@ -393,6 +397,5 @@ Two ways to grab a prebuilt zip without building locally:
 ## Roadmap
 
 - **iOS deeper** — Entitlements and `embedded.mobileprovision` parsing. (ObjC `__objc_classlist` and the Swift `__swift5_types` metadata pass have landed — see `glass types` / `glass type`.)
-- **x86 / x86_64** — Disassembly for emulator-builds of Android `.so` files.
 - **Internal Scripting** — QuickJS plugin host with a stable API for analysis passes.
 - **Advanced** — Signed APK rebuilding, downstream-shift on ARMv7 in-place edits (so 2→4-byte grows can splice past adjacent code instead of refusing).

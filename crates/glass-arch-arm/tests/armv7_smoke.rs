@@ -5,8 +5,8 @@
 //! fixture is vendored at `tests/libtool-checker.so` so the test
 //! doesn't depend on the cargo cache location.
 
-use armv8_encode::container::{Architecture, Container};
-use armv8_encode::mc::InstructionInfo;
+use mcforge::container::{Architecture, Container};
+use mcforge::mc::InstructionInfo;
 use std::path::PathBuf;
 
 fn fixture_bytes() -> Vec<u8> {
@@ -72,7 +72,7 @@ fn precompute_section_insns_returns_nonempty_for_text() {
         .iter()
         .enumerate()
         .find(|(_, s)| {
-            matches!(s.kind, armv8_encode::container::SectionKind::Text)
+            matches!(s.kind, mcforge::container::SectionKind::Text)
                 && s.name == ".text"
         })
         .expect(".text section");

@@ -27,7 +27,7 @@ pub struct ArtifactInfo {
     pub kind: ArtifactKind,
     /// Total binary bytes (post fat-slicing).
     pub size_bytes: usize,
-    /// Architecture as reported by armv8-encode.
+    /// Architecture as reported by mcforge.
     pub architecture: String,
     /// Number of sections in the container.
     pub section_count: usize,

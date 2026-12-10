@@ -1,7 +1,7 @@
 //! ARMv7 (Thumb/T32 + ARM/A32) typed-assembly pattern compiler.
 //!
 //! Mirrors the AArch64 path in `insn_pattern.rs` but targets the
-//! `armv8_encode::isa::armv7` (Thumb) and `::armv7::arm` (A32)
+//! `mcforge::isa::armv7` (Thumb) and `::armv7::arm` (A32)
 //! encoder tables. Same `Vec<Atom>` output shape so the bin-search
 //! engine consumes either flavour transparently.
 //!
@@ -44,12 +44,12 @@
 //! - Bitmask register-list syntax (`{0b00010010}`).
 
 use anyhow::{anyhow, Context, Result};
-use armv8_encode::isa::armv7::arm::table_generated::{
+use mcforge::isa::armv7::arm::table_generated::{
     ArmOpcodeGenerated, ARM_OPCODE_TABLE_GENERATED,
 };
-use armv8_encode::isa::armv7::operand::{DecodedOperand, Register, RegisterClass};
-use armv8_encode::isa::armv7::table::ThumbWidth;
-use armv8_encode::isa::armv7::table_generated::{
+use mcforge::isa::armv7::operand::{DecodedOperand, Register, RegisterClass};
+use mcforge::isa::armv7::table::ThumbWidth;
+use mcforge::isa::armv7::table_generated::{
     ThumbOpcodeGenerated, THUMB_OPCODE_TABLE_GENERATED,
 };
 
@@ -322,7 +322,7 @@ fn try_row_thumb(
     prepend_cond: Option<u8>,
     address: u64,
 ) -> Result<(u32, u32), String> {
-    use armv8_encode::isa::armv7::encode::encode_with_row;
+    use mcforge::isa::armv7::encode::encode_with_row;
     // Establish a baseline encoding with every wildcard set to
     // its "zero" probe value.
     let base = build_operands_for_row(row.format, tokens, prepend_cond, Mode::Thumb, None)
@@ -393,7 +393,7 @@ fn try_row_arm(
     cond_code: u8,
     address: u64,
 ) -> Result<(u32, u32), String> {
-    use armv8_encode::isa::armv7::arm::encode::encode_with_row;
+    use mcforge::isa::armv7::arm::encode::encode_with_row;
     let base = build_operands_for_row(
         row.format,
         tokens,

@@ -1,6 +1,6 @@
 //! Variant index for instruction autocomplete (Phase B).
 //!
-//! Walks `armv8_encode::iter_opcodes()` (AArch64) and the ARMv7
+//! Walks `mcforge::iter_opcodes()` (AArch64) and the ARMv7
 //! Thumb + A32 upstream tables once at first use and produces a
 //! list of `Variant`s — one per opcode-table entry, filtered to
 //! entries that have a usable display form.
@@ -26,9 +26,9 @@
 //! UX, not encoding correctness. Encoding goes through the real
 //! encoder once the user commits a fully-concrete pattern.
 
-use armv8_encode::isa::aarch64::{iter_opcodes, Aarch64Opcode, Aarch64Opnd};
-use armv8_encode::isa::armv7::arm::table_generated::ARM_OPCODE_TABLE_GENERATED;
-use armv8_encode::isa::armv7::table_generated::THUMB_OPCODE_TABLE_GENERATED;
+use mcforge::isa::aarch64::{iter_opcodes, Aarch64Opcode, Aarch64Opnd};
+use mcforge::isa::armv7::arm::table_generated::ARM_OPCODE_TABLE_GENERATED;
+use mcforge::isa::armv7::table_generated::THUMB_OPCODE_TABLE_GENERATED;
 use std::sync::OnceLock;
 
 /// Which ISA produced this variant. Used by the matcher to
@@ -58,7 +58,7 @@ pub struct Variant {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SlotSpec {
     // ---- AArch64 slot kinds ----
-    /// GP register (either W- or X-class — armv8-encode picks
+    /// GP register (either W- or X-class — mcforge picks
     /// the size at encode time from the supplied register). `sp`
     /// = true means SP / WSP is allowed in this slot.
     Gp { sp: bool },
@@ -153,6 +153,9 @@ impl SlotSpec {
             | SimdAddrSimple | SimdAddrPost => SlotSpec::Mem,
             Sysreg | Pstatefield | SysregAt | SysregDc | SysregIc | SysregTlbi | Barrier
             | BarrierIsb | Prfop | BarrierPsb => SlotSpec::System,
+            // Future operand kinds are not usefully guessable in the
+            // autocomplete grammar; treat them as opaque.
+            _ => SlotSpec::Other,
         }
     }
 

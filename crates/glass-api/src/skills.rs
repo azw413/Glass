@@ -274,7 +274,7 @@ pub fn catalog() -> SkillCatalog {
             // ---- Disasm ---------------------------------------------
             Skill {
                 name: "disasm",
-                description: "Linear-sweep disassembly of a text section. Each row has address, raw bytes, mnemonic, operands, the covering symbol, and a resolved branch / ADRP target comment.",
+                description: "Disassembly of a text section. AArch64 and x86 use architecture-appropriate linear sweeps; ARMv7 uses symbol-driven recursive descent so Thumb literal pools are not mis-decoded. Each row has address, raw bytes, mnemonic, operands, the covering symbol, and a resolved branch / PC-relative target comment.",
                 input_schema: json!({
                     "type": "object",
                     "required": ["path","artifact"],
@@ -789,7 +789,7 @@ pub fn catalog() -> SkillCatalog {
             },
             Skill {
                 name: "insn-search",
-                description: "Search for a sequence of assembly instructions. The pattern is a `;`-separated assembly sequence; each instruction is encoded via armv8-encode and the resulting bytes — with operand-bit masking for any wildcards — flow into the byte-search engine. The compiler dispatches on the target artifact's architecture: AArch64 artifacts accept AArch64 syntax (e.g. `mov w0, #1 ; ret`); ARMv7 (32-bit ARM) artifacts accept ARMv7 syntax — Thumb is tried first and ARM mode (A32) is tried as a fallback. ARMv7 syntax covers `r0..r15` / `sp` / `lr` / `pc`, condition-code suffixes on mnemonics (`bxeq lr`, `moveq r0, r1`, conditional Thumb `beq <*>`), register lists `{r4, r5, lr}`, and basic memory forms (`[rN]`, `[rN, #imm]`). Wildcards: bare `*` matches any operand; `#*` hints an immediate; bare `x` / `w` / `r` (AArch64 / ARM register classes) hint register slots; bracketed forms `<*>`, `<X>`, `<W>`, `<R>`, `<imm>` work too. Concrete operands constrain the encoding directly. The compiled pattern is shown back in the response as `bytes_hex` for debugging.",
+                description: "Search for a sequence of assembly instructions. The pattern is a `;`-separated assembly sequence; each instruction is encoded via mcforge and the resulting bytes — with operand-bit masking for any wildcards — flow into the byte-search engine. The compiler dispatches on the target artifact's architecture: AArch64 artifacts accept AArch64 syntax (e.g. `mov w0, #1 ; ret`); ARMv7 (32-bit ARM) artifacts accept ARMv7 syntax — Thumb is tried first and ARM mode (A32) is tried as a fallback. ARMv7 syntax covers `r0..r15` / `sp` / `lr` / `pc`, condition-code suffixes on mnemonics (`bxeq lr`, `moveq r0, r1`, conditional Thumb `beq <*>`), register lists `{r4, r5, lr}`, and basic memory forms (`[rN]`, `[rN, #imm]`). Wildcards: bare `*` matches any operand; `#*` hints an immediate; bare `x` / `w` / `r` (AArch64 / ARM register classes) hint register slots; bracketed forms `<*>`, `<X>`, `<W>`, `<R>`, `<imm>` work too. Concrete operands constrain the encoding directly. The compiled pattern is shown back in the response as `bytes_hex` for debugging.",
                 input_schema: json!({
                     "type": "object",
                     "required": ["path", "artifact", "pattern"],

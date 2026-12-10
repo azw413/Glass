@@ -545,7 +545,7 @@ where
     F: Fn(u64) -> Option<String>,
 {
     let word = u32::from_le_bytes(*bytes);
-    match armv8_encode::isa::aarch64::decode_instruction(addr, word) {
+    match mcforge::isa::aarch64::decode_instruction(addr, word) {
         Ok(insn) => {
             let mnem = insn.format_mnemonic();
             let ops = insn.format_operands_with_symbols(symbol_for_address);
@@ -576,7 +576,7 @@ pub(crate) fn decode_armv7_pretty_with_symbols<F>(
 where
     F: Fn(u64) -> Option<String>,
 {
-    use armv8_encode::isa::armv7;
+    use mcforge::isa::armv7;
     if prefer_thumb {
         // Thumb-1 = 2 bytes, Thumb-2 = 4 bytes. read_instruction
         // returns (word, width); fall back to a `.word` if either

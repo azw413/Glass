@@ -317,7 +317,7 @@ pub struct LoadedBundle {
     pub smali_classes: Arc<std::collections::HashMap<(glass_db::ArtifactId, String), ::smali::types::SmaliClass>>,
     /// Pre-rendered Objective-C class viewer rows, keyed by
     /// `(artifact, class_name)`. Built once at load by walking
-    /// `armv8_encode::container::read_objc_metadata` for every
+    /// `mcforge::container::read_objc_metadata` for every
     /// Mach-O artifact; the ObjC tab renderer reads from this map
     /// rather than re-parsing on every paint. Empty for bundles
     /// with no Mach-O artifacts (Android APKs, ELF dylibs).
@@ -330,7 +330,7 @@ pub struct LoadedBundle {
     /// Pre-rendered Swift type viewer rows, keyed by
     /// `(artifact, mangled_name)`. Parallel to
     /// [`Self::objc_classes`] for the Swift side; populated by
-    /// walking `armv8_encode::container::read_swift_metadata` at
+    /// walking `mcforge::container::read_swift_metadata` at
     /// load time. The key uses the upstream mangled name verbatim
     /// so persistence + bundle-lookup stays stable across
     /// demangler updates.
@@ -408,7 +408,7 @@ pub struct TextSectionBytes {
     /// palette search) read this rather than inferring it from
     /// `precomputed.is_some()` — that marker is now ambiguous because
     /// both ARMv7 and x86 populate the precomputed slot.
-    pub arch: armv8_encode::container::Architecture,
+    pub arch: mcforge::container::Architecture,
 }
 
 /// Owned bytes + base address for a non-text section, used by the hex
@@ -466,7 +466,7 @@ impl TextSectionBytes {
     /// (variable-width).
     pub fn addr_of(&self, index: usize) -> u64 {
         if let Some(p) = &self.precomputed {
-            use armv8_encode::mc::InstructionInfo as _;
+            use mcforge::mc::InstructionInfo as _;
             p.get(index).map(|i| i.address()).unwrap_or(self.base)
         } else {
             self.base + (index as u64) * 4
@@ -477,7 +477,7 @@ impl TextSectionBytes {
     /// the precomputed vector; AArch64 uses fixed-4-byte arithmetic.
     pub fn index_of(&self, addr: u64) -> usize {
         if let Some(p) = &self.precomputed {
-            use armv8_encode::mc::InstructionInfo as _;
+            use mcforge::mc::InstructionInfo as _;
             // Greatest index with address <= addr.
             let pos = p.binary_search_by(|i| i.address().cmp(&addr));
             match pos {
@@ -498,7 +498,7 @@ impl TextSectionBytes {
     /// should use [`Self::precomputed_at`] instead.
     pub fn word_at(&self, index: usize) -> Option<(u64, [u8; 4], u32)> {
         if let Some(p) = &self.precomputed {
-            use armv8_encode::mc::InstructionInfo as _;
+            use mcforge::mc::InstructionInfo as _;
             let insn = p.get(index)?;
             let raw = insn.size() as usize;
             if raw > 4 {
@@ -606,8 +606,8 @@ pub enum NativeSectionKind {
 }
 
 impl NativeSectionKind {
-    fn from_armv8(k: armv8_encode::container::SectionKind) -> Self {
-        use armv8_encode::container::SectionKind as K;
+    fn from_container(k: mcforge::container::SectionKind) -> Self {
+        use mcforge::container::SectionKind as K;
         match k {
             K::Text => Self::Text,
             K::Data => Self::Data,
@@ -615,6 +615,9 @@ impl NativeSectionKind {
             K::Bss => Self::Bss,
             K::Debug => Self::Debug,
             K::Other => Self::Other,
+            // Future section kinds are display-only here; bucket them
+            // with Other rather than failing to load the artifact.
+            _ => Self::Other,
         }
     }
 
@@ -995,7 +998,7 @@ impl LoadedBundle {
         artifact: &glass_db::ArtifactId,
         addr: u64,
     ) -> Option<&glass_arch_arm::DecodedInsn> {
-        use armv8_encode::mc::InstructionInfo;
+        use mcforge::mc::InstructionInfo;
         let section_name = self.text_section_for_addr(artifact, addr)?;
         let key = (artifact.clone(), section_name.to_string());
         let section = self.text_sections.get(&key)?;

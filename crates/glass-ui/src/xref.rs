@@ -164,9 +164,9 @@ pub fn build_native_xrefs(
     >,
     progress: &Arc<parking_lot::Mutex<XrefProgress>>,
 ) -> NativeXrefs {
-    use armv8_encode::isa::aarch64;
-    use armv8_encode::mc::InstructionInfo;
     use glass_arch_arm::{DecodedInsn, PageBaseTracker};
+    use mcforge::isa::aarch64;
+    use mcforge::mc::InstructionInfo;
     let mut out: NativeXrefs = HashMap::new();
     let mut processed_total = 0usize;
     // Per-artifact DataPeek cache so the ARMv7 literal-pool
@@ -481,7 +481,7 @@ pub fn build_dex_callers(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use armv8_encode::container::{Container, SectionKind};
+    use mcforge::container::{Container, SectionKind};
     use parking_lot::Mutex;
     use std::path::PathBuf;
 

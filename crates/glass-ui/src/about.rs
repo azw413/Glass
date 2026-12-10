@@ -25,7 +25,7 @@ const ATTRIBUTIONS: &[(&str, &str, &str)] = &[
     ("gpui / gpui_platform", "Apache-2.0", "GPU-accelerated UI framework (Zed)"),
     // Mobile / binary parsing + disassembly.
     ("smali", "GPL-3.0-only", "APK / DEX / smali parser"),
-    ("armv8-encode", "MIT", "AArch64 disassembler"),
+    ("mcforge", "GPL-3.0-only", "Binary rewriter + multi-architecture disassembler"),
     ("gimli", "MIT/Apache-2.0", "DWARF debug-info reader"),
     ("symbolic-demangle", "MIT", "C++/Rust/Swift demangling"),
     ("symbolic-common", "MIT", "Shared types for the symbolic crates"),
@@ -131,7 +131,9 @@ pub fn render_about(
         .text_xs()
         .text_color(fg)
         .child(SharedString::from(format!("Source   {REPO_URL}")))
-        .child(SharedString::from("Licence  GPL-3.0-only (inherits from smali)"));
+        .child(SharedString::from(
+            "Licence  GPL-3.0-only (inherits from smali + mcforge)",
+        ));
 
     let attrib_header = div()
         .text_xs()

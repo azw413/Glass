@@ -134,7 +134,7 @@ impl Bundle {
                     continue;
                 }
             }
-            use armv8_encode::container::SectionKind;
+            use mcforge::container::SectionKind;
             match section.kind {
                 SectionKind::Bss | SectionKind::Debug => continue,
                 _ => {}
@@ -181,9 +181,9 @@ impl Bundle {
 /// Other architectures error out.
 pub fn compile_insn_atoms_for_arch(
     pattern: &str,
-    arch: armv8_encode::container::Architecture,
+    arch: mcforge::container::Architecture,
 ) -> Result<Vec<Atom>> {
-    use armv8_encode::container::Architecture;
+    use mcforge::container::Architecture;
     match arch {
         Architecture::Aarch64 => compile_to_atoms(pattern),
         Architecture::Arm => armv7::compile_armv7_to_atoms(pattern),
@@ -207,8 +207,8 @@ pub fn compile_insn_atoms_for_arch(
 /// failure mode.
 pub fn compile_insn_atoms_for_all_arches(
     pattern: &str,
-) -> Result<Vec<(armv8_encode::container::Architecture, Vec<Atom>)>> {
-    use armv8_encode::container::Architecture;
+) -> Result<Vec<(mcforge::container::Architecture, Vec<Atom>)>> {
+    use mcforge::container::Architecture;
     let mut out = Vec::new();
     let mut last_err: Option<String> = None;
     match compile_to_atoms(pattern) {

@@ -1,18 +1,17 @@
-//! ARM-family disassembly facade over `armv8-encode`.
+//! Native instruction disassembly facade over `mcforge`.
 //!
-//! Originally an AArch64-only crate (`glass-arch-arm64`); now also
-//! covers ARMv7 (A32) and Thumb (T32) for 32-bit ELF artifacts. The
+//! Covers AArch64, ARMv7 (A32) and Thumb (T32), and x86/x86_64. The
 //! [`facade::DecodedInsn`] enum gives the rest of Glass a single
 //! ISA-neutral instruction type while keeping per-ISA bits available
 //! when they're needed (encoding, AArch64-specific page-base fusion).
 //!
 //! Used for iOS Mach-O code, Android `lib*.so` native libraries, and
-//! any other ARM ELF/Mach-O that flows through `glass-mobile`.
+//! any other native ELF/Mach-O/PE input that flows through Glass.
 
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use armv8_encode::container::Container;
+use mcforge::container::Container;
 
 pub mod arm_format;
 pub mod cfg;
@@ -50,9 +49,8 @@ impl Arm64Binary {
         Self::from_bytes(path, bytes)
     }
 
-    /// Parse `bytes` as an AArch64 container. If the bytes are a fat
-    /// Mach-O, slices down to the arm64 / arm64e arch first (other
-    /// architectures are skipped — armv8-encode only decodes arm64).
+    /// Parse `bytes` as a native container. If the bytes are a fat
+    /// Mach-O, slices down to the arm64 / arm64e arch first.
     pub fn from_bytes(path: std::path::PathBuf, bytes: Vec<u8>) -> Result<Self> {
         // thin_slice_macho returns Ok(thin Mach-O bytes) for fat or
         // thin Mach-O inputs, and Err for non-Mach-O. ELF / other
@@ -62,13 +60,12 @@ impl Arm64Binary {
             Err(_) => bytes,
         };
         let container = Container::from_bytes(&bytes)
-            .context("parsing native container (ELF/Mach-O)")?;
-        // Note: armv8-encode's reader is deliberately lenient and
-        // parses any ELF/Mach-O, tagging non-ARM machines (x86_64, …)
-        // as `Architecture::Other`. We keep them — the file is still
-        // inspectable — and let the UI route unsupported arches to the
-        // hex viewer instead of the AArch64/ARMv7 disassembly. See
-        // `glass_ui::loader::is_listable`.
+            .context("parsing native container (ELF/Mach-O/PE)")?;
+        // Note: mcforge's reader is deliberately lenient and parses
+        // ELF/Mach-O/PE containers across its supported architectures.
+        // We keep anything that parses — the file is still inspectable —
+        // and let the UI route unsupported future architectures to the
+        // hex viewer. See `glass_ui::loader::is_listable`.
         Ok(Self { path, bytes, container })
     }
 }
@@ -87,7 +84,7 @@ pub fn linear_sweep(container: &Container) -> Result<Vec<Row>> {
         for (i, chunk) in bytes.chunks_exact(4).enumerate() {
             let addr = base + (i as u64) * 4;
             let word = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
-            let text = match armv8_encode::isa::aarch64::decode_instruction(addr, word) {
+            let text = match mcforge::isa::aarch64::decode_instruction(addr, word) {
                 Ok(insn) => format!("{insn:?}"),
                 Err(_) => format!(".word 0x{word:08x}"),
             };

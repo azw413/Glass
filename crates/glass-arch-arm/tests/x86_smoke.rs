@@ -5,9 +5,9 @@
 //! register-use extraction, direct-branch targets, and RIP-relative
 //! target resolution. Mirrors `armv7_smoke.rs` for the ARM path.
 
-use armv8_encode::isa::x86::{disassemble_bytes, Bitness};
-use armv8_encode::mc::InstructionInfo;
 use glass_arch_arm::DecodedInsn;
+use mcforge::isa::x86::{disassemble_bytes, Bitness};
+use mcforge::mc::InstructionInfo;
 
 /// `mov rax, rbx ; ret` — formatting, width, and register families.
 #[test]
@@ -21,6 +21,7 @@ fn decode_mov_ret_x86_64() {
     let mov = DecodedInsn::X86(insns[0].clone());
     assert_eq!(mov.address(), 0x1000);
     assert_eq!(mov.width_bytes(), 3);
+    assert_eq!(mov.raw_bytes(), bytes[..3]);
     let txt = mov.format_text().to_lowercase();
     assert!(txt.starts_with("mov"), "unexpected mnemonic: {txt}");
     assert!(txt.contains("rax") && txt.contains("rbx"), "operands: {txt}");
@@ -73,4 +74,23 @@ fn decode_32bit_push_ret() {
     let txt = push.format_text().to_lowercase();
     assert!(txt.starts_with("push"), "unexpected: {txt}");
     assert!(txt.contains("ebx"), "operands: {txt}");
+}
+
+/// The mcforge 0.5 neutral facade supplies immediates and keeps
+/// partial-register identity folded onto the architectural GPR family.
+#[test]
+fn neutral_immediate_and_partial_register_projection() {
+    // b8 78 56 34 12 = mov eax, 0x12345678
+    // 89 d8          = mov eax, ebx
+    let imm_bytes = [0xb8, 0x78, 0x56, 0x34, 0x12];
+    let insns = disassemble_bytes(0x1000, &imm_bytes, Bitness::Bits64).expect("decode");
+    let mov_imm = DecodedInsn::X86(insns[0].clone());
+    assert_eq!(mov_imm.first_imm(), Some(0x12345678));
+    assert_eq!(mov_imm.raw_bytes(), imm_bytes);
+
+    let reg_bytes = [0x89, 0xd8];
+    let insns = disassemble_bytes(0x1000, &reg_bytes, Bitness::Bits64).expect("decode");
+    let mov_reg = DecodedInsn::X86(insns[0].clone());
+    let fams: Vec<u8> = mov_reg.gp_register_uses().iter().map(|r| r.index).collect();
+    assert_eq!(fams, vec![0, 3], "eax and ebx families");
 }

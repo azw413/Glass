@@ -3,7 +3,7 @@
 //! Produces a typed `Vec<Chunk>` per operand so the UI can paint each
 //! piece with its own colour, rather than the `Debug` dump we had before.
 
-use armv8_encode::isa::aarch64::{
+use mcforge::isa::aarch64::{
     Aarch64Mnemonic, AddressingMode, DecodedInstruction, DecodedOperand, ExtendKind,
     ExtendedRegister, MemoryOffset, MemoryOperand, Register, RegisterClass, Shift,
     ShiftKind, VectorElement, VectorList, VectorRegister,
@@ -141,6 +141,9 @@ fn format_operand(op: &DecodedOperand, out: &mut Vec<Chunk>) {
         Condition(c) => out.push(Chunk::cond((*c).to_string())),
         FloatImmediate(s) => out.push(Chunk::imm(s.clone())),
         Unimplemented { kind } => out.push(Chunk::plain(format!("<{kind}>"))),
+        // Future operand kinds: preserve operand separation without
+        // inventing an assembly spelling.
+        _ => out.push(Chunk::plain("<operand>")),
     }
 }
 
@@ -156,6 +159,9 @@ fn register_name(r: &Register) -> String {
         RegisterClass::S => format!("s{n}"),
         RegisterClass::D => format!("d{n}"),
         RegisterClass::Q => format!("q{n}"),
+        // Future register banks added upstream have no established
+        // assembly spelling here; use a neutral placeholder.
+        _ => format!("reg{n}"),
     }
 }
 
@@ -172,7 +178,7 @@ fn vector_register_name(v: &VectorRegister) -> String {
 }
 
 fn vector_element_name(v: &VectorElement) -> String {
-    use armv8_encode::isa::aarch64::VectorElementSize as Sz;
+    use mcforge::isa::aarch64::VectorElementSize as Sz;
     let lane = match v.size {
         Sz::B => "b",
         Sz::H => "h",
@@ -196,8 +202,8 @@ fn vector_list_name(v: &VectorList) -> String {
     s
 }
 
-fn vector_arr(a: armv8_encode::isa::aarch64::VectorArrangement) -> &'static str {
-    use armv8_encode::isa::aarch64::VectorArrangement::*;
+fn vector_arr(a: mcforge::isa::aarch64::VectorArrangement) -> &'static str {
+    use mcforge::isa::aarch64::VectorArrangement::*;
     match a {
         B8 => "8b",
         B16 => "16b",
@@ -263,6 +269,14 @@ fn push_memory(m: &MemoryOperand, out: &mut Vec<Chunk>) {
                 push_memory_offset_value(&m.offset, out);
             }
         }
+        // Future addressing modes: render the base access rather than
+        // guessing writeback semantics.
+        _ => {
+            out.push(Chunk::punct("["));
+            out.push(Chunk::reg(register_name(&m.base)));
+            push_memory_offset(&m.offset, out);
+            out.push(Chunk::punct("]"));
+        }
     }
 }
 
@@ -281,6 +295,10 @@ fn push_memory_offset(off: &MemoryOffset, out: &mut Vec<Chunk>) {
                 push_shift(s, out);
             }
         }
+        _ => {
+            out.push(Chunk::punct(", "));
+            out.push(Chunk::plain("<offset>"));
+        }
     }
 }
 
@@ -294,6 +312,7 @@ fn push_memory_offset_value(off: &MemoryOffset, out: &mut Vec<Chunk>) {
                 push_shift(s, out);
             }
         }
+        _ => out.push(Chunk::plain("<offset>")),
     }
 }
 

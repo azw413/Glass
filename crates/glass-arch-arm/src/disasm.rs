@@ -3,13 +3,13 @@
 //! Routes by the container's architecture: AArch64 uses the existing
 //! linear sweep over fixed 4-byte chunks; ARMv7 uses the upstream
 //! recursive-descent disassembler so literal pools and the ARM/Thumb
-//! mode split are honored; x86/x86_64 uses iced's variable-length
+//! mode split are honored; x86/x86_64 uses mcforge's variable-length
 //! linear sweep over the byte range.
 
-use armv8_encode::container::{Architecture, Container, Section, SectionKind};
-use armv8_encode::isa::aarch64;
-use armv8_encode::isa::armv7;
-use armv8_encode::isa::x86;
+use mcforge::container::{Architecture, Container, Section, SectionKind};
+use mcforge::isa::aarch64;
+use mcforge::isa::armv7;
+use mcforge::isa::x86;
 
 use crate::facade::DecodedInsn;
 
@@ -32,12 +32,15 @@ pub fn disassemble_function_at(
             disassemble_function_x86(container, entry_addr)
         }
         Architecture::Other => None,
+        // mcforge marks Architecture non-exhaustive; unsupported future
+        // architectures simply have no disassembly path here yet.
+        _ => None,
     }
 }
 
 /// x86/x86_64 path: linear-sweep decode from `entry_addr` to the end of
 /// its covering text section. x86 is variable-length and has no
-/// recursive-descent disassembler in `armv8-encode`; callers that know
+/// recursive-descent disassembler in `mcforge`; callers that know
 /// the function's extent (via a `SymbolMap`) clamp the result, but the
 /// bare entry-point case sweeps to the section end. Returns `None` when
 /// `entry_addr` is outside every text section.
@@ -98,9 +101,9 @@ fn disassemble_function_aarch64(
                     // have another block immediately after.
                     if matches!(
                         mnem,
-                        armv8_encode::isa::aarch64::Aarch64Mnemonic::Ret
-                            | armv8_encode::isa::aarch64::Aarch64Mnemonic::Eret
-                            | armv8_encode::isa::aarch64::Aarch64Mnemonic::B
+                        mcforge::isa::aarch64::Aarch64Mnemonic::Ret
+                            | mcforge::isa::aarch64::Aarch64Mnemonic::Eret
+                            | mcforge::isa::aarch64::Aarch64Mnemonic::B
                     ) {
                         break;
                     }
@@ -168,7 +171,7 @@ pub fn precompute_section_insns(
 
 /// Linear-sweep every instruction in an x86 text section. Unlike the
 /// ARMv7 path there is no mode split and no recursive descent, so the
-/// `entry_points` list isn't needed — iced decodes the section as one
+/// `entry_points` list isn't needed — mcforge decodes the section as one
 /// contiguous stream from its base address. A mid-section decode
 /// failure truncates the result at that point (the tail is typically
 /// data/padding).
@@ -188,7 +191,7 @@ fn precompute_section_x86(
 }
 
 fn precompute_section_arm(
-    section: &armv8_encode::container::Section,
+    section: &mcforge::container::Section,
     entry_points: &[u64],
 ) -> Option<Vec<DecodedInsn>> {
     use armv7::arm::recursive::disassemble_recursive as arm_recursive;

@@ -1,7 +1,7 @@
 //! CFG basic-block model + per-block renderer.
 //!
 //! `build_cfg_from_text_sections` looks up the text section covering
-//! an entry address and delegates to armv8-encode's bytes-based CFG
+//! an entry address and delegates to mcforge's bytes-based CFG
 //! builder. The block renderers (`render_cfg_block_pill` for low LOD,
 //! `render_cfg_block_content` for mid/high) consume a pre-computed
 //! `CfgBlockSummary` so the call sites in `render_cfg` can resolve
@@ -20,7 +20,7 @@ pub const CFG_BLOCK_BORDER: u32 = 0x6b6b78;
 /// Build a CFG without holding a full `Container`. We have the
 /// per-artifact text-section bytes on `LoadedBundle` (used by the
 /// linear-listing builder); look up which text section covers
-/// `entry_addr` and delegate to armv8-encode's bytes-based CFG
+/// `entry_addr` and delegate to mcforge's bytes-based CFG
 /// builder.
 pub fn build_cfg_from_text_sections(
     text_sections: &std::collections::HashMap<
@@ -76,7 +76,7 @@ fn build_cfg_armv7_from_precomputed(
     symbols: &glass_arch_arm::SymbolMap,
     entry_addr: u64,
 ) -> Option<glass_arch_arm::FunctionCfg> {
-    use armv8_encode::mc::InstructionInfo;
+    use mcforge::mc::InstructionInfo;
     let real_entry = entry_addr & !1u64;
     // First instruction at or after the real entry.
     let start = precomputed

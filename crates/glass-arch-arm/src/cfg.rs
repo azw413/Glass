@@ -15,8 +15,8 @@
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 
-use armv8_encode::container::Container;
-use armv8_encode::isa::aarch64::{decode_instruction, DecodedInstruction};
+use mcforge::container::Container;
+use mcforge::isa::aarch64::{decode_instruction, DecodedInstruction};
 
 use crate::format;
 use crate::symbol_map::SymbolMap;
@@ -129,7 +129,7 @@ pub fn build_function_cfg(
     symbols: &SymbolMap,
     entry_addr: u64,
 ) -> Option<FunctionCfg> {
-    use armv8_encode::container::{Architecture, SectionKind};
+    use mcforge::container::{Architecture, SectionKind};
 
     // ARMv7 path: defer to the upstream recursive-descent
     // disassembler and the neutral `mc::build_cfg` builder.
@@ -176,7 +176,7 @@ fn build_function_cfg_x86(
     symbols: &SymbolMap,
     entry_addr: u64,
 ) -> Option<FunctionCfg> {
-    use armv8_encode::container::SectionKind;
+    use mcforge::container::SectionKind;
 
     let text_sec = container.sections.iter().find(|s| {
         matches!(s.kind, SectionKind::Text)
@@ -209,7 +209,7 @@ fn build_function_cfg_x86(
     // Sweep the whole reachable tail, then trim to the function extent.
     let mut insns = crate::disasm::disassemble_function_at(container, entry_addr)?;
     insns.retain(|i| {
-        use armv8_encode::mc::InstructionInfo;
+        use mcforge::mc::InstructionInfo;
         i.address() < end_addr
     });
     build_function_cfg_armv7_from_insns(&insns, entry_addr)
@@ -218,7 +218,7 @@ fn build_function_cfg_x86(
 /// ARMv7-specific CFG construction. Reuses the upstream
 /// recursive-descent disassembler to obtain a `Vec<DecodedInsn>`
 /// covering the function, then feeds that into the architecture-
-/// neutral `armv8_encode::mc::build_cfg` and projects the resulting
+/// neutral `mcforge::mc::build_cfg` and projects the resulting
 /// generic graph into Glass's `FunctionCfg` shape.
 fn build_function_cfg_armv7(
     container: &Container,
@@ -241,7 +241,7 @@ pub fn build_function_cfg_armv7_from_insns(
     insns: &[crate::DecodedInsn],
     entry_addr: u64,
 ) -> Option<FunctionCfg> {
-    use armv8_encode::mc::{self, EdgeKind as McEdgeKind, EdgeTarget, InstructionInfo};
+    use mcforge::mc::{self, EdgeKind as McEdgeKind, EdgeTarget, InstructionInfo};
 
     if insns.is_empty() {
         return None;
@@ -277,13 +277,13 @@ pub fn build_function_cfg_armv7_from_insns(
             // Recognise calls so the UI's call-site annotations
             // continue to work.
             match insn.control_flow() {
-                armv8_encode::mc::ControlFlow::Call { target, .. } => {
+                mcforge::mc::ControlFlow::Call { target, .. } => {
                     calls.push(CallSite {
                         site_addr: insn.address(),
                         target_addr: Some(target),
                     });
                 }
-                armv8_encode::mc::ControlFlow::IndirectCall { .. } => {
+                mcforge::mc::ControlFlow::IndirectCall { .. } => {
                     calls.push(CallSite {
                         site_addr: insn.address(),
                         target_addr: None,
@@ -315,6 +315,9 @@ pub fn build_function_cfg_armv7_from_insns(
                 McEdgeKind::Jump => BlockEdgeKind::Unconditional,
                 McEdgeKind::BranchTaken => BlockEdgeKind::TakenConditional,
                 McEdgeKind::Call => continue, // Calls handled via CallSite annotations
+                // Future upstream edge kinds are safest omitted from
+                // the rendered CFG rather than misclassified.
+                _ => continue,
             };
             edges.push(BlockEdge {
                 from: BlockId(b.id.0),
@@ -1057,7 +1060,7 @@ mod tests {
 
     // Tests use the public `build_function_cfg` against a synthetic
     // text section. We can't easily build a real Container in unit
-    // scope without dragging in armv8-encode's writer machinery, so
+    // scope without dragging in mcforge's writer machinery, so
     // we exercise the smaller helpers and the layout pass directly.
 
     #[test]
