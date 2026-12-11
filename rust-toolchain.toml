@@ -6,7 +6,8 @@
 # local drift that surfaces as "recursion limit reached while
 # expanding `$crate::__bitflags_flag_name!`".
 #
-# Bump deliberately when a known-good newer stable is available.
+# 1.100.0 is required by the pinned Zed/GPUI revision. Bump
+# deliberately when the upstream pin moves forward.
 [toolchain]
-channel = "1.94.0"
+channel = "1.100.0"
 components = ["rustfmt", "clippy"]

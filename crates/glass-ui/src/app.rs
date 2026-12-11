@@ -34,6 +34,18 @@ use crate::{
 
 const RECENT_SLOTS: usize = 10;
 
+/// Construct one built-in keybinding through the platform-aware parser.
+/// `KeyBinding::new` intentionally rejects the portable `secondary-`
+/// modifier because it has no operating-system context.
+fn platform_key_binding<A: gpui::Action>(
+    keystrokes: &'static str,
+    action: A,
+    cx: &App,
+) -> KeyBinding {
+    KeyBinding::load(keystrokes, Box::new(action), None, false, None, cx)
+        .expect("built-in keybinding should parse")
+}
+
 /// On macOS, the leftmost menu-bar item's title comes from the
 /// process name, *not* from `cx.set_menus`.
 #[cfg(target_os = "macos")]
@@ -82,24 +94,24 @@ pub fn launch(path: Option<PathBuf>, fresh: bool) -> Result<()> {
         // plain-key bindings (escape/arrows/page) are platform-
         // neutral and stay as-is.
         cx.bind_keys([
-            KeyBinding::new("secondary-f", TogglePalette, None),
-            KeyBinding::new("escape", PaletteClose, None),
-            KeyBinding::new("up", PaletteUp, None),
-            KeyBinding::new("down", PaletteDown, None),
-            KeyBinding::new("enter", PaletteActivate, None),
-            KeyBinding::new("secondary-1", PaletteModeText, None),
-            KeyBinding::new("secondary-2", PaletteModeBinary, None),
-            KeyBinding::new("pageup", ListingPageUp, None),
-            KeyBinding::new("pagedown", ListingPageDown, None),
-            KeyBinding::new("left", HexCursorLeft, None),
-            KeyBinding::new("right", HexCursorRight, None),
-            KeyBinding::new("secondary-e", ToggleChangesDialog, None),
-            KeyBinding::new("secondary-o", OpenFile, None),
-            KeyBinding::new("secondary-n", NewWindow, None),
-            KeyBinding::new("secondary-w", CloseWindow, None),
-            KeyBinding::new("secondary-shift-w", CloseFile, None),
-            KeyBinding::new("secondary-c", Copy, None),
-            KeyBinding::new("secondary-q", Quit, None),
+            platform_key_binding("secondary-f", TogglePalette, cx),
+            platform_key_binding("escape", PaletteClose, cx),
+            platform_key_binding("up", PaletteUp, cx),
+            platform_key_binding("down", PaletteDown, cx),
+            platform_key_binding("enter", PaletteActivate, cx),
+            platform_key_binding("secondary-1", PaletteModeText, cx),
+            platform_key_binding("secondary-2", PaletteModeBinary, cx),
+            platform_key_binding("pageup", ListingPageUp, cx),
+            platform_key_binding("pagedown", ListingPageDown, cx),
+            platform_key_binding("left", HexCursorLeft, cx),
+            platform_key_binding("right", HexCursorRight, cx),
+            platform_key_binding("secondary-e", ToggleChangesDialog, cx),
+            platform_key_binding("secondary-o", OpenFile, cx),
+            platform_key_binding("secondary-n", NewWindow, cx),
+            platform_key_binding("secondary-w", CloseWindow, cx),
+            platform_key_binding("secondary-shift-w", CloseFile, cx),
+            platform_key_binding("secondary-c", Copy, cx),
+            platform_key_binding("secondary-q", Quit, cx),
         ]);
 
         {

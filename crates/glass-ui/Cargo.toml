@@ -28,8 +28,6 @@ gpui.workspace = true
 gpui_platform.workspace = true
 rope.workspace = true
 text.workspace = true
-language.workspace = true
-multi_buffer.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc = "0.2"

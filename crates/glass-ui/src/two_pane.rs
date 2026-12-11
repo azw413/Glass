@@ -326,8 +326,8 @@ pub fn render_two_pane(
                             .flex_1()
                             .relative()
                             .overflow_hidden()
-                            .on_scroll_wheel(cx.listener(
-                                move |this, ev: &gpui::ScrollWheelEvent, _w, cx| {
+                            .on_scroll(cx.listener(
+                                move |this, ev: &gpui::ScrollEvent, _w, cx| {
                                     let dx = ev.delta.pixel_delta(px(HEX_ROW_HEIGHT)).x;
                                     if dx != px(0.) {
                                         this.scroll_h_by(-dx, max_h, cx);
@@ -414,8 +414,8 @@ pub fn render_two_pane(
                             .flex_1()
                             .relative()
                             .overflow_hidden()
-                            .on_scroll_wheel(cx.listener(
-                                move |this, ev: &gpui::ScrollWheelEvent, _w, cx| {
+                            .on_scroll(cx.listener(
+                                move |this, ev: &gpui::ScrollEvent, _w, cx| {
                                     let line_h = px(LISTING_ROW_HEIGHT);
                                     let dx = ev.delta.pixel_delta(line_h).x;
                                     if dx != px(0.) {

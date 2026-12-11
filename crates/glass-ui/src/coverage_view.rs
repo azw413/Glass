@@ -2084,7 +2084,7 @@ fn render_canvas(
         .child(measure)
         .child(island_layer)
         .child(tile_layer)
-        .on_scroll_wheel(move |ev: &gpui::ScrollWheelEvent, _w, cx: &mut App| {
+        .on_scroll(move |ev: &gpui::ScrollEvent, _w, cx: &mut App| {
             let Some(entity) = wheel_weak.upgrade() else { return };
             let pos = ev.position;
             let delta = ev.delta.pixel_delta(px(20.));

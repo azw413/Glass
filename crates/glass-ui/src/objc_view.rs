@@ -73,8 +73,8 @@ pub(crate) fn render_objc_tab(
                 .flex_1()
                 .relative()
                 .overflow_hidden()
-                .on_scroll_wheel(cx.listener(
-                    move |this, ev: &gpui::ScrollWheelEvent, _w, cx| {
+                .on_scroll(cx.listener(
+                    move |this, ev: &gpui::ScrollEvent, _w, cx| {
                         let dx = ev.delta.pixel_delta(px(ROW_H)).x;
                         if dx != px(0.) {
                             this.scroll_h_by(-dx, max_h, cx);

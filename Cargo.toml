@@ -18,7 +18,7 @@ members = [
 [workspace.package]
 version = "0.5.0"
 edition = "2021"
-rust-version = "1.85"
+rust-version = "1.100"
 license = "GPL-3.0-only"
 authors = ["Andrew Whaley <azwhaley@gmail.com>"]
 repository = "https://github.com/azw413/glass"
@@ -72,24 +72,26 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("cargo-cli
 mcforge = "=0.5.0"
 # Android: APK / DEX / smali. GPL-3.0-only — propagates to the whole workspace.
 smali = "=0.7.0"
-# UI framework. gpui is publish=false so git-dep only. Pinned to a Zed
-# commit known to compile cleanly — bump deliberately, not on a whim.
-gpui = { git = "https://github.com/zed-industries/zed", rev = "700b0b5de6b1101fbe699f714888d1b68680cb0f" }
+# UI framework. Pin gpui to the same Zed commit as rope/text so all
+# shared types come from one source; rope/text are not independently
+# published. This revision updates Zed's async-tar chain away from
+# xattr 0.2 while predating the later GPUI repository split.
+gpui = { git = "https://github.com/zed-industries/zed", rev = "680376087671849ad3f9498fad9f7150fe39453f" }
 # `font-kit` makes gpui_macos render text correctly (see memory:
 # feedback-gpui-font-kit). `wayland` + `x11` only forward into
 # gpui_linux, which is target-gated to Linux/FreeBSD inside
 # gpui_platform — they're inert on macOS. Without one of them the
 # Linux build panics with `unreachable!()` in `current_platform`
 # at first window creation.
-gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "700b0b5de6b1101fbe699f714888d1b68680cb0f", features = ["font-kit", "wayland", "x11"] }
-# Rope-backed buffer + tree-sitter language support from Zed. Pinned
-# to the same rev as gpui so versions never drift. Used by the
+gpui_platform = { git = "https://github.com/zed-industries/zed", rev = "680376087671849ad3f9498fad9f7150fe39453f", features = ["font-kit", "wayland", "x11"] }
+# Rope-backed text buffer support from Zed. Pinned to the same rev
+# as gpui so versions never drift. Used by the
 # `code_editor` widget to back script + (eventually) smali editing
 # with a proper text engine rather than the fixed-width text input.
-rope = { git = "https://github.com/zed-industries/zed", rev = "700b0b5de6b1101fbe699f714888d1b68680cb0f" }
-text = { git = "https://github.com/zed-industries/zed", rev = "700b0b5de6b1101fbe699f714888d1b68680cb0f" }
-language = { git = "https://github.com/zed-industries/zed", rev = "700b0b5de6b1101fbe699f714888d1b68680cb0f" }
-multi_buffer = { git = "https://github.com/zed-industries/zed", rev = "700b0b5de6b1101fbe699f714888d1b68680cb0f" }
+# `language` / `multi_buffer` remain future work and are intentionally
+# not dependency-carried until the editor actually consumes them.
+rope = { git = "https://github.com/zed-industries/zed", rev = "680376087671849ad3f9498fad9f7150fe39453f" }
+text = { git = "https://github.com/zed-industries/zed", rev = "680376087671849ad3f9498fad9f7150fe39453f" }
 
 # Errors / logging / serde used across crates
 anyhow = "1"

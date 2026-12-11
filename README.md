@@ -310,7 +310,7 @@ There is a release prebuilt binary for macOS under Releases but if you need to b
    winget install --id Microsoft.VisualStudio.2022.BuildTools `
      --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
 
-   # 2. CMake — tree-sitter (via the Zed `language` crates) builds wasmtime's C API with it.
+   # 2. CMake — required by native dependency build scripts such as aws-lc-sys.
    winget install --id Kitware.CMake
 
    # 3. LLVM/Clang — `bindgen` (frida-sys, gpui, media) needs libclang.dll.

@@ -132,8 +132,8 @@ pub fn render_annotations_pane(
     let body_with_wheel = div()
         .flex_1()
         .overflow_hidden()
-        .on_scroll_wheel(cx.listener(
-            move |this, ev: &gpui::ScrollWheelEvent, _w, cx| {
+        .on_scroll(cx.listener(
+            move |this, ev: &gpui::ScrollEvent, _w, cx| {
                 let dx = ev.delta.pixel_delta(px(PANE_ROW_HEIGHT)).x;
                 if dx != px(0.) {
                     this.scroll_annotations_pane_h(-dx, max_h, cx);

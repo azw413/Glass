@@ -1600,7 +1600,7 @@ pub fn render_code_editor(
                 }
             },
         )
-        .on_scroll_wheel(move |ev: &gpui::ScrollWheelEvent, _w, cx: &mut App| {
+        .on_scroll(move |ev: &gpui::ScrollEvent, _w, cx: &mut App| {
             // Horizontal scroll only — vertical is handled by
             // the inner list. Trackpad delta is fine to forward
             // directly; mouse-wheel scroll-h is rare.

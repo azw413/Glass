@@ -265,7 +265,7 @@ pub fn render_graph_canvas(
         .bg(panel)
         .child(measure)
         .child(scene_div)
-        .on_scroll_wheel(move |ev: &gpui::ScrollWheelEvent, _w, cx| {
+        .on_scroll(move |ev: &gpui::ScrollEvent, _w, cx| {
             if let Some(entity) = wheel_weak.upgrade() {
                 let pan = wheel_pan.clone();
                 let zoom = wheel_zoom.clone();
