@@ -1,0 +1,28 @@
+[
+  {
+    "artifact": "6ca982d5…",
+    "sections": [
+      {
+        "name": ".text",
+        "address": "0x180001000",
+        "size": 70,
+        "kind": "Text",
+        "bytes_on_disk": 70
+      },
+      {
+        "name": ".rdata",
+        "address": "0x180002000",
+        "size": 153,
+        "kind": "Rodata",
+        "bytes_on_disk": 153
+      },
+      {
+        "name": ".buildid",
+        "address": "0x180003000",
+        "size": 53,
+        "kind": "Rodata",
+        "bytes_on_disk": 53
+      }
+    ]
+  }
+]

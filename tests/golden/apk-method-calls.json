@@ -1,0 +1,19 @@
+{
+  "class": "Lcom/example/fixture/MainActivity;",
+  "method": "onCreate",
+  "descriptor": "(Landroid/os/Bundle;)V",
+  "calls": [
+    {
+      "kind": "invoke-super",
+      "target_class": "Landroid/app/Activity;",
+      "target_method": "onCreate",
+      "target_descriptor": "(Landroid/os/Bundle;)V"
+    },
+    {
+      "kind": "invoke-static",
+      "target_class": "Lcom/example/Greeter;",
+      "target_method": "greet",
+      "target_descriptor": "()Ljava/lang/String;"
+    }
+  ]
+}

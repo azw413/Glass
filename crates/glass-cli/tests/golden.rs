@@ -1,88 +1,105 @@
-//! Golden JSON regression tests for representative CLI verbs.
+//! Golden JSON regression tests for CLI automation verbs.
 //!
-//! The CLI envelope's `duration_ms` is inherently unstable, so the
-//! golden files pin exactly the `data` payload. The same payloads are
-//! used by the MCP golden tests, which makes CLI/MCP drift visible.
+//! `tests/golden/automation-matrix.json` declaratively pairs each CLI
+//! invocation with the equivalent MCP arguments and a golden `data`
+//! payload. The MCP crate consumes the same matrix, so divergence
+//! between the two automation surfaces fails one side or the other.
 
 use std::path::PathBuf;
 use std::process::Command;
 
+use serde::Deserialize;
 use serde_json::Value;
+
+#[derive(Deserialize)]
+struct GoldenMatrix {
+    cases: Vec<GoldenCase>,
+}
+
+#[derive(Deserialize)]
+struct GoldenCase {
+    id: String,
+    fixture: String,
+    cli_args: Vec<String>,
+    golden: String,
+}
 
 fn workspace_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-fn golden(name: &str) -> Value {
-    let path = workspace_root().join("tests/golden").join(name);
+fn golden_root() -> PathBuf {
+    workspace_root().join("tests/golden")
+}
+
+fn matrix() -> GoldenMatrix {
+    let path = golden_root().join("automation-matrix.json");
     let text = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("reading {}: {e}", path.display()));
     serde_json::from_str(&text).unwrap_or_else(|e| panic!("parsing {}: {e}", path.display()))
 }
 
-fn run_cli(args: &[String], golden_name: &str) {
+fn golden(name: &str) -> Value {
+    let path = golden_root().join(name);
+    let text = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("reading {}: {e}", path.display()));
+    serde_json::from_str(&text).unwrap_or_else(|e| panic!("parsing {}: {e}", path.display()))
+}
+
+fn cli_args(case: &GoldenCase) -> Vec<String> {
+    let fixture = workspace_root()
+        .join("tests/corpus")
+        .join(&case.fixture)
+        .display()
+        .to_string();
+    case.cli_args
+        .iter()
+        .map(|arg| {
+            if arg == "{fixture}" {
+                fixture.clone()
+            } else {
+                arg.clone()
+            }
+        })
+        .collect()
+}
+
+fn run_cli(case: &GoldenCase) {
+    let args = cli_args(case);
     let output = Command::new(env!("CARGO_BIN_EXE_glass"))
-        .args(args)
+        .args(&args)
         .output()
-        .unwrap_or_else(|e| panic!("running glass {args:?}: {e}"));
+        .unwrap_or_else(|e| panic!("{}: running glass {args:?}: {e}", case.id));
     assert!(
         output.status.success(),
-        "glass {args:?} failed\nstdout:\n{}\nstderr:\n{}",
+        "{}: glass {args:?} failed\nstdout:\n{}\nstderr:\n{}",
+        case.id,
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
     let envelope: Value = serde_json::from_slice(&output.stdout)
-        .unwrap_or_else(|e| panic!("parsing CLI JSON for {args:?}: {e}"));
+        .unwrap_or_else(|e| panic!("{}: parsing CLI JSON: {e}", case.id));
     assert!(
         envelope["meta"]["duration_ms"].is_number(),
-        "CLI envelope lacks numeric duration_ms for {args:?}"
+        "{}: CLI envelope lacks numeric duration_ms",
+        case.id
     );
     assert_eq!(
         envelope["data"],
-        golden(golden_name),
-        "CLI data payload drifted for {args:?}"
+        golden(&case.golden),
+        "{}: CLI data payload drifted",
+        case.id
     );
-}
-
-fn corpus(rel: &str) -> String {
-    workspace_root()
-        .join("tests/corpus")
-        .join(rel)
-        .display()
-        .to_string()
-}
-
-fn strings<I, S>(values: I) -> Vec<String>
-where
-    I: IntoIterator<Item = S>,
-    S: Into<String>,
-{
-    values.into_iter().map(Into::into).collect()
 }
 
 #[test]
-fn cli_json_payloads_match_goldens() {
-    let apk = corpus("android/glass_fixture.apk");
-    run_cli(
-        &strings([
-            "dex-callers",
-            apk.as_str(),
-            "--method",
-            "Lcom/example/Greeter;->greet()Ljava/lang/String;",
-        ]),
-        "dex-callers.json",
+fn cli_json_payloads_match_golden_matrix() {
+    let matrix = matrix();
+    assert!(
+        matrix.cases.len() >= 10,
+        "automation golden matrix should cover a representative verb set"
     );
-    run_cli(
-        &strings([
-            "field-refs",
-            apk.as_str(),
-            "--field",
-            "Lcom/example/Greeter;->message:Ljava/lang/String;",
-        ]),
-        "field-refs.json",
-    );
-    run_cli(
-        &strings(["binary-info", corpus("pe/glass_pe.dll").as_str()]),
-        "pe-binary-info.json",
-    );
+    for case in &matrix.cases {
+        run_cli(case);
+    }
 }

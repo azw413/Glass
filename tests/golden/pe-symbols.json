@@ -1,0 +1,49 @@
+[
+  {
+    "artifact": "6ca982d5…",
+    "total": 4,
+    "shown": 4,
+    "symbols": [
+      {
+        "address": "0x180001000",
+        "size": 0,
+        "name": "glass_add",
+        "demangled": "glass_add",
+        "kind": "function",
+        "sources": [
+          "symtab"
+        ]
+      },
+      {
+        "address": "0x180001010",
+        "size": 0,
+        "name": "glass_branch",
+        "demangled": "glass_branch",
+        "kind": "function",
+        "sources": [
+          "symtab"
+        ]
+      },
+      {
+        "address": "0x180001020",
+        "size": 0,
+        "name": "glass_loop",
+        "demangled": "glass_loop",
+        "kind": "function",
+        "sources": [
+          "symtab"
+        ]
+      },
+      {
+        "address": "0x180001040",
+        "size": 0,
+        "name": "DllMainCRTStartup",
+        "demangled": "DllMainCRTStartup",
+        "kind": "function",
+        "sources": [
+          "symtab"
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,34 @@
+{
+  "class": "Lcom/example/Greeter;",
+  "methods": [
+    {
+      "name": "<init>",
+      "descriptor": "()V",
+      "constructor": true,
+      "modifiers": [
+        "Public"
+      ],
+      "op_count": 2
+    },
+    {
+      "name": "branch",
+      "descriptor": "(I)I",
+      "constructor": false,
+      "modifiers": [
+        "Public",
+        "Static"
+      ],
+      "op_count": 6
+    },
+    {
+      "name": "greet",
+      "descriptor": "()Ljava/lang/String;",
+      "constructor": false,
+      "modifiers": [
+        "Public",
+        "Static"
+      ],
+      "op_count": 2
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "class": "Lcom/example/Greeter;",
+  "fields": [
+    {
+      "name": "message",
+      "type_jni": "Ljava/lang/String;",
+      "modifiers": [
+        "Private",
+        "Static"
+      ]
+    }
+  ]
+}

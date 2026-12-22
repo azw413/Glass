@@ -1,0 +1,13 @@
+{
+  "query": "greeter",
+  "total": 1,
+  "shown": 1,
+  "hits": [
+    {
+      "kind": "class",
+      "label": "com.example.Greeter",
+      "context": "Lcom/example/Greeter;",
+      "jump": "Lcom/example/Greeter;"
+    }
+  ]
+}

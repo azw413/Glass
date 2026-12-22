@@ -1,0 +1,20 @@
+{
+  "total": 2,
+  "shown": 2,
+  "classes": [
+    {
+      "jni": "Lcom/example/Greeter;",
+      "java": "com.example.Greeter",
+      "super_class": "Ljava/lang/Object;",
+      "field_count": 1,
+      "method_count": 3
+    },
+    {
+      "jni": "Lcom/example/fixture/MainActivity;",
+      "java": "com.example.fixture.MainActivity",
+      "super_class": "Landroid/app/Activity;",
+      "field_count": 0,
+      "method_count": 2
+    }
+  ]
+}

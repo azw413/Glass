@@ -1170,65 +1170,97 @@ mod parity_tests {
         );
     }
 
+    #[derive(serde::Deserialize)]
+    struct GoldenMatrix {
+        cases: Vec<GoldenCase>,
+    }
+
+    #[derive(serde::Deserialize)]
+    struct GoldenCase {
+        id: String,
+        verb: String,
+        fixture: String,
+        mcp_args: serde_json::Value,
+        golden: String,
+    }
+
     fn workspace_root() -> std::path::PathBuf {
         std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
     }
 
-    fn golden(name: &str) -> serde_json::Value {
-        let path = workspace_root().join("tests/golden").join(name);
+    fn golden_root() -> std::path::PathBuf {
+        workspace_root().join("tests/golden")
+    }
+
+    fn matrix() -> GoldenMatrix {
+        let path = golden_root().join("automation-matrix.json");
         let text = std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("reading {}: {e}", path.display()));
         serde_json::from_str(&text).unwrap_or_else(|e| panic!("parsing {}: {e}", path.display()))
     }
 
-    fn assert_call_golden(verb: &str, args: serde_json::Value, golden_name: &str) {
+    fn golden(name: &str) -> serde_json::Value {
+        let path = golden_root().join(name);
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("reading {}: {e}", path.display()));
+        serde_json::from_str(&text).unwrap_or_else(|e| panic!("parsing {}: {e}", path.display()))
+    }
+
+    fn substitute_fixture(value: &serde_json::Value, fixture: &str) -> serde_json::Value {
+        match value {
+            serde_json::Value::String(s) if s == "{fixture}" => {
+                serde_json::Value::String(fixture.to_string())
+            }
+            serde_json::Value::Array(items) => serde_json::Value::Array(
+                items
+                    .iter()
+                    .map(|item| substitute_fixture(item, fixture))
+                    .collect(),
+            ),
+            serde_json::Value::Object(map) => serde_json::Value::Object(
+                map.iter()
+                    .map(|(key, item)| (key.clone(), substitute_fixture(item, fixture)))
+                    .collect(),
+            ),
+            other => other.clone(),
+        }
+    }
+
+    fn assert_call_golden(case: &GoldenCase) {
+        let fixture = workspace_root()
+            .join("tests/corpus")
+            .join(&case.fixture)
+            .display()
+            .to_string();
+        let args = substitute_fixture(&case.mcp_args, &fixture);
         let state = crate::state::new_state();
-        let text = super::call(verb, &args, &state)
-            .unwrap_or_else(|e| panic!("MCP dispatch {verb} failed: {e:?}"));
+        let text = super::call(&case.verb, &args, &state)
+            .unwrap_or_else(|e| panic!("{}: MCP dispatch {} failed: {e:?}", case.id, case.verb));
         let envelope: serde_json::Value = serde_json::from_str(&text)
-            .unwrap_or_else(|e| panic!("parsing MCP envelope for {verb}: {e}"));
+            .unwrap_or_else(|e| panic!("{}: parsing MCP envelope: {e}", case.id));
         assert!(
             envelope["meta"]["duration_ms"].is_number(),
-            "MCP envelope lacks numeric duration_ms for {verb}"
+            "{}: MCP envelope lacks numeric duration_ms",
+            case.id
         );
         assert_eq!(
             envelope["data"],
-            golden(golden_name),
-            "MCP data payload drifted for {verb}"
+            golden(&case.golden),
+            "{}: MCP data payload drifted",
+            case.id
         );
     }
 
     #[test]
-    fn json_payloads_match_cli_goldens() {
-        let apk = workspace_root()
-            .join("tests/corpus/android/glass_fixture.apk")
-            .display()
-            .to_string();
-        assert_call_golden(
-            "dex-callers",
-            serde_json::json!({
-                "path": apk,
-                "method": "Lcom/example/Greeter;->greet()Ljava/lang/String;",
-            }),
-            "dex-callers.json",
+    fn json_payloads_match_golden_matrix() {
+        let matrix = matrix();
+        assert!(
+            matrix.cases.len() >= 10,
+            "automation golden matrix should cover a representative verb set"
         );
-        assert_call_golden(
-            "field-refs",
-            serde_json::json!({
-                "path": apk,
-                "field": "Lcom/example/Greeter;->message:Ljava/lang/String;",
-            }),
-            "field-refs.json",
-        );
-        let pe = workspace_root()
-            .join("tests/corpus/pe/glass_pe.dll")
-            .display()
-            .to_string();
-        assert_call_golden(
-            "binary-info",
-            serde_json::json!({ "path": pe }),
-            "pe-binary-info.json",
-        );
+        for case in &matrix.cases {
+            assert_call_golden(case);
+        }
     }
 
     #[test]

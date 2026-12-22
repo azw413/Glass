@@ -1,0 +1,20 @@
+[
+  {
+    "artifact": "43babf27…",
+    "label": "GlassFixture",
+    "architecture": "Aarch64",
+    "format": "macho",
+    "size_bytes": 51136,
+    "symbol_count_hint": 26,
+    "section_count": 15
+  },
+  {
+    "artifact": "6bb2407f…",
+    "label": "GlassKit.framework",
+    "architecture": "Aarch64",
+    "format": "macho",
+    "size_bytes": 89288,
+    "symbol_count_hint": 319,
+    "section_count": 26
+  }
+]

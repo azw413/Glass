@@ -1,0 +1,54 @@
+{
+  "artifact": "6ca982d5…",
+  "section": ".text",
+  "base_address": "0x180001000",
+  "total_instructions": 39,
+  "shown": 5,
+  "rows": [
+    {
+      "address": "0x0000000180001000",
+      "bytes": "8d 04 11",
+      "mnemonic": "lea",
+      "operands": "eax,[rcx+rdx]",
+      "symbol": "glass_add",
+      "comment": null,
+      "undecoded": false
+    },
+    {
+      "address": "0x0000000180001003",
+      "bytes": "c3",
+      "mnemonic": "ret",
+      "operands": "",
+      "symbol": null,
+      "comment": null,
+      "undecoded": false
+    },
+    {
+      "address": "0x0000000180001004",
+      "bytes": "cc",
+      "mnemonic": "int3",
+      "operands": "",
+      "symbol": null,
+      "comment": null,
+      "undecoded": false
+    },
+    {
+      "address": "0x0000000180001005",
+      "bytes": "cc",
+      "mnemonic": "int3",
+      "operands": "",
+      "symbol": null,
+      "comment": null,
+      "undecoded": false
+    },
+    {
+      "address": "0x0000000180001006",
+      "bytes": "cc",
+      "mnemonic": "int3",
+      "operands": "",
+      "symbol": null,
+      "comment": null,
+      "undecoded": false
+    }
+  ]
+}

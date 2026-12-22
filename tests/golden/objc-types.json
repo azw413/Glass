@@ -1,0 +1,26 @@
+{
+  "total": 2,
+  "shown": 2,
+  "entries": [
+    {
+      "kind": "objc-class",
+      "name": "Greet",
+      "raw_name": "Greet",
+      "artifact": "libgreet_objc.dylib",
+      "vaddr": "0x8198",
+      "method_count": 5,
+      "field_count": 1,
+      "category_for": null
+    },
+    {
+      "kind": "objc-category",
+      "name": "NSObject(Util)",
+      "raw_name": "NSObject(Util)",
+      "artifact": "libgreet_objc.dylib",
+      "vaddr": "0x80f8",
+      "method_count": 1,
+      "field_count": 0,
+      "category_for": "NSObject"
+    }
+  ]
+}

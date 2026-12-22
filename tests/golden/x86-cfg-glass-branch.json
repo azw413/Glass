@@ -1,0 +1,65 @@
+{
+  "artifact": "7e43040f…",
+  "function": "glass_branch",
+  "entry_address": "0x1130",
+  "end_address": "0x114a",
+  "blocks": [
+    {
+      "id": 0,
+      "start_address": "0x1130",
+      "end_address": "0x1138",
+      "rank": 0,
+      "x": 0.0,
+      "instruction_count": 3,
+      "call_count": 0,
+      "exits_function": false
+    },
+    {
+      "id": 1,
+      "start_address": "0x1138",
+      "end_address": "0x113e",
+      "rank": 1,
+      "x": -0.5,
+      "instruction_count": 2,
+      "call_count": 0,
+      "exits_function": true
+    },
+    {
+      "id": 2,
+      "start_address": "0x113e",
+      "end_address": "0x1140",
+      "rank": 2,
+      "x": 0.0,
+      "instruction_count": 1,
+      "call_count": 0,
+      "exits_function": false
+    },
+    {
+      "id": 3,
+      "start_address": "0x1140",
+      "end_address": "0x114a",
+      "rank": 1,
+      "x": 0.5,
+      "instruction_count": 2,
+      "call_count": 0,
+      "exits_function": false
+    }
+  ],
+  "edges": [
+    {
+      "from": 0,
+      "to": 3,
+      "kind": "TakenConditional"
+    },
+    {
+      "from": 0,
+      "to": 1,
+      "kind": "Fallthrough"
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "kind": "Fallthrough"
+    }
+  ]
+}

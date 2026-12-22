@@ -1,0 +1,11 @@
+{
+  "artifact": "6bb2407f…",
+  "target_address": "0x106c",
+  "target_symbol": "task_future_wait_resume_adapter",
+  "sites": [
+    {
+      "address": "0xfb8",
+      "function": "swift::swift56override_swift_task_future_wait"
+    }
+  ]
+}

@@ -1,0 +1,245 @@
+{
+  "cases": [
+    {
+      "id": "pe-binary-info",
+      "verb": "binary-info",
+      "fixture": "pe/glass_pe.dll",
+      "cli_args": [
+        "binary-info",
+        "{fixture}"
+      ],
+      "mcp_args": {
+        "path": "{fixture}"
+      },
+      "golden": "pe-binary-info.json"
+    },
+    {
+      "id": "pe-sections",
+      "verb": "sections",
+      "fixture": "pe/glass_pe.dll",
+      "cli_args": [
+        "sections",
+        "{fixture}"
+      ],
+      "mcp_args": {
+        "path": "{fixture}"
+      },
+      "golden": "pe-sections.json"
+    },
+    {
+      "id": "pe-symbols",
+      "verb": "symbols",
+      "fixture": "pe/glass_pe.dll",
+      "cli_args": [
+        "symbols",
+        "{fixture}",
+        "--artifact",
+        "glass_pe.dll"
+      ],
+      "mcp_args": {
+        "path": "{fixture}",
+        "artifact": "glass_pe.dll"
+      },
+      "golden": "pe-symbols.json"
+    },
+    {
+      "id": "pe-disasm",
+      "verb": "disasm",
+      "fixture": "pe/glass_pe.dll",
+      "cli_args": [
+        "disasm",
+        "{fixture}",
+        "--artifact",
+        "glass_pe.dll",
+        "--section",
+        ".text",
+        "--limit",
+        "5"
+      ],
+      "mcp_args": {
+        "path": "{fixture}",
+        "artifact": "glass_pe.dll",
+        "section": ".text",
+        "limit": 5
+      },
+      "golden": "pe-disasm.json"
+    },
+    {
+      "id": "apk-classes",
+      "verb": "classes",
+      "fixture": "android/glass_fixture.apk",
+      "cli_args": [
+        "classes",
+        "{fixture}"
+      ],
+      "mcp_args": {
+        "path": "{fixture}"
+      },
+      "golden": "apk-classes.json"
+    },
+    {
+      "id": "apk-methods-greeter",
+      "verb": "methods",
+      "fixture": "android/glass_fixture.apk",
+      "cli_args": [
+        "methods",
+        "{fixture}",
+        "--class",
+        "Lcom/example/Greeter;"
+      ],
+      "mcp_args": {
+        "path": "{fixture}",
+        "class": "Lcom/example/Greeter;"
+      },
+      "golden": "apk-methods-greeter.json"
+    },
+    {
+      "id": "apk-fields-greeter",
+      "verb": "fields",
+      "fixture": "android/glass_fixture.apk",
+      "cli_args": [
+        "fields",
+        "{fixture}",
+        "--class",
+        "Lcom/example/Greeter;"
+      ],
+      "mcp_args": {
+        "path": "{fixture}",
+        "class": "Lcom/example/Greeter;"
+      },
+      "golden": "apk-fields-greeter.json"
+    },
+    {
+      "id": "apk-method-calls",
+      "verb": "method-calls",
+      "fixture": "android/glass_fixture.apk",
+      "cli_args": [
+        "method-calls",
+        "{fixture}",
+        "--class",
+        "Lcom/example/fixture/MainActivity;",
+        "--method",
+        "onCreate"
+      ],
+      "mcp_args": {
+        "path": "{fixture}",
+        "class": "Lcom/example/fixture/MainActivity;",
+        "method": "onCreate"
+      },
+      "golden": "apk-method-calls.json"
+    },
+    {
+      "id": "apk-dex-callers",
+      "verb": "dex-callers",
+      "fixture": "android/glass_fixture.apk",
+      "cli_args": [
+        "dex-callers",
+        "{fixture}",
+        "--method",
+        "Lcom/example/Greeter;->greet()Ljava/lang/String;"
+      ],
+      "mcp_args": {
+        "path": "{fixture}",
+        "method": "Lcom/example/Greeter;->greet()Ljava/lang/String;"
+      },
+      "golden": "dex-callers.json"
+    },
+    {
+      "id": "apk-field-refs",
+      "verb": "field-refs",
+      "fixture": "android/glass_fixture.apk",
+      "cli_args": [
+        "field-refs",
+        "{fixture}",
+        "--field",
+        "Lcom/example/Greeter;->message:Ljava/lang/String;"
+      ],
+      "mcp_args": {
+        "path": "{fixture}",
+        "field": "Lcom/example/Greeter;->message:Ljava/lang/String;"
+      },
+      "golden": "field-refs.json"
+    },
+    {
+      "id": "apk-search-greeter",
+      "verb": "search",
+      "fixture": "android/glass_fixture.apk",
+      "cli_args": [
+        "search",
+        "{fixture}",
+        "greeter"
+      ],
+      "mcp_args": {
+        "path": "{fixture}",
+        "query": "greeter"
+      },
+      "golden": "apk-search-greeter.json"
+    },
+    {
+      "id": "ipa-binary-info",
+      "verb": "binary-info",
+      "fixture": "ipa/GlassFixture.ipa",
+      "cli_args": [
+        "binary-info",
+        "{fixture}"
+      ],
+      "mcp_args": {
+        "path": "{fixture}"
+      },
+      "golden": "ipa-binary-info.json"
+    },
+    {
+      "id": "objc-types",
+      "verb": "types",
+      "fixture": "macho/libgreet_objc.dylib",
+      "cli_args": [
+        "types",
+        "{fixture}",
+        "--artifact",
+        "libgreet_objc.dylib"
+      ],
+      "mcp_args": {
+        "path": "{fixture}",
+        "artifact": "libgreet_objc.dylib"
+      },
+      "golden": "objc-types.json"
+    },
+    {
+      "id": "swift-xref",
+      "verb": "xref-addr",
+      "fixture": "macho/libgreet_swift.dylib",
+      "cli_args": [
+        "xref-addr",
+        "{fixture}",
+        "--artifact",
+        "libgreet_swift.dylib",
+        "0x106c"
+      ],
+      "mcp_args": {
+        "path": "{fixture}",
+        "artifact": "libgreet_swift.dylib",
+        "addr": "0x106c"
+      },
+      "golden": "swift-xref.json"
+    },
+    {
+      "id": "x86-cfg",
+      "verb": "cfg-of",
+      "fixture": "x86_64/libglass_x86_64.so",
+      "cli_args": [
+        "cfg-of",
+        "{fixture}",
+        "--artifact",
+        "libglass_x86_64.so",
+        "--func",
+        "glass_branch"
+      ],
+      "mcp_args": {
+        "path": "{fixture}",
+        "artifact": "libglass_x86_64.so",
+        "func": "glass_branch"
+      },
+      "golden": "x86-cfg-glass-branch.json"
+    }
+  ]
+}
