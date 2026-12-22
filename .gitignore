@@ -20,6 +20,7 @@ bird-app/app/build/
 .DS_Store
 .gradle
 *.apk*
+!tests/corpus/android/glass_fixture.apk
 mapping.txt
 
 .claude/
