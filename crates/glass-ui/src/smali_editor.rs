@@ -53,14 +53,16 @@ fn build_resolvable_classes(shell: &Shell) -> Arc<HashSet<String>> {
 /// happened to land in a different slot as "edited," even when
 /// only one was actually changed.
 fn align_members_to_original(original: &SmaliClass, parsed: &mut SmaliClass) {
-    parsed.methods =
-        align_vec(&original.methods, std::mem::take(&mut parsed.methods), |m| {
-            method_key(m)
-        });
-    parsed.fields =
-        align_vec(&original.fields, std::mem::take(&mut parsed.fields), |f| {
-            field_key(f)
-        });
+    parsed.methods = align_vec(
+        &original.methods,
+        std::mem::take(&mut parsed.methods),
+        method_key,
+    );
+    parsed.fields = align_vec(
+        &original.fields,
+        std::mem::take(&mut parsed.fields),
+        field_key,
+    );
 }
 
 fn method_key(m: &SmaliMethod) -> String {
@@ -111,16 +113,10 @@ impl Shell {
     /// has been retired). Safe to call when no bundle is
     /// loaded or when `class_jni` isn't a known DEX class —
     /// no-ops in those cases.
-    pub(crate) fn open_smali_editor_for_class(
-        &mut self,
-        class_jni: &str,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn open_smali_editor_for_class(&mut self, class_jni: &str, cx: &mut Context<Self>) {
         let Some(bundle) = self.bundle() else { return };
-        let Some((artifact, current_class)) = bundle
-            .smali_classes
-            .iter()
-            .find_map(|((aid, jni), c)| {
+        let Some((artifact, current_class)) =
+            bundle.smali_classes.iter().find_map(|((aid, jni), c)| {
                 if jni == class_jni {
                     Some((aid.clone(), c.clone()))
                 } else {
@@ -179,7 +175,9 @@ impl Shell {
         let body = {
             let Some(bundle) = self.bundle() else { return };
             let key = (artifact.clone(), class_jni.to_string());
-            let Some(original) = bundle.smali_classes.get(&key) else { return };
+            let Some(original) = bundle.smali_classes.get(&key) else {
+                return;
+            };
             match bundle.smali_edits.get(artifact, class_jni) {
                 Some(s) => s.modified.to_smali(),
                 None => original.to_smali(),
@@ -199,7 +197,9 @@ impl Shell {
         }) else {
             return;
         };
-        let Some(editor) = tab.code_editor.as_mut() else { return };
+        let Some(editor) = tab.code_editor.as_mut() else {
+            return;
+        };
         editor.replace_all_text(&body);
         // The buffer now matches what's staged → drop dirty +
         // recompute parsed model + tint. We don't need to call
@@ -245,14 +245,15 @@ impl Shell {
         }) else {
             return;
         };
-        let Some(editor) = tab.code_editor.as_mut() else { return };
+        let Some(editor) = tab.code_editor.as_mut() else {
+            return;
+        };
         let Some(original) = original else {
             editor.changed_rows.clear();
             return;
         };
         let buffer_text = editor.text();
-        editor.changed_rows =
-            crate::code_editor::compute_changed_rows(&buffer_text, &original);
+        editor.changed_rows = crate::code_editor::compute_changed_rows(&buffer_text, &original);
     }
 
     /// Walk every open `SmaliEditor` tab and reparse any whose
@@ -271,19 +272,19 @@ impl Shell {
         // require a mutable borrow of `self.tabs` and an
         // immutable borrow of `self.bundle()` concurrently, so
         // split it into two phases.
-        let mut to_stage: Vec<(
-            glass_db::ArtifactId,
-            String,
-            smali::types::SmaliClass,
-        )> = Vec::new();
+        let mut to_stage: Vec<(glass_db::ArtifactId, String, smali::types::SmaliClass)> =
+            Vec::new();
         for tab in &mut self.tabs {
             let (artifact, class_jni) = match &tab.kind {
-                TabKind::SmaliEditor { artifact, class_jni } => {
-                    (artifact.clone(), class_jni.clone())
-                }
+                TabKind::SmaliEditor {
+                    artifact,
+                    class_jni,
+                } => (artifact.clone(), class_jni.clone()),
                 _ => continue,
             };
-            let Some(editor) = tab.code_editor.as_mut() else { continue };
+            let Some(editor) = tab.code_editor.as_mut() else {
+                continue;
+            };
             if !editor.is_reparse_due(Duration::from_millis(REPARSE_IDLE_MS)) {
                 continue;
             }
@@ -314,9 +315,13 @@ impl Shell {
         mut parsed: smali::types::SmaliClass,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(bundle) = self.bundle() else { return false };
+        let Some(bundle) = self.bundle() else {
+            return false;
+        };
         let key = (artifact.clone(), class_jni.to_string());
-        let Some(original) = bundle.smali_classes.get(&key) else { return false };
+        let Some(original) = bundle.smali_classes.get(&key) else {
+            return false;
+        };
         // Align the parsed methods + fields with the original's
         // ordering. The smali writer sorts by (name, sig) on
         // output, so the buffer's text order may differ from
@@ -353,19 +358,18 @@ impl Shell {
             }
         }
         let _ = bundle;
-        self.stage_smali_class_edit(
-            artifact.clone(),
-            class_jni.to_string(),
-            parsed,
-            cx,
-        );
+        self.stage_smali_class_edit(artifact.clone(), class_jni.to_string(), parsed, cx);
         // Buffer now matches what's staged → drop the `*` in
         // the tab title. The Changes dialog is the source of
         // truth for "what's pending" from here on. Look up by
         // (artifact, class_jni) — the tab being staged might
         // not be the currently active one.
         for tab in &mut self.tabs {
-            if let TabKind::SmaliEditor { artifact: a, class_jni: c } = &tab.kind {
+            if let TabKind::SmaliEditor {
+                artifact: a,
+                class_jni: c,
+            } = &tab.kind
+            {
                 if a == artifact && c == class_jni {
                     if let Some(editor) = tab.code_editor.as_mut() {
                         editor.mark_clean();
@@ -379,7 +383,6 @@ impl Shell {
         self.refresh_changed_rows(artifact, class_jni);
         true
     }
-
 }
 
 #[cfg(test)]

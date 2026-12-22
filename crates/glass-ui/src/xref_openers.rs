@@ -38,7 +38,9 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         use crate::xref::{PaletteScope, PaletteScopeSource, XrefIndexState};
-        let Some(bundle) = self.bundle().cloned() else { return };
+        let Some(bundle) = self.bundle().cloned() else {
+            return;
+        };
         let state = bundle.xrefs.native.read().clone();
         let (entries, progress) = match state {
             XrefIndexState::Ready(idx) => {
@@ -72,7 +74,9 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         use crate::xref::{PaletteScope, PaletteScopeSource, XrefIndexState};
-        let Some(bundle) = self.bundle().cloned() else { return };
+        let Some(bundle) = self.bundle().cloned() else {
+            return;
+        };
         let state = bundle.xrefs.dex_callers.read().clone();
         let (entries, progress) = match state {
             XrefIndexState::Ready(idx) => {
@@ -87,9 +91,7 @@ impl Shell {
                 label: format!("Callers of {}", label),
                 entries: Arc::new(entries),
                 progress,
-                source: PaletteScopeSource::DexCallers {
-                    method_key,
-                },
+                source: PaletteScopeSource::DexCallers { method_key },
             },
             cx,
         );
@@ -104,7 +106,9 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         use crate::xref::{PaletteScope, PaletteScopeSource, XrefIndexState};
-        let Some(bundle) = self.bundle().cloned() else { return };
+        let Some(bundle) = self.bundle().cloned() else {
+            return;
+        };
         let state = bundle.xrefs.dex_field_refs.read().clone();
         let (entries, progress) = match state {
             XrefIndexState::Ready(idx) => {
@@ -119,9 +123,7 @@ impl Shell {
                 label: format!("References to {}", label),
                 entries: Arc::new(entries),
                 progress,
-                source: PaletteScopeSource::DexFieldRefs {
-                    field_ref,
-                },
+                source: PaletteScopeSource::DexFieldRefs { field_ref },
             },
             cx,
         );
@@ -138,14 +140,22 @@ impl Shell {
     ) {
         use crate::context_menu::FollowTarget;
         match target {
-            FollowTarget::Listing { artifact, section, addr } => {
+            FollowTarget::Listing {
+                artifact,
+                section,
+                addr,
+            } => {
                 if new_tab {
                     self.open_listing_force_new_tab(artifact, section, addr, cx);
                 } else {
                     self.open_listing_at(artifact, section, addr, cx);
                 }
             }
-            FollowTarget::Hex { artifact, section, addr } => {
+            FollowTarget::Hex {
+                artifact,
+                section,
+                addr,
+            } => {
                 if new_tab {
                     self.open_hex_force_new_tab(artifact, section, addr, cx);
                 } else {
@@ -179,7 +189,10 @@ impl Shell {
         _label: SharedString,
         cx: &mut Context<Self>,
     ) {
-        let kind = TabKind::Cfg { artifact, entry_addr };
+        let kind = TabKind::Cfg {
+            artifact,
+            entry_addr,
+        };
         if let Some(i) = self.tabs.iter().position(|t| t.kind == kind) {
             self.active_tab = Some(i);
         } else {
@@ -199,7 +212,10 @@ impl Shell {
         _label: SharedString,
         cx: &mut Context<Self>,
     ) {
-        let kind = TabKind::DexCallGraph { class_jni, method_decl };
+        let kind = TabKind::DexCallGraph {
+            class_jni,
+            method_decl,
+        };
         if let Some(i) = self.tabs.iter().position(|t| t.kind == kind) {
             self.active_tab = Some(i);
         } else {

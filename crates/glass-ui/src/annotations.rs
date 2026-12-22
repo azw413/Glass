@@ -118,11 +118,7 @@ impl AnnotationIndex {
         let method_lines = self.by_method_line.iter().filter_map(|((k, line), v)| {
             let (class, name_sig) = k.split_once("->")?;
             Some((
-                AnnotationKey::MethodLine(
-                    class.to_string(),
-                    name_sig.to_string(),
-                    *line,
-                ),
+                AnnotationKey::MethodLine(class.to_string(), name_sig.to_string(), *line),
                 v,
             ))
         });
@@ -299,20 +295,15 @@ pub fn upgrade_method_line_to_op_index(
             continue;
         }
         let mut keep_method_line: HashMap<(String, u32), Annotation> = HashMap::new();
-        let mut new_op_index: HashMap<(String, u32), Annotation> = idx
-            .by_op_index
-            .as_ref()
-            .clone();
+        let mut new_op_index: HashMap<(String, u32), Annotation> = idx.by_op_index.as_ref().clone();
         for (class_jni, method_decl, line_offset, annotation) in entries {
             let class = smali_classes.get(&(aid.clone(), class_jni.clone()));
             let method = class.and_then(|c| {
-                c.methods.iter().find(|m| {
-                    format!("{}{}", m.name, m.signature.to_jni()) == method_decl
-                })
+                c.methods
+                    .iter()
+                    .find(|m| format!("{}{}", m.name, m.signature.to_jni()) == method_decl)
             });
-            let op_index = method.and_then(|m| {
-                line_offset_to_op_index(m, line_offset)
-            });
+            let op_index = method.and_then(|m| line_offset_to_op_index(m, line_offset));
             match op_index {
                 Some(op_index) => {
                     // Persist the new OpIndex record.
@@ -321,11 +312,7 @@ pub fn upgrade_method_line_to_op_index(
                         method_decl: method_decl.clone(),
                         op_index,
                     };
-                    db.set_annotation(
-                        aid.clone(),
-                        new_key,
-                        annotation.clone(),
-                    );
+                    db.set_annotation(aid.clone(), new_key, annotation.clone());
                     // Drop the old MethodLine record.
                     let old_key = AnnotationKey::MethodLine(
                         class_jni.clone(),
@@ -363,10 +350,7 @@ pub fn upgrade_method_line_to_op_index(
 /// method body. Used by `navigate_to_annotation` to scroll a
 /// smali tab to the right line when the user clicks an OpIndex
 /// entry in the annotations pane.
-pub fn op_index_to_line_offset(
-    method: &smali::types::SmaliMethod,
-    op_index: u32,
-) -> Option<u32> {
+pub fn op_index_to_line_offset(method: &smali::types::SmaliMethod, op_index: u32) -> Option<u32> {
     let rendered = method.to_string();
     let mut op_cursor: u32 = 0;
     let mut skip_until: Option<&'static str> = None;
@@ -409,53 +393,6 @@ pub fn op_index_to_line_offset(
         }
     }
     None
-}
-
-#[cfg(test)]
-mod line_to_op_tests {
-    use super::*;
-    use smali::types::SmaliClass;
-
-    fn parse_one_method(body: &str) -> smali::types::SmaliMethod {
-        let wrapped = format!(
-            ".class public Lglass/internal/T;\n\
-             .super Ljava/lang/Object;\n\
-             {body}\n"
-        );
-        let c = SmaliClass::from_smali(&wrapped).expect("parse");
-        c.methods.into_iter().next().expect("at least one method")
-    }
-
-    #[test]
-    fn maps_op_lines_in_order() {
-        let m = parse_one_method(
-            ".method public foo()V\n\
-             .locals 0\n\
-             nop\n\
-             nop\n\
-             return-void\n\
-             .end method",
-        );
-        // Rendered method emits .method, .locals, then three op
-        // lines, then .end method. The three nops/return-void
-        // sit at line offsets 2, 3, 4 → op indices 0, 1, 2.
-        assert_eq!(line_offset_to_op_index(&m, 0), None); // header
-        assert_eq!(line_offset_to_op_index(&m, 1), None); // .locals
-        assert_eq!(line_offset_to_op_index(&m, 2), Some(0));
-        assert_eq!(line_offset_to_op_index(&m, 3), Some(1));
-        assert_eq!(line_offset_to_op_index(&m, 4), Some(2));
-    }
-
-    #[test]
-    fn returns_none_for_out_of_range_offsets() {
-        let m = parse_one_method(
-            ".method public foo()V\n\
-             .locals 0\n\
-             return-void\n\
-             .end method",
-        );
-        assert_eq!(line_offset_to_op_index(&m, 999), None);
-    }
 }
 
 /// Per-artifact index built from the DB. Returns an empty index
@@ -510,10 +447,7 @@ pub fn load_for_artifacts(
                     method_decl,
                     op_index,
                 } => {
-                    by_op_index.insert(
-                        (format!("{class_jni}->{method_decl}"), op_index),
-                        v,
-                    );
+                    by_op_index.insert((format!("{class_jni}->{method_decl}"), op_index), v);
                 }
             }
         }
@@ -530,4 +464,51 @@ pub fn load_for_artifacts(
         );
     }
     out
+}
+
+#[cfg(test)]
+mod line_to_op_tests {
+    use super::*;
+    use smali::types::SmaliClass;
+
+    fn parse_one_method(body: &str) -> smali::types::SmaliMethod {
+        let wrapped = format!(
+            ".class public Lglass/internal/T;\n\
+             .super Ljava/lang/Object;\n\
+             {body}\n"
+        );
+        let c = SmaliClass::from_smali(&wrapped).expect("parse");
+        c.methods.into_iter().next().expect("at least one method")
+    }
+
+    #[test]
+    fn maps_op_lines_in_order() {
+        let m = parse_one_method(
+            ".method public foo()V\n\
+             .locals 0\n\
+             nop\n\
+             nop\n\
+             return-void\n\
+             .end method",
+        );
+        // Rendered method emits .method, .locals, then three op
+        // lines, then .end method. The three nops/return-void
+        // sit at line offsets 2, 3, 4 → op indices 0, 1, 2.
+        assert_eq!(line_offset_to_op_index(&m, 0), None); // header
+        assert_eq!(line_offset_to_op_index(&m, 1), None); // .locals
+        assert_eq!(line_offset_to_op_index(&m, 2), Some(0));
+        assert_eq!(line_offset_to_op_index(&m, 3), Some(1));
+        assert_eq!(line_offset_to_op_index(&m, 4), Some(2));
+    }
+
+    #[test]
+    fn returns_none_for_out_of_range_offsets() {
+        let m = parse_one_method(
+            ".method public foo()V\n\
+             .locals 0\n\
+             return-void\n\
+             .end method",
+        );
+        assert_eq!(line_offset_to_op_index(&m, 999), None);
+    }
 }

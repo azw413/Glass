@@ -18,7 +18,10 @@ use crate::{
     ManifestRow, NativeSectionKind, Node, Progress, SectionInfo, TextSectionBytes, Tree,
 };
 
-pub(crate) fn load_bundle_blocking(path: PathBuf, progress: Arc<Mutex<Progress>>) -> Result<LoadedBundle> {
+pub(crate) fn load_bundle_blocking(
+    path: PathBuf,
+    progress: Arc<Mutex<Progress>>,
+) -> Result<LoadedBundle> {
     let result = load_inner(&path, &progress);
     // Make sure the foreground poll loop notices we're done even on error.
     if let Ok(mut p) = progress.lock() {
@@ -84,18 +87,12 @@ fn snapshot_apk_with_progress(
     // Hash each artifact as we touch its bytes.
     let mut artifact_ids: Vec<glass_db::ArtifactId> = Vec::new();
     // APK has no plists; the field stays empty.
-    let plist_sources: std::collections::HashMap<
-        glass_db::ArtifactId,
-        (String, Vec<u8>),
-    > = std::collections::HashMap::new();
-    let mut native_sections: std::collections::HashMap<
-        glass_db::ArtifactId,
-        Vec<SectionInfo>,
-    > = std::collections::HashMap::new();
-    let mut native_artifact_labels: std::collections::HashMap<
-        glass_db::ArtifactId,
-        String,
-    > = std::collections::HashMap::new();
+    let plist_sources: std::collections::HashMap<glass_db::ArtifactId, (String, Vec<u8>)> =
+        std::collections::HashMap::new();
+    let mut native_sections: std::collections::HashMap<glass_db::ArtifactId, Vec<SectionInfo>> =
+        std::collections::HashMap::new();
+    let mut native_artifact_labels: std::collections::HashMap<glass_db::ArtifactId, String> =
+        std::collections::HashMap::new();
     let mut symbol_maps: std::collections::HashMap<
         glass_db::ArtifactId,
         glass_arch_arm::SymbolMap,
@@ -125,8 +122,7 @@ fn snapshot_apk_with_progress(
         // classifies islands by parsing this string, and
         // disambiguating "the same lib for arm64 vs arm vs
         // x86_64" needs the ABI somewhere in the label.
-        native_artifact_labels
-            .insert(aid.clone(), format!("lib/{}/{}", lib.abi, lib.name));
+        native_artifact_labels.insert(aid.clone(), format!("lib/{}/{}", lib.abi, lib.name));
         native_sections.insert(aid.clone(), build_section_info(&lib.binary.container));
         symbol_maps.insert(
             aid.clone(),
@@ -145,8 +141,7 @@ fn snapshot_apk_with_progress(
             .unwrap_or_default();
         for (sec_idx, sec) in lib.binary.container.sections.iter().enumerate() {
             let kind = NativeSectionKind::from_container(sec.kind);
-            let is_text =
-                matches!(sec.kind, mcforge::container::SectionKind::Text);
+            let is_text = matches!(sec.kind, mcforge::container::SectionKind::Text);
             if listable && is_text {
                 // Pre-compute the ARMv7 disassembly when we have one.
                 let symbol_addrs: Vec<u64> = symbol_addresses_all
@@ -159,11 +154,7 @@ fn snapshot_apk_with_progress(
                     .collect();
                 text_sections.insert(
                     (aid.clone(), sec.name.clone()),
-                    build_text_section_bytes(
-                        &lib.binary.container,
-                        sec_idx,
-                        &symbol_addrs,
-                    ),
+                    build_text_section_bytes(&lib.binary.container, sec_idx, &symbol_addrs),
                 );
             } else if !sec.bytes.is_empty() {
                 data_sections.insert(
@@ -210,11 +201,10 @@ fn snapshot_apk_with_progress(
     // key the leaf by the manifest's ArtifactId so the editor and
     // export path can carry per-manifest state in bundles that
     // ship more than one (split APKs, AABs).
-    let mut manifest_sources: std::collections::HashMap<
-        glass_db::ArtifactId,
-        (String, Vec<u8>),
-    > = std::collections::HashMap::new();
-    let manifest_rows: Vec<ManifestRow> = match (apk.manifest.as_ref(), apk.manifest_bytes.as_ref()) {
+    let mut manifest_sources: std::collections::HashMap<glass_db::ArtifactId, (String, Vec<u8>)> =
+        std::collections::HashMap::new();
+    let manifest_rows: Vec<ManifestRow> = match (apk.manifest.as_ref(), apk.manifest_bytes.as_ref())
+    {
         (Some(m), Some(bytes)) => {
             let manifest_aid = glass_db::ArtifactId::from_bytes(bytes);
             manifest_sources.insert(
@@ -271,11 +261,13 @@ fn snapshot_apk_with_progress(
             labels.push(SharedString::from(
                 parts.last().cloned().unwrap_or_else(|| jni.clone()),
             ));
-            kinds.push(LeafKind::SmaliClass { class_jni: jni.clone() });
+            kinds.push(LeafKind::SmaliClass {
+                class_jni: jni.clone(),
+            });
             smali_classes.insert((dex_aid.clone(), jni.clone()), class.clone());
             classes_pkg_root.insert(&parts, id);
             processed += 1;
-            if processed % 64 == 0 {
+            if processed.is_multiple_of(64) {
                 if let Ok(mut p) = progress.lock() {
                     p.current = processed;
                 }
@@ -316,7 +308,9 @@ fn snapshot_apk_with_progress(
             bodies.push(SharedString::from("")); // SectionMap renders its own body
             origins.push(SharedString::from(format!("lib/{}", lib.abi)));
             labels.push(SharedString::from(format!("{} (overview)", lib.name)));
-            kinds.push(LeafKind::SectionMap { artifact: lib_aid.clone() });
+            kinds.push(LeafKind::SectionMap {
+                artifact: lib_aid.clone(),
+            });
 
             let mut children: Vec<Node> = vec![Node::Leaf {
                 label: SharedString::from("Overview"),
@@ -442,7 +436,6 @@ fn snapshot_apk_with_progress(
     })
 }
 
-
 /// IPA snapshot. Mirrors `snapshot_apk_with_progress` but for iOS:
 /// Info.plist + main executable + frameworks/dylibs.
 fn snapshot_ipa_with_progress(
@@ -451,14 +444,10 @@ fn snapshot_ipa_with_progress(
     display_label: String,
 ) -> Result<LoadedBundle> {
     let mut artifact_ids: Vec<glass_db::ArtifactId> = Vec::new();
-    let mut native_sections: std::collections::HashMap<
-        glass_db::ArtifactId,
-        Vec<SectionInfo>,
-    > = std::collections::HashMap::new();
-    let mut native_artifact_labels: std::collections::HashMap<
-        glass_db::ArtifactId,
-        String,
-    > = std::collections::HashMap::new();
+    let mut native_sections: std::collections::HashMap<glass_db::ArtifactId, Vec<SectionInfo>> =
+        std::collections::HashMap::new();
+    let mut native_artifact_labels: std::collections::HashMap<glass_db::ArtifactId, String> =
+        std::collections::HashMap::new();
     let mut symbol_maps: std::collections::HashMap<
         glass_db::ArtifactId,
         glass_arch_arm::SymbolMap,
@@ -495,14 +484,10 @@ fn snapshot_ipa_with_progress(
     let info_artifact_id = glass_db::ArtifactId::from_bytes(&ipa.info_bytes);
     artifact_ids.push(info_artifact_id.clone());
     // IPAs don't ship an AndroidManifest.
-    let manifest_sources: std::collections::HashMap<
-        glass_db::ArtifactId,
-        (String, Vec<u8>),
-    > = std::collections::HashMap::new();
-    let mut plist_sources: std::collections::HashMap<
-        glass_db::ArtifactId,
-        (String, Vec<u8>),
-    > = std::collections::HashMap::new();
+    let manifest_sources: std::collections::HashMap<glass_db::ArtifactId, (String, Vec<u8>)> =
+        std::collections::HashMap::new();
+    let mut plist_sources: std::collections::HashMap<glass_db::ArtifactId, (String, Vec<u8>)> =
+        std::collections::HashMap::new();
     plist_sources.insert(
         info_artifact_id.clone(),
         (ipa.info_archive_path.clone(), ipa.info_bytes.clone()),
@@ -541,8 +526,7 @@ fn snapshot_ipa_with_progress(
             .unwrap_or_default();
         for (sec_idx, sec) in container.sections.iter().enumerate() {
             let kind = NativeSectionKind::from_container(sec.kind);
-            let is_text =
-                matches!(sec.kind, mcforge::container::SectionKind::Text);
+            let is_text = matches!(sec.kind, mcforge::container::SectionKind::Text);
             if listable && is_text {
                 let symbol_addrs: Vec<u64> = symbol_addresses_all
                     .iter()
@@ -580,7 +564,9 @@ fn snapshot_ipa_with_progress(
             format!("{display_name} ({}) (overview)", arch_label(arch))
         };
         labels.push(SharedString::from(overview_label));
-        kinds.push(LeafKind::SectionMap { artifact: aid.clone() });
+        kinds.push(LeafKind::SectionMap {
+            artifact: aid.clone(),
+        });
 
         let mut children: Vec<Node> = vec![Node::Leaf {
             label: SharedString::from("Overview"),
@@ -621,11 +607,8 @@ fn snapshot_ipa_with_progress(
                 for class in &meta.classes {
                     let id = LeafId(bodies.len());
                     let rows = glass_arch_arm::objc_format::render_class(class);
-                    let body_text: String = rows
-                        .iter()
-                        .map(|r| r.text())
-                        .collect::<Vec<_>>()
-                        .join("\n");
+                    let body_text: String =
+                        rows.iter().map(|r| r.text()).collect::<Vec<_>>().join("\n");
                     // Demangle the tree-label so Swift classes
                     // registered with the ObjC runtime show as
                     // `MyApp.MyClass` rather than `_$s5MyApp7MyClassC`.
@@ -633,8 +616,7 @@ fn snapshot_ipa_with_progress(
                     // stays as the raw upstream name — it's the
                     // stable persistence + bundle-lookup key, and
                     // the `objc_classes` map below uses the same.
-                    let pretty =
-                        glass_arch_arm::objc_format::pretty_class_name(&class.name);
+                    let pretty = glass_arch_arm::objc_format::pretty_class_name(&class.name);
                     bodies.push(SharedString::from(body_text));
                     origins.push(SharedString::from(origin.clone()));
                     labels.push(SharedString::from(pretty.clone()));
@@ -642,8 +624,7 @@ fn snapshot_ipa_with_progress(
                         artifact: aid.clone(),
                         class_name: class.name.clone(),
                     });
-                    objc_classes
-                        .insert((aid.clone(), class.name.clone()), Arc::new(rows));
+                    objc_classes.insert((aid.clone(), class.name.clone()), Arc::new(rows));
                     objc_children.push(Node::Leaf {
                         label: SharedString::from(pretty),
                         leaf_id: id,
@@ -652,11 +633,8 @@ fn snapshot_ipa_with_progress(
                 for cat in &meta.categories {
                     let id = LeafId(bodies.len());
                     let rows = glass_arch_arm::objc_format::render_category(cat);
-                    let body_text: String = rows
-                        .iter()
-                        .map(|r| r.text())
-                        .collect::<Vec<_>>()
-                        .join("\n");
+                    let body_text: String =
+                        rows.iter().map(|r| r.text()).collect::<Vec<_>>().join("\n");
                     let base_raw = cat.class_name.as_deref().unwrap_or("?");
                     // Raw label for the persistence / bundle-lookup
                     // key; pretty label for the tree text.
@@ -696,19 +674,15 @@ fn snapshot_ipa_with_progress(
                 for t in &meta.types {
                     let id = LeafId(bodies.len());
                     let rows = glass_arch_arm::swift_format::render_type(t);
-                    let body_text: String = rows
-                        .iter()
-                        .map(|r| r.text())
-                        .collect::<Vec<_>>()
-                        .join("\n");
+                    let body_text: String =
+                        rows.iter().map(|r| r.text()).collect::<Vec<_>>().join("\n");
                     // Demangled display for the tree label, raw
                     // mangled name as the persistence /
                     // bundle-lookup key. Same convention as the
                     // ObjC pass: `mangled_name` on `LeafKind::SwiftType`
                     // and the key in `swift_types` both stay raw.
-                    let pretty = glass_arch_arm::swift_format::pretty_swift_type_name(
-                        &t.mangled_name,
-                    );
+                    let pretty =
+                        glass_arch_arm::swift_format::pretty_swift_type_name(&t.mangled_name);
                     bodies.push(SharedString::from(body_text));
                     origins.push(SharedString::from(origin.clone()));
                     labels.push(SharedString::from(pretty.clone()));
@@ -716,8 +690,7 @@ fn snapshot_ipa_with_progress(
                         artifact: aid.clone(),
                         mangled_name: t.mangled_name.clone(),
                     });
-                    swift_types
-                        .insert((aid.clone(), t.mangled_name.clone()), Arc::new(rows));
+                    swift_types.insert((aid.clone(), t.mangled_name.clone()), Arc::new(rows));
                     swift_children.push(Node::Leaf {
                         label: SharedString::from(pretty),
                         leaf_id: id,
@@ -763,12 +736,8 @@ fn snapshot_ipa_with_progress(
             .executable
             .clone()
             .unwrap_or_else(|| "main".to_string());
-        let (aid, node) = register_artifact(
-            &bin.bytes,
-            &bin.container,
-            display_name,
-            "main".to_string(),
-        );
+        let (aid, node) =
+            register_artifact(&bin.bytes, &bin.container, display_name, "main".to_string());
         artifact_ids.push(aid);
         roots.push(node);
     }
@@ -779,17 +748,15 @@ fn snapshot_ipa_with_progress(
     if !ipa.frameworks.is_empty() {
         let mut fw_children: Vec<Node> = Vec::new();
         for fw in &ipa.frameworks {
-            let bin = match Arm64Binary::from_bytes(
-                PathBuf::from(&fw.archive_path),
-                fw.bytes.clone(),
-            ) {
-                Ok(b) => b,
-                Err(e) => {
-                    tracing::debug!("skipping {}: {e}", fw.name);
-                    bump(&progress, &mut progressed);
-                    continue;
-                }
-            };
+            let bin =
+                match Arm64Binary::from_bytes(PathBuf::from(&fw.archive_path), fw.bytes.clone()) {
+                    Ok(b) => b,
+                    Err(e) => {
+                        tracing::debug!("skipping {}: {e}", fw.name);
+                        bump(&progress, &mut progressed);
+                        continue;
+                    }
+                };
             let (aid, node) = register_artifact(
                 &bin.bytes,
                 &bin.container,
@@ -881,13 +848,19 @@ fn build_method_line_index(
 ) -> std::collections::HashMap<String, (LeafId, usize)> {
     let mut map = std::collections::HashMap::new();
     for (i, k) in kinds.iter().enumerate() {
-        let LeafKind::SmaliClass { class_jni } = k else { continue };
+        let LeafKind::SmaliClass { class_jni } = k else {
+            continue;
+        };
         let Some(body) = bodies.get(i) else { continue };
         for (line_no, raw) in body.lines().enumerate() {
             let trimmed = raw.trim_start();
-            let Some(after) = trimmed.strip_prefix(".method ") else { continue };
+            let Some(after) = trimmed.strip_prefix(".method ") else {
+                continue;
+            };
             // Last whitespace-separated token = name(sig)ret.
-            let Some(method_decl) = after.split_whitespace().last() else { continue };
+            let Some(method_decl) = after.split_whitespace().last() else {
+                continue;
+            };
             let key = format!("{class_jni}->{method_decl}");
             map.entry(key).or_insert((LeafId(i), line_no));
         }
@@ -909,10 +882,11 @@ fn build_method_call_index(
     kinds: &[LeafKind],
     bodies: &[SharedString],
 ) -> std::collections::HashMap<String, Vec<String>> {
-    let mut map: std::collections::HashMap<String, Vec<String>> =
-        std::collections::HashMap::new();
+    let mut map: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
     for (i, k) in kinds.iter().enumerate() {
-        let LeafKind::SmaliClass { class_jni } = k else { continue };
+        let LeafKind::SmaliClass { class_jni } = k else {
+            continue;
+        };
         let Some(body) = bodies.get(i) else { continue };
         let mut current_method: Option<String> = None;
         let mut seen_in_method: std::collections::HashSet<String> =
@@ -920,7 +894,9 @@ fn build_method_call_index(
         for raw in body.lines() {
             let trimmed = raw.trim_start();
             if let Some(after) = trimmed.strip_prefix(".method ") {
-                let Some(method_decl) = after.split_whitespace().last() else { continue };
+                let Some(method_decl) = after.split_whitespace().last() else {
+                    continue;
+                };
                 let key = format!("{class_jni}->{method_decl}");
                 current_method = Some(key);
                 seen_in_method.clear();
@@ -933,13 +909,17 @@ fn build_method_call_index(
             if !trimmed.starts_with("invoke-") {
                 continue;
             }
-            let Some(method_key) = current_method.as_ref() else { continue };
+            let Some(method_key) = current_method.as_ref() else {
+                continue;
+            };
             // The callee ref is the last whitespace-separated
             // token on the line. Smali shapes:
             //   "invoke-virtual {v0, v1}, Lcom/Foo;->bar(I)V"
             //   "invoke-static {}, Lcom/Foo;->bar()V"
             //   "invoke-virtual/range {v0 .. v3}, Lcom/Foo;->bar(III)V"
-            let Some(callee_ref) = trimmed.split_whitespace().last() else { continue };
+            let Some(callee_ref) = trimmed.split_whitespace().last() else {
+                continue;
+            };
             // Filter out anything that doesn't look like a JNI
             // method ref (must contain `->` and end with a return
             // type). Reflective / array-ish invokes occasionally
@@ -1052,12 +1032,8 @@ fn build_text_section_bytes(
         mcforge::container::Architecture::Arm
         | mcforge::container::Architecture::X86_64
         | mcforge::container::Architecture::X86 => {
-            glass_arch_arm::precompute_section_insns(
-                container,
-                section_index,
-                symbol_addresses,
-            )
-            .map(Arc::new)
+            glass_arch_arm::precompute_section_insns(container, section_index, symbol_addresses)
+                .map(Arc::new)
         }
         _ => None,
     };
@@ -1079,23 +1055,20 @@ pub fn snapshot_arm64(bin: Arm64Binary) -> Result<LoadedBundle> {
         .to_string();
     let aid = glass_db::ArtifactId::from_bytes(&bin.bytes);
     // Standalone native binary has no plists and no manifest.
-    let manifest_sources: std::collections::HashMap<
-        glass_db::ArtifactId,
-        (String, Vec<u8>),
-    > = std::collections::HashMap::new();
-    let plist_sources: std::collections::HashMap<
-        glass_db::ArtifactId,
-        (String, Vec<u8>),
-    > = std::collections::HashMap::new();
-    let mut native_artifact_labels: std::collections::HashMap<
-        glass_db::ArtifactId,
-        String,
-    > = std::collections::HashMap::new();
+    let manifest_sources: std::collections::HashMap<glass_db::ArtifactId, (String, Vec<u8>)> =
+        std::collections::HashMap::new();
+    let plist_sources: std::collections::HashMap<glass_db::ArtifactId, (String, Vec<u8>)> =
+        std::collections::HashMap::new();
+    let mut native_artifact_labels: std::collections::HashMap<glass_db::ArtifactId, String> =
+        std::collections::HashMap::new();
     native_artifact_labels.insert(aid.clone(), display_label.clone());
     let mut native_sections = std::collections::HashMap::new();
     native_sections.insert(aid.clone(), build_section_info(&bin.container));
     let mut symbol_maps = std::collections::HashMap::new();
-    symbol_maps.insert(aid.clone(), glass_arch_arm::SymbolMap::build(&bin.container));
+    symbol_maps.insert(
+        aid.clone(),
+        glass_arch_arm::SymbolMap::build(&bin.container),
+    );
     let arch = bin.container.architecture;
     let listable = is_listable(arch);
     let mut text_sections = std::collections::HashMap::new();
@@ -1153,7 +1126,9 @@ pub fn snapshot_arm64(bin: Arm64Binary) -> Result<LoadedBundle> {
         format!("{display_label} ({}) (overview)", arch_label(arch))
     };
     labels_v.push(SharedString::from(overview_label));
-    kinds_v.push(LeafKind::SectionMap { artifact: aid.clone() });
+    kinds_v.push(LeafKind::SectionMap {
+        artifact: aid.clone(),
+    });
     tree_roots.push(Node::Leaf {
         label: SharedString::from("Overview"),
         leaf_id: LeafId(0),
@@ -1204,13 +1179,9 @@ pub fn snapshot_arm64(bin: Arm64Binary) -> Result<LoadedBundle> {
             for class in &meta.classes {
                 let id = LeafId(bodies.len());
                 let rows = glass_arch_arm::objc_format::render_class(class);
-                let body_text: String = rows
-                    .iter()
-                    .map(|r| r.text())
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                let pretty =
-                    glass_arch_arm::objc_format::pretty_class_name(&class.name);
+                let body_text: String =
+                    rows.iter().map(|r| r.text()).collect::<Vec<_>>().join("\n");
+                let pretty = glass_arch_arm::objc_format::pretty_class_name(&class.name);
                 bodies.push(SharedString::from(body_text));
                 origins.push(SharedString::from("arm64"));
                 labels_v.push(SharedString::from(pretty.clone()));
@@ -1218,8 +1189,7 @@ pub fn snapshot_arm64(bin: Arm64Binary) -> Result<LoadedBundle> {
                     artifact: aid.clone(),
                     class_name: class.name.clone(),
                 });
-                objc_classes
-                    .insert((aid.clone(), class.name.clone()), Arc::new(rows));
+                objc_classes.insert((aid.clone(), class.name.clone()), Arc::new(rows));
                 objc_children.push(Node::Leaf {
                     label: SharedString::from(pretty),
                     leaf_id: id,
@@ -1228,11 +1198,8 @@ pub fn snapshot_arm64(bin: Arm64Binary) -> Result<LoadedBundle> {
             for cat in &meta.categories {
                 let id = LeafId(bodies.len());
                 let rows = glass_arch_arm::objc_format::render_category(cat);
-                let body_text: String = rows
-                    .iter()
-                    .map(|r| r.text())
-                    .collect::<Vec<_>>()
-                    .join("\n");
+                let body_text: String =
+                    rows.iter().map(|r| r.text()).collect::<Vec<_>>().join("\n");
                 let base_raw = cat.class_name.as_deref().unwrap_or("?");
                 let raw_label = format!("{base_raw}({})", cat.name);
                 let pretty_label = format!(
@@ -1268,14 +1235,9 @@ pub fn snapshot_arm64(bin: Arm64Binary) -> Result<LoadedBundle> {
             for t in &meta.types {
                 let id = LeafId(bodies.len());
                 let rows = glass_arch_arm::swift_format::render_type(t);
-                let body_text: String = rows
-                    .iter()
-                    .map(|r| r.text())
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                let pretty = glass_arch_arm::swift_format::pretty_swift_type_name(
-                    &t.mangled_name,
-                );
+                let body_text: String =
+                    rows.iter().map(|r| r.text()).collect::<Vec<_>>().join("\n");
+                let pretty = glass_arch_arm::swift_format::pretty_swift_type_name(&t.mangled_name);
                 bodies.push(SharedString::from(body_text));
                 origins.push(SharedString::from("arm64"));
                 labels_v.push(SharedString::from(pretty.clone()));
@@ -1283,8 +1245,7 @@ pub fn snapshot_arm64(bin: Arm64Binary) -> Result<LoadedBundle> {
                     artifact: aid.clone(),
                     mangled_name: t.mangled_name.clone(),
                 });
-                swift_types
-                    .insert((aid.clone(), t.mangled_name.clone()), Arc::new(rows));
+                swift_types.insert((aid.clone(), t.mangled_name.clone()), Arc::new(rows));
                 swift_children.push(Node::Leaf {
                     label: SharedString::from(pretty),
                     leaf_id: id,
@@ -1349,7 +1310,10 @@ fn format_arm64(bin: &Arm64Binary) -> String {
         out.push_str(&format!("0x{:016x}  {}\n", row.address, row.text));
     }
     if rows.len() > 5000 {
-        out.push_str(&format!("... ({} more rows truncated)\n", rows.len() - 5000));
+        out.push_str(&format!(
+            "... ({} more rows truncated)\n",
+            rows.len() - 5000
+        ));
     }
     out
 }
@@ -1379,7 +1343,11 @@ impl PkgBuilder {
         match parts {
             [] => self.leaf = Some(id),
             [name] => self.classes.push((name.clone(), id)),
-            [head, tail @ ..] => self.subpkgs.entry(head.clone()).or_default().insert(tail, id),
+            [head, tail @ ..] => self
+                .subpkgs
+                .entry(head.clone())
+                .or_default()
+                .insert(tail, id),
         }
     }
 
@@ -1412,7 +1380,11 @@ impl PkgBuilder {
 
 fn collapse_chain(mut label: String, mut children: Vec<Node>) -> (String, Vec<Node>) {
     while children.len() == 1 {
-        if let Node::Group { label: child_label, children: child_kids } = &children[0] {
+        if let Node::Group {
+            label: child_label,
+            children: child_kids,
+        } = &children[0]
+        {
             label = format!("{label}.{child_label}");
             let next = child_kids.clone_or_take();
             children = next;

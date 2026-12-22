@@ -53,7 +53,8 @@ fn sdk_candidates() -> Vec<PathBuf> {
         let home = PathBuf::from(home);
         // Android Studio's macOS default install location.
         out.push(
-            home.join("Library/Android/sdk/platform-tools").join(ADB_EXE),
+            home.join("Library/Android/sdk/platform-tools")
+                .join(ADB_EXE),
         );
         // Android Studio's Linux default install location.
         out.push(home.join("Android/Sdk/platform-tools").join(ADB_EXE));
@@ -103,7 +104,10 @@ mod tests {
             p.to_string_lossy()
                 .contains("Library/Android/sdk/platform-tools")
         });
-        assert!(any_macos, "expected macOS Android Studio path in {candidates:?}");
+        assert!(
+            any_macos,
+            "expected macOS Android Studio path in {candidates:?}"
+        );
         unsafe {
             match original {
                 Some(v) => std::env::set_var("HOME", v),

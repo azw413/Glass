@@ -53,13 +53,13 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
-use mcforge::mc::InstructionInfo;
 use glass_arch_arm::format as fmt;
 use gpui::SharedString;
+use mcforge::mc::InstructionInfo;
 
 use crate::listing_model::{
-    ArrowDirection, ArrowRole, ArrowSegment, ArrowStyle, DataPeek, ListingRow,
-    ARROW_MAX_LANES, STRING_PEEK_CAP,
+    ArrowDirection, ArrowRole, ArrowSegment, ArrowStyle, DataPeek, ListingRow, ARROW_MAX_LANES,
+    STRING_PEEK_CAP,
 };
 use crate::TextSectionBytes;
 
@@ -83,7 +83,6 @@ pub struct PagedListing {
     data: Arc<DataPeek>,
     /// Instruction count. AArch64 = `bytes.len() / 4`; ARMv7 =
     /// precomputed Vec length.
-    n_insns: u32,
     /// Number of pages.
     n_pages: u32,
     /// Global row index where each page's first row lives.
@@ -158,13 +157,11 @@ impl PagedListing {
             if insn_idx % PAGE_INSNS == 0 {
                 page_row_starts.push(cum_rows);
                 page_insn_starts.push(insn_idx);
-                page_tracker_states.push(
-                    if x_pages.iter().any(|p| p.is_some()) {
-                        Some(PageBaseSnapshot { x_pages })
-                    } else {
-                        None
-                    },
-                );
+                page_tracker_states.push(if x_pages.iter().any(|p| p.is_some()) {
+                    Some(PageBaseSnapshot { x_pages })
+                } else {
+                    None
+                });
             }
             let addr = text.addr_of(insn_idx as usize);
             // Header row — count it iff the *builder* would emit one.
@@ -230,23 +227,19 @@ impl PagedListing {
         // Sentinel.
         page_row_starts.push(cum_rows);
         page_insn_starts.push(n_insns);
-        page_tracker_states.push(
-            if x_pages.iter().any(|p| p.is_some()) {
-                Some(PageBaseSnapshot { x_pages })
-            } else {
-                None
-            },
-        );
+        page_tracker_states.push(if x_pages.iter().any(|p| p.is_some()) {
+            Some(PageBaseSnapshot { x_pages })
+        } else {
+            None
+        });
 
         // Section-wide arrow computation.
-        let arrows_by_row =
-            build_section_arrows(&text, &symbols, &page_row_starts);
+        let arrows_by_row = build_section_arrows(&text, &symbols, &page_row_starts);
 
         Self {
             text,
             symbols,
             data,
-            n_insns,
             n_pages,
             page_row_starts,
             page_insn_starts,
@@ -264,6 +257,7 @@ impl PagedListing {
         *self.page_row_starts.last().unwrap_or(&0)
     }
 
+    #[cfg(test)]
     pub fn n_pages(&self) -> u32 {
         self.n_pages
     }
@@ -280,10 +274,7 @@ impl PagedListing {
     /// Blocking page lookup. Builds the containing page if not
     /// cached. Used by the renderer until step 3 swaps it for
     /// the non-blocking variant + background build.
-    pub fn page_for_row_blocking(
-        &self,
-        idx: u32,
-    ) -> Option<(Arc<Vec<ListingRow>>, usize)> {
+    pub fn page_for_row_blocking(&self, idx: u32) -> Option<(Arc<Vec<ListingRow>>, usize)> {
         let page_idx = self.page_of(idx)?;
         let page = self.ensure_page_built(page_idx);
         let off = (idx - self.page_row_starts[page_idx as usize]) as usize;
@@ -293,10 +284,7 @@ impl PagedListing {
     /// Non-blocking variant — returns `None` when the page isn't
     /// cached. Used by step-3 renderer integration; safe to call
     /// from any thread.
-    pub fn page_for_row_if_cached(
-        &self,
-        idx: u32,
-    ) -> Option<(Arc<Vec<ListingRow>>, usize)> {
+    pub fn page_for_row_if_cached(&self, idx: u32) -> Option<(Arc<Vec<ListingRow>>, usize)> {
         let page_idx = self.page_of(idx)?;
         let mut state = self.state.lock().ok()?;
         let page = state.pages.get(&page_idx).cloned()?;
@@ -454,11 +442,11 @@ impl PagedListing {
             if addr < self.text.base {
                 return None;
             }
-            let off = (addr - self.text.base) as u64;
+            let off = addr - self.text.base;
             if off as usize >= self.text.bytes.len() {
                 return None;
             }
-            if off % 4 != 0 {
+            if !off.is_multiple_of(4) {
                 return None;
             }
             Some((off / 4) as u32)
@@ -559,9 +547,9 @@ fn build_section_arrows(
         }
     }
     let _ = page_row_starts; // currently unused — page boundaries
-                              // don't affect the global row index
-                              // mapping. Kept on signature so step 3
-                              // prefetch can use the same map.
+                             // don't affect the global row index
+                             // mapping. Kept on signature so step 3
+                             // prefetch can use the same map.
 
     // Function ranges: [header[k], header[k+1]) plus prefix /
     // suffix. Same shape as `assign_arrows`.
@@ -605,9 +593,7 @@ fn build_section_arrows(
         let src_row = insn_to_row[insn_idx as usize];
         // Advance to the function range whose [lo, hi) contains
         // src_row. ranges are sorted by row.
-        while current_range_idx < ranges.len()
-            && ranges[current_range_idx].1 <= src_row
-        {
+        while current_range_idx < ranges.len() && ranges[current_range_idx].1 <= src_row {
             current_range_idx += 1;
         }
         if current_range_idx >= ranges.len() {
@@ -626,9 +612,7 @@ fn build_section_arrows(
         else {
             continue;
         };
-        let Ok(insn) =
-            mcforge::isa::aarch64::decode_instruction(addr, word)
-        else {
+        let Ok(insn) = mcforge::isa::aarch64::decode_instruction(addr, word) else {
             continue;
         };
         let style = if fmt::is_unconditional_direct_branch(insn.mnemonic) {
@@ -638,14 +622,16 @@ fn build_section_arrows(
         } else {
             continue;
         };
-        let Some(target) = fmt::primary_address_operand(&insn) else { continue };
+        let Some(target) = fmt::primary_address_operand(&insn) else {
+            continue;
+        };
         // Resolve target address → insn idx via fixed-stride
         // arithmetic. Skip if the target's outside the section.
         if target < text.base {
             continue;
         }
-        let target_off = (target - text.base) as u64;
-        if target_off % 4 != 0 {
+        let target_off = target - text.base;
+        if !target_off.is_multiple_of(4) {
             continue;
         }
         let target_insn = (target_off / 4) as u32;
@@ -659,7 +645,11 @@ fn build_section_arrows(
         if tgt_row == src_row {
             continue;
         }
-        pending.push(PendingArrow { src_row, tgt_row, style });
+        pending.push(PendingArrow {
+            src_row,
+            tgt_row,
+            style,
+        });
     }
 
     // Sweepline lane assignment, same algorithm as `assign_arrows`.
@@ -702,9 +692,13 @@ fn build_section_arrows(
             role,
         };
         // Source row.
-        out.entry(a.src_row).or_default().push(seg_at(ArrowRole::Source));
+        out.entry(a.src_row)
+            .or_default()
+            .push(seg_at(ArrowRole::Source));
         // Target row.
-        out.entry(a.tgt_row).or_default().push(seg_at(ArrowRole::Target));
+        out.entry(a.tgt_row)
+            .or_default()
+            .push(seg_at(ArrowRole::Target));
         // Passing rows.
         for r in (lo + 1)..hi {
             if r == a.src_row || r == a.tgt_row {
@@ -726,9 +720,7 @@ fn decode_for_prepass(
     text: &TextSectionBytes,
     insn_idx: u32,
 ) -> (bool, Option<u8>, bool, Option<u64>) {
-    use mcforge::isa::aarch64::{
-        Aarch64Mnemonic, DecodedOperand, RegisterClass,
-    };
+    use mcforge::isa::aarch64::{Aarch64Mnemonic, DecodedOperand, RegisterClass};
     let Some((addr, _bytes, word)) = text.word_at(insn_idx as usize) else {
         return (false, None, false, None);
     };
@@ -756,10 +748,7 @@ fn decode_for_prepass(
     (terminates, dest_x, is_adrp, adrp_page)
 }
 
-fn decoded_at(
-    text: &TextSectionBytes,
-    insn_idx: u32,
-) -> Option<glass_arch_arm::DecodedInsn> {
+fn decoded_at(text: &TextSectionBytes, insn_idx: u32) -> Option<glass_arch_arm::DecodedInsn> {
     if let Some(p) = &text.precomputed {
         return p.get(insn_idx as usize).cloned();
     }
@@ -840,12 +829,7 @@ mod tests {
     #[test]
     fn symbol_at_first_insn_adds_header_row() {
         let text = nop_section(0x1000, 4);
-        let p = PagedListing::new(
-            text,
-            syms(&[(0x1000, "foo")]),
-            empty_peek(),
-            4,
-        );
+        let p = PagedListing::new(text, syms(&[(0x1000, "foo")]), empty_peek(), 4);
         // 1 header + 4 insns = 5.
         assert_eq!(p.total_rows(), 5);
     }
@@ -922,8 +906,10 @@ mod tests {
         ];
         let base = 0x1000u64;
         let decoded = disassemble_bytes(base, &bytes, Bitness::Bits64).expect("decode");
-        let precomputed: Vec<glass_arch_arm::DecodedInsn> =
-            decoded.into_iter().map(glass_arch_arm::DecodedInsn::X86).collect();
+        let precomputed: Vec<glass_arch_arm::DecodedInsn> = decoded
+            .into_iter()
+            .map(glass_arch_arm::DecodedInsn::X86)
+            .collect();
         let n_insns = precomputed.len();
 
         let make = |far_symbol: bool| {
@@ -944,10 +930,12 @@ mod tests {
         let p = make(false);
         // The >4-byte lea/call did not truncate the page: every
         // instruction yields a row (plus the header for "start").
-        let summed: u32 = (0..p.n_pages()).map(|pi| p.build_page(pi).len() as u32).sum();
+        let summed: u32 = (0..p.n_pages())
+            .map(|pi| p.build_page(pi).len() as u32)
+            .sum();
         assert_eq!(summed, p.total_rows(), "page rows must sum to total_rows");
         assert!(
-            p.total_rows() as usize >= n_insns + 1,
+            p.total_rows() as usize > n_insns,
             "expected all {n_insns} insns + header, got {}",
             p.total_rows()
         );
@@ -982,12 +970,7 @@ mod tests {
     #[test]
     fn row_for_addr_finds_instruction() {
         let text = nop_section(0x1000, 8);
-        let p = PagedListing::new(
-            text,
-            syms(&[(0x1004, "mid")]),
-            empty_peek(),
-            4,
-        );
+        let p = PagedListing::new(text, syms(&[(0x1004, "mid")]), empty_peek(), 4);
         // Layout: row 0 = insn at 0x1000; row 1 = header "mid";
         // row 2 = insn at 0x1004; …
         assert_eq!(p.row_for_addr(0x1000), Some(0));

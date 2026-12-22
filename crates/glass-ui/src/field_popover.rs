@@ -85,9 +85,7 @@ impl FieldEditState {
             modifiers: field.modifiers.clone(),
             name: TextInput::from_text(field.name.clone()),
             signature: TextInput::from_text(field.signature.to_jni()),
-            initial_value: TextInput::from_text(
-                field.initial_value.clone().unwrap_or_default(),
-            ),
+            initial_value: TextInput::from_text(field.initial_value.clone().unwrap_or_default()),
             focus: FieldFocus::Name,
         }
     }
@@ -112,10 +110,8 @@ impl FieldEditState {
     }
 
     pub fn validate(&self) -> Result<(), String> {
-        validate_field_name(self.name.text())
-            .map_err(|m| format!("Name: {m}"))?;
-        validate_field_type(self.signature.text())
-            .map_err(|m| format!("Type: {m}"))?;
+        validate_field_name(self.name.text()).map_err(|m| format!("Name: {m}"))?;
+        validate_field_type(self.signature.text()).map_err(|m| format!("Type: {m}"))?;
         Ok(())
     }
 
@@ -126,15 +122,18 @@ impl FieldEditState {
     pub fn build_modified(&self, original_class: &SmaliClass) -> Option<SmaliClass> {
         let mut out = original_class.clone();
         let idx = out.fields.iter().position(|f| {
-            f.name == self.original_name
-                && f.signature.to_jni() == self.original_signature_jni
+            f.name == self.original_name && f.signature.to_jni() == self.original_signature_jni
         })?;
         let initial = self.initial_value.text().trim().to_string();
         let new_field = SmaliField {
             name: self.name.text().trim().to_string(),
             modifiers: self.modifiers.clone(),
             signature: TypeSignature::from_jni(self.signature.text().trim()),
-            initial_value: if initial.is_empty() { None } else { Some(initial) },
+            initial_value: if initial.is_empty() {
+                None
+            } else {
+                Some(initial)
+            },
             annotations: out.fields[idx].annotations.clone(),
         };
         out.fields[idx] = new_field;
@@ -300,12 +299,9 @@ pub fn render(
         .child(annotations_section(state, annotations, fg, dim, accent, cx))
         .child(validation_row(validation.err(), dim))
         .child(footer_row(save_enabled, fg, dim, border, accent, cx))
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            |_ev, _w, cx: &mut App| {
-                cx.stop_propagation();
-            },
-        );
+        .on_mouse_down(gpui::MouseButton::Left, |_ev, _w, cx: &mut App| {
+            cx.stop_propagation();
+        });
 
     div()
         .absolute()
@@ -422,8 +418,7 @@ fn labelled_input(
             }
         });
     };
-    let inner =
-        input.render_clickable(id, fg, dim, placeholder, "Courier New", on_pos_click);
+    let inner = input.render_clickable(id, fg, dim, placeholder, "Courier New", on_pos_click);
     div()
         .flex()
         .flex_col()
@@ -440,7 +435,11 @@ fn labelled_input(
                 .min_w(px(0.))
                 .overflow_x_hidden()
                 .border_1()
-                .border_color(if focused { accent } else { gpui::rgba(0x00000000) })
+                .border_color(if focused {
+                    accent
+                } else {
+                    gpui::rgba(0x00000000)
+                })
                 .rounded_sm()
                 .child(inner),
         )
@@ -458,51 +457,47 @@ fn annotations_section(
     let class_jni = state.class_jni.clone();
     let field_name = state.original_name.clone();
     let field_sig = state.original_signature_jni.clone();
-    let mut col = div()
-        .flex()
-        .flex_col()
-        .gap_1()
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(dim)
-                        .child(SharedString::from("Annotations")),
-                )
-                .child({
-                    let a = artifact.clone();
-                    let c = class_jni.clone();
-                    let n = field_name.clone();
-                    let s = field_sig.clone();
-                    div()
-                        .id("field-add-annotation")
-                        .px_2()
-                        .py_0p5()
-                        .text_xs()
-                        .text_color(fg)
-                        .cursor_pointer()
-                        .hover(|s| s.underline())
-                        .child(SharedString::from("+ add"))
-                        .on_mouse_down(
-                            gpui::MouseButton::Left,
-                            cx.listener(move |shell, _ev, _w, cx| {
-                                shell.open_field_annotation_editor(
-                                    a.clone(),
-                                    c.clone(),
-                                    n.clone(),
-                                    s.clone(),
-                                    None,
-                                    cx,
-                                );
-                            }),
-                        )
-                }),
-        );
+    let mut col = div().flex().flex_col().gap_1().child(
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .justify_between()
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(dim)
+                    .child(SharedString::from("Annotations")),
+            )
+            .child({
+                let a = artifact.clone();
+                let c = class_jni.clone();
+                let n = field_name.clone();
+                let s = field_sig.clone();
+                div()
+                    .id("field-add-annotation")
+                    .px_2()
+                    .py_0p5()
+                    .text_xs()
+                    .text_color(fg)
+                    .cursor_pointer()
+                    .hover(|s| s.underline())
+                    .child(SharedString::from("+ add"))
+                    .on_mouse_down(
+                        gpui::MouseButton::Left,
+                        cx.listener(move |shell, _ev, _w, cx| {
+                            shell.open_field_annotation_editor(
+                                a.clone(),
+                                c.clone(),
+                                n.clone(),
+                                s.clone(),
+                                None,
+                                cx,
+                            );
+                        }),
+                    )
+            }),
+    );
     if summaries.is_empty() {
         col = col.child(
             div()
@@ -514,8 +509,17 @@ fn annotations_section(
     } else {
         for (i, (vis, jni)) in summaries.iter().enumerate() {
             col = col.child(field_annotation_row(
-                i, vis, jni, artifact.clone(), class_jni.clone(),
-                field_name.clone(), field_sig.clone(), fg, dim, accent, cx,
+                i,
+                vis,
+                jni,
+                artifact.clone(),
+                class_jni.clone(),
+                field_name.clone(),
+                field_sig.clone(),
+                fg,
+                dim,
+                accent,
+                cx,
             ));
         }
     }
@@ -536,12 +540,10 @@ fn field_annotation_row(
     _accent: gpui::Rgba,
     cx: &mut Context<Shell>,
 ) -> gpui::Stateful<gpui::Div> {
-    let row_id: &'static str =
-        Box::leak(format!("field-annotation-{index}").into_boxed_str());
+    let row_id: &'static str = Box::leak(format!("field-annotation-{index}").into_boxed_str());
     let edit_id: &'static str =
         Box::leak(format!("field-annotation-edit-{index}").into_boxed_str());
-    let rm_id: &'static str =
-        Box::leak(format!("field-annotation-rm-{index}").into_boxed_str());
+    let rm_id: &'static str = Box::leak(format!("field-annotation-rm-{index}").into_boxed_str());
     let summary = format!("{vis} {jni}");
     let ea = artifact.clone();
     let ec = class_jni.clone();
@@ -616,12 +618,14 @@ fn field_annotation_row(
 
 fn validation_row(err: Option<String>, dim: gpui::Rgba) -> gpui::Div {
     match err {
-        Some(msg) => div().text_xs().text_color(
-            crate::theme::current().errors.highlight.rgba(),
-        ).child(SharedString::from(msg)),
-        None => div().text_xs().text_color(dim).child(SharedString::from(
-            "Enter saves · Esc cancels.",
-        )),
+        Some(msg) => div()
+            .text_xs()
+            .text_color(crate::theme::current().errors.highlight.rgba())
+            .child(SharedString::from(msg)),
+        None => div()
+            .text_xs()
+            .text_color(dim)
+            .child(SharedString::from("Enter saves · Esc cancels.")),
     }
 }
 

@@ -195,11 +195,7 @@ impl Session {
         rx.recv().map_err(|_| "actor dropped reply".to_string())?
     }
 
-    pub fn attach_remote(
-        &self,
-        host: impl Into<String>,
-        pid: u32,
-    ) -> Result<AttachReport, String> {
+    pub fn attach_remote(&self, host: impl Into<String>, pid: u32) -> Result<AttachReport, String> {
         let (tx, rx) = mpsc::channel();
         self.cmd_tx
             .send(Command::AttachRemote {
@@ -239,11 +235,7 @@ impl Session {
 
     /// Post a JSON message to a loaded script. The script
     /// observes it via `recv(...)`.
-    pub fn post_message(
-        &self,
-        id: ScriptId,
-        message: impl Into<String>,
-    ) -> Result<(), String> {
+    pub fn post_message(&self, id: ScriptId, message: impl Into<String>) -> Result<(), String> {
         let (tx, rx) = mpsc::channel();
         self.cmd_tx
             .send(Command::PostMessage {
@@ -297,10 +289,7 @@ impl Session {
 
 // ---- Actor thread ----------------------------------------------------------
 
-fn actor_main(
-    cmd_rx: mpsc::Receiver<Command>,
-    event_tx: mpsc::Sender<SessionEvent>,
-) {
+fn actor_main(cmd_rx: mpsc::Receiver<Command>, event_tx: mpsc::Sender<SessionEvent>) {
     use std::collections::HashMap;
 
     // Touch the runtime so frida-core is initialised on this
@@ -520,9 +509,7 @@ fn handle_command(
                     crate::glib_ffi::err_out(&mut err),
                 );
                 if !err.is_null() || device.is_null() {
-                    let _ = reply.send(Err(format!(
-                        "add_remote_device {host}: error"
-                    )));
+                    let _ = reply.send(Err(format!("add_remote_device {host}: error")));
                     if !err.is_null() {
                         crate::glib_ffi::g_clear_error(&mut err);
                     }
@@ -554,7 +541,11 @@ fn handle_command(
                 os: None,
             }));
         }
-        Command::SpawnRemote { host, program, reply } => {
+        Command::SpawnRemote {
+            host,
+            program,
+            reply,
+        } => {
             // Drop any prior session before spawning a new one.
             *session = None;
             scripts.clear();
@@ -582,9 +573,7 @@ fn handle_command(
                     crate::glib_ffi::err_out(&mut err),
                 );
                 if !err.is_null() || device.is_null() {
-                    let _ = reply.send(Err(format!(
-                        "add_remote_device {host}: error"
-                    )));
+                    let _ = reply.send(Err(format!("add_remote_device {host}: error")));
                     if !err.is_null() {
                         crate::glib_ffi::g_clear_error(&mut err);
                     }
@@ -608,9 +597,7 @@ fn handle_command(
                     if !err.is_null() {
                         crate::glib_ffi::g_clear_error(&mut err);
                     }
-                    let _ = reply.send(Err(format!(
-                        "spawn {program}: error"
-                    )));
+                    let _ = reply.send(Err(format!("spawn {program}: error")));
                     return true;
                 }
                 let mut err: *mut crate::glib_ffi::GError = std::ptr::null_mut();
@@ -624,8 +611,7 @@ fn handle_command(
                 if !err.is_null() || sess_ptr.is_null() {
                     // Best-effort kill so we don't leave a paused
                     // process orphaned on the device.
-                    let mut kill_err: *mut crate::glib_ffi::GError =
-                        std::ptr::null_mut();
+                    let mut kill_err: *mut crate::glib_ffi::GError = std::ptr::null_mut();
                     frida_sys::frida_device_kill_sync(
                         device,
                         pid,
@@ -639,9 +625,7 @@ fn handle_command(
                     if !err.is_null() {
                         crate::glib_ffi::g_clear_error(&mut err);
                     }
-                    let _ = reply.send(Err(format!(
-                        "attach pid {pid} after spawn: error"
-                    )));
+                    let _ = reply.send(Err(format!("attach pid {pid} after spawn: error")));
                     return true;
                 }
                 *session = Some(SessionHolder {
@@ -730,9 +714,8 @@ fn handle_command(
                 });
                 let cb_ptr: *const ScriptCallback = &*cb;
                 let signal_name = std::ffi::CString::new("message").unwrap();
-                let callback_fn: unsafe extern "C" fn() = std::mem::transmute(
-                    on_script_message as *const (),
-                );
+                let callback_fn: unsafe extern "C" fn() =
+                    std::mem::transmute(on_script_message as *const ());
                 crate::glib_ffi::g_signal_connect_data(
                     script_ptr as _,
                     signal_name.as_ptr(),
@@ -789,11 +772,7 @@ fn handle_command(
                 }
             };
             unsafe {
-                frida_sys::frida_script_post(
-                    script.ptr,
-                    msg_c.as_ptr(),
-                    std::ptr::null_mut(),
-                );
+                frida_sys::frida_script_post(script.ptr, msg_c.as_ptr(), std::ptr::null_mut());
             }
             let _ = reply.send(Ok(()));
         }

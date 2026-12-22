@@ -83,32 +83,29 @@ impl Shell {
                 // in `__cstring` with no symtab entry), use the
                 // item's start address so the xref query matches
                 // the address recorded by ADRP+ADD resolution.
-                let (query_addr, label) = match crate::listing_render::item_extent_for(
-                    bundle,
-                    &artifact,
-                    addr,
-                ) {
-                    Some((start, _end)) if start != addr => {
-                        // Show a short string preview when it's a
-                        // strings-section item the user clicked
-                        // into the middle of.
-                        let preview = preview_string_at(bundle, &artifact, start);
-                        let label_text = match preview {
-                            Some(s) => format!("\"{s}\""),
-                            None => format!("0x{start:x}"),
-                        };
-                        (start, SharedString::from(label_text))
-                    }
-                    Some((start, _end)) => {
-                        let preview = preview_string_at(bundle, &artifact, start);
-                        let label_text = match preview {
-                            Some(s) => format!("\"{s}\""),
-                            None => format!("0x{start:x}"),
-                        };
-                        (start, SharedString::from(label_text))
-                    }
-                    None => (addr, SharedString::from(format!("0x{addr:x}"))),
-                };
+                let (query_addr, label) =
+                    match crate::listing_render::item_extent_for(bundle, &artifact, addr) {
+                        Some((start, _end)) if start != addr => {
+                            // Show a short string preview when it's a
+                            // strings-section item the user clicked
+                            // into the middle of.
+                            let preview = preview_string_at(bundle, &artifact, start);
+                            let label_text = match preview {
+                                Some(s) => format!("\"{s}\""),
+                                None => format!("0x{start:x}"),
+                            };
+                            (start, SharedString::from(label_text))
+                        }
+                        Some((start, _end)) => {
+                            let preview = preview_string_at(bundle, &artifact, start);
+                            let label_text = match preview {
+                                Some(s) => format!("\"{s}\""),
+                                None => format!("0x{start:x}"),
+                            };
+                            (start, SharedString::from(label_text))
+                        }
+                        None => (addr, SharedString::from(format!("0x{addr:x}"))),
+                    };
                 items.push(ContextMenuItem::XrefsToAddress {
                     artifact: artifact.clone(),
                     addr: query_addr,
@@ -135,8 +132,10 @@ impl Shell {
         //    intent. Function-level tagging is still possible —
         //    just right-click the function's entry row (its
         //    address is the same one the SymbolHeader covers).
-        let (annot_key, annot_label) =
-            (glass_db::AnnotationKey::Address(addr), format!("0x{addr:x}"));
+        let (annot_key, annot_label) = (
+            glass_db::AnnotationKey::Address(addr),
+            format!("0x{addr:x}"),
+        );
         let existing = bundle
             .annotations
             .get(&artifact)
@@ -144,18 +143,15 @@ impl Shell {
                 glass_db::AnnotationKey::Address(a) => idx.at_address(*a),
                 glass_db::AnnotationKey::Symbol(s) => idx.at_symbol(s),
                 glass_db::AnnotationKey::Class(c) => idx.at_class(c),
-                glass_db::AnnotationKey::Method(c, m) => {
-                    idx.at_method(&format!("{c}->{m}"))
-                }
+                glass_db::AnnotationKey::Method(c, m) => idx.at_method(&format!("{c}->{m}")),
                 glass_db::AnnotationKey::MethodLine(c, m, line) => {
                     idx.at_method_line(&format!("{c}->{m}"), *line)
                 }
                 glass_db::AnnotationKey::OpIndex {
-                    class_jni, method_decl, op_index,
-                } => idx.at_op_index(
-                    &format!("{class_jni}->{method_decl}"),
-                    *op_index,
-                ),
+                    class_jni,
+                    method_decl,
+                    op_index,
+                } => idx.at_op_index(&format!("{class_jni}->{method_decl}"), *op_index),
             })
             .cloned()
             .unwrap_or_default();
@@ -225,8 +221,14 @@ impl Shell {
                 text: label.to_string(),
                 label: label.clone(),
             },
-            ContextMenuItem::Follow { target: target.clone(), label: label.clone() },
-            ContextMenuItem::FollowInNewTab { target, label: label.clone() },
+            ContextMenuItem::Follow {
+                target: target.clone(),
+                label: label.clone(),
+            },
+            ContextMenuItem::FollowInNewTab {
+                target,
+                label: label.clone(),
+            },
         ];
         // Add Show CFG + Callers of function when the address has a
         // covering function in a text section; otherwise add a
@@ -256,8 +258,7 @@ impl Shell {
                     // the leaf by `(artifact, raw_class_from_name)`
                     // — derived from the symbol's `name` field.
                     if let Some(raw_class) = parse_objc_class_from_symbol(&sym.name) {
-                        let pretty =
-                            glass_arch_arm::objc_format::pretty_class_name(raw_class);
+                        let pretty = glass_arch_arm::objc_format::pretty_class_name(raw_class);
                         items.push(ContextMenuItem::OpenObjCClass {
                             artifact: artifact.clone(),
                             class_name: raw_class.to_string(),
@@ -270,8 +271,7 @@ impl Shell {
                     // the mangled type name and offer a jump to
                     // the type viewer.
                     if let Some(raw_type) = parse_swift_type_from_symbol(&sym.name) {
-                        let pretty =
-                            glass_arch_arm::swift_format::pretty_swift_type_name(raw_type);
+                        let pretty = glass_arch_arm::swift_format::pretty_swift_type_name(raw_type);
                         items.push(ContextMenuItem::OpenSwiftType {
                             artifact: artifact.clone(),
                             mangled_name: raw_type.to_string(),
@@ -315,11 +315,20 @@ impl Shell {
                 text: label.to_string(),
                 label: label.clone(),
             },
-            ContextMenuItem::Follow { target: target.clone(), label: label.clone() },
-            ContextMenuItem::FollowInNewTab { target, label: label.clone() },
+            ContextMenuItem::Follow {
+                target: target.clone(),
+                label: label.clone(),
+            },
+            ContextMenuItem::FollowInNewTab {
+                target,
+                label: label.clone(),
+            },
         ];
         if let Some(key) = method_key {
-            items.push(ContextMenuItem::CallersOfMethod { method_key: key, label });
+            items.push(ContextMenuItem::CallersOfMethod {
+                method_key: key,
+                label,
+            });
         }
         self.context_menu = Some(ContextMenuState { position, items });
         cx.notify();
@@ -332,13 +341,13 @@ impl Shell {
         }
     }
 
-    pub(crate) fn activate_context_menu_item(
-        &mut self,
-        index: usize,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(menu) = self.context_menu.as_ref() else { return };
-        let Some(item) = menu.items.get(index).cloned() else { return };
+    pub(crate) fn activate_context_menu_item(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(menu) = self.context_menu.as_ref() else {
+            return;
+        };
+        let Some(item) = menu.items.get(index).cloned() else {
+            return;
+        };
         self.context_menu = None;
         match item {
             ContextMenuItem::CopyText { text, .. } => {
@@ -364,10 +373,18 @@ impl Shell {
             } => {
                 self.show_dex_callgraph(class_jni, method_decl, label, cx);
             }
-            ContextMenuItem::XrefsToAddress { artifact, addr, label } => {
+            ContextMenuItem::XrefsToAddress {
+                artifact,
+                addr,
+                label,
+            } => {
                 self.open_xrefs_to_address(artifact, addr, label, cx);
             }
-            ContextMenuItem::CallersOfFunction { artifact, entry_addr, label } => {
+            ContextMenuItem::CallersOfFunction {
+                artifact,
+                entry_addr,
+                label,
+            } => {
                 self.open_xrefs_to_address(artifact, entry_addr, label, cx);
             }
             ContextMenuItem::CallersOfMethod { method_key, label } => {
@@ -376,7 +393,12 @@ impl Shell {
             ContextMenuItem::RefsToField { field_ref, label } => {
                 self.open_refs_to_field(field_ref, label, cx);
             }
-            ContextMenuItem::EditRename { artifact, key, current, .. } => {
+            ContextMenuItem::EditRename {
+                artifact,
+                key,
+                current,
+                ..
+            } => {
                 self.begin_annotation_edit(
                     artifact,
                     key,
@@ -385,7 +407,12 @@ impl Shell {
                     cx,
                 );
             }
-            ContextMenuItem::EditComment { artifact, key, current, .. } => {
+            ContextMenuItem::EditComment {
+                artifact,
+                key,
+                current,
+                ..
+            } => {
                 self.begin_annotation_edit(
                     artifact,
                     key,
@@ -394,16 +421,28 @@ impl Shell {
                     cx,
                 );
             }
-            ContextMenuItem::PickColour { artifact, key, current, .. } => {
+            ContextMenuItem::PickColour {
+                artifact,
+                key,
+                current,
+                ..
+            } => {
                 self.open_colour_picker(artifact, key, current, cx);
             }
             ContextMenuItem::ClearAnnotation { artifact, key, .. } => {
                 self.clear_annotation_at(artifact, key, cx);
             }
-            ContextMenuItem::RevertDisasmEdit { artifact, vaddr, .. } => {
+            ContextMenuItem::RevertDisasmEdit {
+                artifact, vaddr, ..
+            } => {
                 self.revert_disasm_edit(artifact, vaddr, cx);
             }
-            ContextMenuItem::OpenHexHere { artifact, section, addr, .. } => {
+            ContextMenuItem::OpenHexHere {
+                artifact,
+                section,
+                addr,
+                ..
+            } => {
                 // Open in a fresh tab rather than reusing an
                 // existing Hex tab on the same section — the
                 // user explicitly asked to see this address,
@@ -413,14 +452,17 @@ impl Shell {
                 // reuse anyway.)
                 self.open_hex_in_new_tab(artifact, section, addr, cx);
             }
-            ContextMenuItem::OpenSwiftType { artifact, mangled_name, .. } => {
+            ContextMenuItem::OpenSwiftType {
+                artifact,
+                mangled_name,
+                ..
+            } => {
                 let leaf = self.bundle().and_then(|b| {
                     b.kinds.iter().enumerate().find_map(|(i, k)| match k {
-                        crate::LeafKind::SwiftType { artifact: a, mangled_name: n }
-                            if a == &artifact && n == &mangled_name =>
-                        {
-                            Some(crate::LeafId(i))
-                        }
+                        crate::LeafKind::SwiftType {
+                            artifact: a,
+                            mangled_name: n,
+                        } if a == &artifact && n == &mangled_name => Some(crate::LeafId(i)),
                         _ => None,
                     })
                 });
@@ -428,7 +470,11 @@ impl Shell {
                     self.open_leaf(leaf, cx);
                 }
             }
-            ContextMenuItem::OpenObjCClass { artifact, class_name, .. } => {
+            ContextMenuItem::OpenObjCClass {
+                artifact,
+                class_name,
+                ..
+            } => {
                 // Locate the existing ObjC class leaf and open it.
                 // The loader populates these whenever a Mach-O
                 // artifact has parseable __objc_classlist
@@ -437,11 +483,10 @@ impl Shell {
                 // and we silently no-op.
                 let leaf = self.bundle().and_then(|b| {
                     b.kinds.iter().enumerate().find_map(|(i, k)| match k {
-                        crate::LeafKind::ObjCClass { artifact: a, class_name: c }
-                            if a == &artifact && c == &class_name =>
-                        {
-                            Some(crate::LeafId(i))
-                        }
+                        crate::LeafKind::ObjCClass {
+                            artifact: a,
+                            class_name: c,
+                        } if a == &artifact && c == &class_name => Some(crate::LeafId(i)),
                         _ => None,
                     })
                 });
@@ -449,7 +494,11 @@ impl Shell {
                     self.open_leaf(leaf, cx);
                 }
             }
-            ContextMenuItem::RevertSmaliClassEdit { artifact, class_jni, .. } => {
+            ContextMenuItem::RevertSmaliClassEdit {
+                artifact,
+                class_jni,
+                ..
+            } => {
                 self.revert_smali_class_edit(artifact, class_jni, cx);
             }
             ContextMenuItem::RevertSmaliFieldEdit {
@@ -489,13 +538,7 @@ impl Shell {
                 method_signature_jni,
                 ..
             } => {
-                self.start_trace(
-                    artifact,
-                    class_jni,
-                    method_name,
-                    method_signature_jni,
-                    cx,
-                );
+                self.start_trace(artifact, class_jni, method_name, method_signature_jni, cx);
             }
             ContextMenuItem::StopTrace {
                 artifact,
@@ -504,13 +547,7 @@ impl Shell {
                 method_signature_jni,
                 ..
             } => {
-                self.stop_trace(
-                    artifact,
-                    class_jni,
-                    method_name,
-                    method_signature_jni,
-                    cx,
-                );
+                self.stop_trace(artifact, class_jni, method_name, method_signature_jni, cx);
             }
             ContextMenuItem::StartHook {
                 artifact,
@@ -537,24 +574,14 @@ impl Shell {
                 method_signature_jni,
                 ..
             } => {
-                self.stop_hook(
-                    artifact,
-                    class_jni,
-                    method_name,
-                    method_signature_jni,
-                    cx,
-                );
+                self.stop_hook(artifact, class_jni, method_name, method_signature_jni, cx);
             }
             ContextMenuItem::ToggleScriptEnabled {
                 name,
                 currently_enabled,
                 ..
             } => {
-                self.set_script_enabled_for_bundle(
-                    &name,
-                    !currently_enabled,
-                    cx,
-                );
+                self.set_script_enabled_for_bundle(&name, !currently_enabled, cx);
             }
             ContextMenuItem::DeleteScript { name, .. } => {
                 self.delete_script_and_close_tab(&name, cx);
@@ -578,9 +605,7 @@ impl Shell {
                 self.open_method_edit_for_line(&line, cx);
             }
             ContextMenuItem::EditorPaste => {
-                let text = cx
-                    .read_from_clipboard()
-                    .and_then(|item| item.text());
+                let text = cx.read_from_clipboard().and_then(|item| item.text());
                 if let Some(t) = text {
                     if let Some(editor) = self.active_code_editor_mut() {
                         if editor.paste_text(&t) {
@@ -604,7 +629,9 @@ impl Shell {
 /// (raw / possibly mangled), since the caller decides whether
 /// to demangle for display.
 fn parse_objc_class_from_symbol(name: &str) -> Option<&str> {
-    let rest = name.strip_prefix("-[").or_else(|| name.strip_prefix("+["))?;
+    let rest = name
+        .strip_prefix("-[")
+        .or_else(|| name.strip_prefix("+["))?;
     // Class part runs to the space before the selector. (Selectors
     // can't contain spaces; categories' parens come before the
     // space, so they're included in the class part.)

@@ -27,11 +27,7 @@ pub fn artifacts(path: PathBuf, format: Format) -> Result<()> {
     output::emit(envelope, format, render_artifacts)
 }
 
-pub fn sections(
-    path: PathBuf,
-    artifact: Option<String>,
-    format: Format,
-) -> Result<()> {
+pub fn sections(path: PathBuf, artifact: Option<String>, format: Format) -> Result<()> {
     let envelope = output::measured(|| {
         let bundle = glass_api::open(&path)?;
         Ok(bundle.sections(artifact.as_deref()))
@@ -73,12 +69,7 @@ pub fn symbols(
     output::emit(envelope, format, render_symbols)
 }
 
-pub fn symbol_at(
-    path: PathBuf,
-    addr: String,
-    artifact: String,
-    format: Format,
-) -> Result<()> {
+pub fn symbol_at(path: PathBuf, addr: String, artifact: String, format: Format) -> Result<()> {
     let addr = u64::from_str_radix(addr.trim_start_matches("0x"), 16)
         .map_err(|e| anyhow::anyhow!("bad address {addr:?}: {e}"))?;
     let envelope = output::measured(|| {
@@ -112,17 +103,11 @@ pub fn decode(word: String, addr: String, format: Format) -> Result<()> {
         .map_err(|e| anyhow::anyhow!("bad word {word:?}: {e}"))?;
     let addr_n = u64::from_str_radix(addr.trim_start_matches("0x"), 16)
         .map_err(|e| anyhow::anyhow!("bad addr {addr:?}: {e}"))?;
-    let envelope =
-        output::measured(|| Ok(glass_api::decode_word(word_n, addr_n)))?;
+    let envelope = output::measured(|| Ok(glass_api::decode_word(word_n, addr_n)))?;
     output::emit(envelope, format, render_decode)
 }
 
-pub fn cfg_of(
-    path: PathBuf,
-    artifact: String,
-    func: String,
-    format: Format,
-) -> Result<()> {
+pub fn cfg_of(path: PathBuf, artifact: String, func: String, format: Format) -> Result<()> {
     let envelope = output::measured(|| {
         let bundle = glass_api::open(&path)?;
         bundle.cfg(&artifact, &func)
@@ -130,12 +115,7 @@ pub fn cfg_of(
     output::emit(envelope, format, render_cfg)
 }
 
-pub fn calls_from(
-    path: PathBuf,
-    artifact: String,
-    func: String,
-    format: Format,
-) -> Result<()> {
+pub fn calls_from(path: PathBuf, artifact: String, func: String, format: Format) -> Result<()> {
     let envelope = output::measured(|| {
         let bundle = glass_api::open(&path)?;
         bundle.calls_from(&artifact, &func)
@@ -143,11 +123,7 @@ pub fn calls_from(
     output::emit(envelope, format, render_calls_from)
 }
 
-pub fn classes(
-    path: PathBuf,
-    package: Option<String>,
-    format: Format,
-) -> Result<()> {
+pub fn classes(path: PathBuf, package: Option<String>, format: Format) -> Result<()> {
     let envelope = output::measured(|| {
         let bundle = glass_api::open(&path)?;
         Ok(bundle.classes(package.as_deref()))
@@ -318,12 +294,7 @@ pub fn clear_annotation(
     output::emit(envelope, format, render_annotation_clear)
 }
 
-pub fn search(
-    path: PathBuf,
-    query: String,
-    limit: Option<usize>,
-    format: Format,
-) -> Result<()> {
+pub fn search(path: PathBuf, query: String, limit: Option<usize>, format: Format) -> Result<()> {
     let envelope = output::measured(|| {
         let bundle = glass_api::open(&path)?;
         Ok(bundle.search(&query, limit))
@@ -345,12 +316,7 @@ pub fn strings(
     output::emit(envelope, format, render_strings)
 }
 
-pub fn xref_addr(
-    path: PathBuf,
-    artifact: String,
-    addr: String,
-    format: Format,
-) -> Result<()> {
+pub fn xref_addr(path: PathBuf, artifact: String, addr: String, format: Format) -> Result<()> {
     let addr_n = u64::from_str_radix(addr.trim_start_matches("0x"), 16)
         .map_err(|e| anyhow::anyhow!("bad address {addr:?}: {e}"))?;
     let envelope = output::measured(|| {
@@ -360,12 +326,7 @@ pub fn xref_addr(
     output::emit(envelope, format, render_xref)
 }
 
-pub fn callers(
-    path: PathBuf,
-    artifact: String,
-    symbol: String,
-    format: Format,
-) -> Result<()> {
+pub fn callers(path: PathBuf, artifact: String, symbol: String, format: Format) -> Result<()> {
     let envelope = output::measured(|| {
         let bundle = glass_api::open(&path)?;
         bundle.callers(&artifact, &symbol)
@@ -373,11 +334,7 @@ pub fn callers(
     output::emit(envelope, format, render_xref)
 }
 
-pub fn dex_callers(
-    path: PathBuf,
-    method_key: String,
-    format: Format,
-) -> Result<()> {
+pub fn dex_callers(path: PathBuf, method_key: String, format: Format) -> Result<()> {
     let envelope = output::measured(|| {
         let bundle = glass_api::open(&path)?;
         Ok(bundle.dex_callers(&method_key))
@@ -385,11 +342,7 @@ pub fn dex_callers(
     output::emit(envelope, format, render_dex_callers)
 }
 
-pub fn field_refs(
-    path: PathBuf,
-    field_ref: String,
-    format: Format,
-) -> Result<()> {
+pub fn field_refs(path: PathBuf, field_ref: String, format: Format) -> Result<()> {
     let envelope = output::measured(|| {
         let bundle = glass_api::open(&path)?;
         Ok(bundle.field_refs(&field_ref))
@@ -397,12 +350,7 @@ pub fn field_refs(
     output::emit(envelope, format, render_field_refs)
 }
 
-pub fn method_calls(
-    path: PathBuf,
-    class: String,
-    method: String,
-    format: Format,
-) -> Result<()> {
+pub fn method_calls(path: PathBuf, class: String, method: String, format: Format) -> Result<()> {
     let envelope = output::measured(|| {
         let bundle = glass_api::open(&path)?;
         bundle.method_calls(&class, &method)
@@ -412,10 +360,7 @@ pub fn method_calls(
 
 // ---- text renderers --------------------------------------------------------
 
-fn render_inspect(
-    data: &glass_api::BundleInspection,
-    out: &mut dyn Write,
-) -> std::io::Result<()> {
+fn render_inspect(data: &glass_api::BundleInspection, out: &mut dyn Write) -> std::io::Result<()> {
     writeln!(out, "{} ({})", data.label, data.kind)?;
     if let Some(id) = &data.bundle_id {
         writeln!(out, "  bundle id : {id}")?;
@@ -483,10 +428,7 @@ fn render_binary_info(
     Ok(())
 }
 
-fn render_hash(
-    data: &glass_api::HashResult,
-    out: &mut dyn Write,
-) -> std::io::Result<()> {
+fn render_hash(data: &glass_api::HashResult, out: &mut dyn Write) -> std::io::Result<()> {
     writeln!(
         out,
         "{}  ({} bytes in {} ms)",
@@ -529,10 +471,7 @@ fn render_symbol_at(
     }
 }
 
-fn render_demangle(
-    data: &glass_api::DemangleResult,
-    out: &mut dyn Write,
-) -> std::io::Result<()> {
+fn render_demangle(data: &glass_api::DemangleResult, out: &mut dyn Write) -> std::io::Result<()> {
     if data.demangled == data.input {
         writeln!(out, "{}  (not mangled)", data.input)
     } else {
@@ -540,10 +479,7 @@ fn render_demangle(
     }
 }
 
-fn render_disasm(
-    data: &glass_api::DisasmListing,
-    out: &mut dyn Write,
-) -> std::io::Result<()> {
+fn render_disasm(data: &glass_api::DisasmListing, out: &mut dyn Write) -> std::io::Result<()> {
     writeln!(
         out,
         "{} {}  (base {}, {} of {} instructions)",
@@ -562,15 +498,16 @@ fn render_disasm(
             Some(c) => format!("  ; {c}"),
             None => String::new(),
         };
-        writeln!(out, "  {}  {}  {}{}{}", r.address, r.bytes, r.mnemonic, op, comment)?;
+        writeln!(
+            out,
+            "  {}  {}  {}{}{}",
+            r.address, r.bytes, r.mnemonic, op, comment
+        )?;
     }
     Ok(())
 }
 
-fn render_decode(
-    data: &glass_api::DecodeResult,
-    out: &mut dyn Write,
-) -> std::io::Result<()> {
+fn render_decode(data: &glass_api::DecodeResult, out: &mut dyn Write) -> std::io::Result<()> {
     let op = if data.operands.is_empty() {
         String::new()
     } else {
@@ -579,10 +516,7 @@ fn render_decode(
     writeln!(out, "{} → {}{}", data.word, data.mnemonic, op)
 }
 
-fn render_cfg(
-    data: &glass_api::CfgResult,
-    out: &mut dyn Write,
-) -> std::io::Result<()> {
+fn render_cfg(data: &glass_api::CfgResult, out: &mut dyn Write) -> std::io::Result<()> {
     writeln!(
         out,
         "{}  ({})  {} blocks  {} edges",
@@ -633,10 +567,7 @@ fn render_calls_from(
     Ok(())
 }
 
-fn render_classes(
-    data: &glass_api::ClassListing,
-    out: &mut dyn Write,
-) -> std::io::Result<()> {
+fn render_classes(data: &glass_api::ClassListing, out: &mut dyn Write) -> std::io::Result<()> {
     writeln!(out, "{} of {} classes", data.shown, data.total)?;
     for c in &data.classes {
         writeln!(
@@ -648,10 +579,7 @@ fn render_classes(
     Ok(())
 }
 
-fn render_smali(
-    data: &glass_api::SmaliBody,
-    out: &mut dyn Write,
-) -> std::io::Result<()> {
+fn render_smali(data: &glass_api::SmaliBody, out: &mut dyn Write) -> std::io::Result<()> {
     writeln!(out, "# {}", data.class)?;
     out.write_all(data.smali.as_bytes())?;
     if !data.smali.ends_with('\n') {
@@ -660,10 +588,7 @@ fn render_smali(
     Ok(())
 }
 
-fn render_methods(
-    data: &glass_api::MethodListing,
-    out: &mut dyn Write,
-) -> std::io::Result<()> {
+fn render_methods(data: &glass_api::MethodListing, out: &mut dyn Write) -> std::io::Result<()> {
     writeln!(out, "{}  ({} methods)", data.class, data.methods.len())?;
     for m in &data.methods {
         let ctor = if m.constructor { "  <init>" } else { "" };
@@ -680,10 +605,7 @@ fn render_methods(
     Ok(())
 }
 
-fn render_fields(
-    data: &glass_api::FieldListing,
-    out: &mut dyn Write,
-) -> std::io::Result<()> {
+fn render_fields(data: &glass_api::FieldListing, out: &mut dyn Write) -> std::io::Result<()> {
     writeln!(out, "{}  ({} fields)", data.class, data.fields.len())?;
     for f in &data.fields {
         writeln!(
@@ -719,10 +641,7 @@ fn render_method_calls(
     Ok(())
 }
 
-fn render_xref(
-    data: &glass_api::XrefResult,
-    out: &mut dyn Write,
-) -> std::io::Result<()> {
+fn render_xref(data: &glass_api::XrefResult, out: &mut dyn Write) -> std::io::Result<()> {
     let target = match &data.target_symbol {
         Some(s) => format!("{}  ({})", data.target_address, s),
         None => data.target_address.clone(),
@@ -741,7 +660,12 @@ fn render_dex_callers(
     data: &glass_api::DexCallersResult,
     out: &mut dyn Write,
 ) -> std::io::Result<()> {
-    writeln!(out, "callers of {}  ({})", data.method_key, data.callers.len())?;
+    writeln!(
+        out,
+        "callers of {}  ({})",
+        data.method_key,
+        data.callers.len()
+    )?;
     for c in &data.callers {
         writeln!(out, "  {c}")?;
     }
@@ -759,10 +683,7 @@ fn render_field_refs(
     Ok(())
 }
 
-fn render_search(
-    data: &glass_api::SearchResult,
-    out: &mut dyn Write,
-) -> std::io::Result<()> {
+fn render_search(data: &glass_api::SearchResult, out: &mut dyn Write) -> std::io::Result<()> {
     writeln!(
         out,
         "{:?}  {} of {} hits",
@@ -778,10 +699,7 @@ fn render_search(
     Ok(())
 }
 
-fn render_strings(
-    data: &glass_api::StringsListing,
-    out: &mut dyn Write,
-) -> std::io::Result<()> {
+fn render_strings(data: &glass_api::StringsListing, out: &mut dyn Write) -> std::io::Result<()> {
     writeln!(
         out,
         "{}  {} of {} strings",
@@ -804,10 +722,7 @@ fn render_annotations(
     Ok(())
 }
 
-fn write_entry_line(
-    e: &glass_api::AnnotationEntry,
-    out: &mut dyn Write,
-) -> std::io::Result<()> {
+fn write_entry_line(e: &glass_api::AnnotationEntry, out: &mut dyn Write) -> std::io::Result<()> {
     let mut facets: Vec<String> = Vec::new();
     if let Some(r) = &e.rename {
         facets.push(format!("rename={r}"));
@@ -827,10 +742,7 @@ fn write_entry_line(
     )
 }
 
-fn render_db_dump(
-    data: &glass_api::DbDumpResult,
-    out: &mut dyn Write,
-) -> std::io::Result<()> {
+fn render_db_dump(data: &glass_api::DbDumpResult, out: &mut dyn Write) -> std::io::Result<()> {
     writeln!(out, "{}", data.bundle_id)?;
     writeln!(out, "  source: {}", data.source_path)?;
     match &data.record {
@@ -871,18 +783,37 @@ fn render_annotation_clear(
     )
 }
 
-fn render_types(
-    data: &glass_api::TypesResult,
-    out: &mut dyn Write,
-) -> std::io::Result<()> {
+fn render_types(data: &glass_api::TypesResult, out: &mut dyn Write) -> std::io::Result<()> {
     writeln!(out, "{} of {} types", data.shown, data.total)?;
     if data.entries.is_empty() {
         return Ok(());
     }
-    let kind_w = data.entries.iter().map(|e| kind_label(e.kind).len()).max().unwrap_or(4);
-    let name_w = data.entries.iter().map(|e| e.name.len()).max().unwrap_or(4).min(60);
-    let art_w = data.entries.iter().map(|e| e.artifact.len()).max().unwrap_or(8).min(32);
-    let vaddr_w = data.entries.iter().map(|e| e.vaddr.len()).max().unwrap_or(10);
+    let kind_w = data
+        .entries
+        .iter()
+        .map(|e| kind_label(e.kind).len())
+        .max()
+        .unwrap_or(4);
+    let name_w = data
+        .entries
+        .iter()
+        .map(|e| e.name.len())
+        .max()
+        .unwrap_or(4)
+        .min(60);
+    let art_w = data
+        .entries
+        .iter()
+        .map(|e| e.artifact.len())
+        .max()
+        .unwrap_or(8)
+        .min(32);
+    let vaddr_w = data
+        .entries
+        .iter()
+        .map(|e| e.vaddr.len())
+        .max()
+        .unwrap_or(10);
     writeln!(
         out,
         "  {:<kw$}  {:<nw$}  {:<aw$}  {:<vw$}  METHODS/FIELDS",
@@ -924,10 +855,7 @@ fn kind_label(k: glass_api::TypeKind) -> &'static str {
     }
 }
 
-fn render_type_detail(
-    data: &glass_api::TypeDetail,
-    out: &mut dyn Write,
-) -> std::io::Result<()> {
+fn render_type_detail(data: &glass_api::TypeDetail, out: &mut dyn Write) -> std::io::Result<()> {
     match data {
         glass_api::TypeDetail::ObjcClass(c) => render_objc_class_detail(c, out),
         glass_api::TypeDetail::ObjcCategory(c) => render_objc_category_detail(c, out),
@@ -1035,7 +963,11 @@ fn write_objc_method(
     m: &glass_api::ObjcMethodEntry,
 ) -> std::io::Result<()> {
     let imp = m.imp_vaddr.as_deref().unwrap_or("(no imp)");
-    writeln!(out, "  {sigil}[{class_name} {}]  @ {imp}  types={}", m.name, m.types)
+    writeln!(
+        out,
+        "  {sigil}[{class_name} {}]  @ {imp}  types={}",
+        m.name, m.types
+    )
 }
 
 fn render_swift_type_detail(
@@ -1068,7 +1000,11 @@ fn render_swift_type_detail(
     if !t.vtable.is_empty() {
         writeln!(out, "V-table:")?;
         for e in &t.vtable {
-            writeln!(out, "  vtable[{}] @ {}  flags 0x{:x}", e.index, e.impl_vaddr, e.flags)?;
+            writeln!(
+                out,
+                "  vtable[{}] @ {}  flags 0x{:x}",
+                e.index, e.impl_vaddr, e.flags
+            )?;
         }
     }
     Ok(())
@@ -1099,11 +1035,7 @@ fn render_bin_search(
         data.artifact, data.shown, data.total, data.pattern,
     )?;
     for m in &data.matches {
-        writeln!(
-            out,
-            "  {:<22}  {:<14}  {}",
-            m.section, m.address, m.preview,
-        )?;
+        writeln!(out, "  {:<22}  {:<14}  {}", m.section, m.address, m.preview,)?;
     }
     Ok(())
 }
@@ -1133,11 +1065,7 @@ fn render_insn_search(
         data.artifact, data.shown, data.total, data.pattern, data.bytes_hex,
     )?;
     for m in &data.matches {
-        writeln!(
-            out,
-            "  {:<22}  {:<14}  {}",
-            m.section, m.address, m.preview,
-        )?;
+        writeln!(out, "  {:<22}  {:<14}  {}", m.section, m.address, m.preview,)?;
     }
     Ok(())
 }
@@ -1191,11 +1119,7 @@ pub fn patch(
                 // staging. For v1 of the CLI verb we skip
                 // symbol resolution — users can pass hex.
                 let bytes_vec = glass_api::compile_insn_at(&insn_src, vaddr, None)?;
-                (
-                    bytes_vec,
-                    glass_api::PatchKind::Instruction,
-                    insn_src,
-                )
+                (bytes_vec, glass_api::PatchKind::Instruction, insn_src)
             }
             (None, Some(hex_src)) => {
                 let bytes_vec = parse_hex_bytes(&hex_src)?;
@@ -1295,8 +1219,7 @@ pub fn smali_set(
         let parsed = glass_api::parse_smali_class(&body)?;
 
         let bundle = glass_api::open(&path)?;
-        let (artifact_id, class_jni) =
-            bundle.resolve_smali_class(&class_ref)?;
+        let (artifact_id, class_jni) = bundle.resolve_smali_class(&class_ref)?;
         // Make sure the body's `.class` line agrees with what the
         // caller asked to replace — accidental mismatches here
         // would silently overwrite the wrong slot.
@@ -1363,12 +1286,7 @@ pub struct ExportPatchedResult {
     pub edits_applied: usize,
 }
 
-pub fn export_patched(
-    path: PathBuf,
-    patches: PathBuf,
-    out: PathBuf,
-    format: Format,
-) -> Result<()> {
+pub fn export_patched(path: PathBuf, patches: PathBuf, out: PathBuf, format: Format) -> Result<()> {
     let envelope = output::measured(|| -> Result<ExportPatchedResult> {
         let pf = glass_api::PatchFile::read_or_default(&patches)?;
         if pf.edits.is_empty() && pf.smali_edits.is_empty() {
@@ -1383,13 +1301,8 @@ pub fn export_patched(
         // Pass an empty additions map; the GUI's gadget-injection
         // flow is the only producer of additions today.
         let additions = glass_api::ApkAdditions::new();
-        glass_api::export_to_path_with_smali(
-            &bundle, &edit_map, &smali_map, &additions, &out,
-        )?;
-        Ok(ExportPatchedResult {
-            out,
-            edits_applied,
-        })
+        glass_api::export_to_path_with_smali(&bundle, &edit_map, &smali_map, &additions, &out)?;
+        Ok(ExportPatchedResult { out, edits_applied })
     })?;
     output::emit(envelope, format, render_export_patched)
 }
@@ -1405,9 +1318,8 @@ fn render_export_patched(data: &ExportPatchedResult, out: &mut dyn Write) -> std
 }
 
 pub fn patch_schema(format: Format) -> Result<()> {
-    let envelope = output::measured(|| -> Result<serde_json::Value> {
-        Ok(glass_api::patch_file_schema())
-    })?;
+    let envelope =
+        output::measured(|| -> Result<serde_json::Value> { Ok(glass_api::patch_file_schema()) })?;
     output::emit(envelope, format, |data, out| {
         let pretty = serde_json::to_string_pretty(data).unwrap_or_default();
         writeln!(out, "{pretty}")
@@ -1501,11 +1413,7 @@ pub fn device_launch(serial: String, package: String, format: Format) -> Result<
     })
 }
 
-pub fn device_force_stop(
-    serial: String,
-    package: String,
-    format: Format,
-) -> Result<()> {
+pub fn device_force_stop(serial: String, package: String, format: Format) -> Result<()> {
     let envelope = output::measured(|| -> Result<serde_json::Value> {
         let mgr = glass_device::DeviceManager::new();
         let out = mgr
@@ -1519,12 +1427,7 @@ pub fn device_force_stop(
     })
 }
 
-pub fn device_pull(
-    serial: String,
-    remote: String,
-    local: PathBuf,
-    format: Format,
-) -> Result<()> {
+pub fn device_pull(serial: String, remote: String, local: PathBuf, format: Format) -> Result<()> {
     let envelope = output::measured(|| -> Result<serde_json::Value> {
         let mgr = glass_device::DeviceManager::new();
         let out = mgr
@@ -1541,12 +1444,7 @@ pub fn device_pull(
     })
 }
 
-pub fn device_push(
-    serial: String,
-    local: PathBuf,
-    remote: String,
-    format: Format,
-) -> Result<()> {
+pub fn device_push(serial: String, local: PathBuf, remote: String, format: Format) -> Result<()> {
     let envelope = output::measured(|| -> Result<serde_json::Value> {
         let mgr = glass_device::DeviceManager::new();
         let out = mgr
@@ -1563,11 +1461,7 @@ pub fn device_push(
     })
 }
 
-pub fn device_shell(
-    serial: String,
-    args: Vec<String>,
-    format: Format,
-) -> Result<()> {
+pub fn device_shell(serial: String, args: Vec<String>, format: Format) -> Result<()> {
     let envelope = output::measured(|| -> Result<serde_json::Value> {
         let mgr = glass_device::DeviceManager::new();
         let refs: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -1586,14 +1480,14 @@ pub fn device_shell(
 /// optional) into a Vec<u8>. Used by the `patch --bytes` path.
 fn parse_hex_bytes(s: &str) -> Result<Vec<u8>> {
     let cleaned: String = s.chars().filter(|c| !c.is_whitespace()).collect();
-    if cleaned.len() % 2 != 0 {
+    if !cleaned.len().is_multiple_of(2) {
         anyhow::bail!("hex byte string has odd length: {s:?}");
     }
     let mut out = Vec::with_capacity(cleaned.len() / 2);
     for i in (0..cleaned.len()).step_by(2) {
         let pair = &cleaned[i..i + 2];
-        let byte = u8::from_str_radix(pair, 16)
-            .with_context(|| format!("non-hex pair {pair:?}"))?;
+        let byte =
+            u8::from_str_radix(pair, 16).with_context(|| format!("non-hex pair {pair:?}"))?;
         out.push(byte);
     }
     Ok(out)

@@ -34,11 +34,14 @@ pub fn render(
     // exactly the allocation with no NUL anywhere in the new
     // text (so no terminator).
     let no_nul_in_text = !state.input.text().as_bytes().contains(&0);
-    let over_budget =
-        current_len > max_len || (current_len == max_len && no_nul_in_text);
+    let over_budget = current_len > max_len || (current_len == max_len && no_nul_in_text);
     let budget_chip = div()
         .text_xs()
-        .text_color(if over_budget { crate::theme::current().hex.error_text.rgba() } else { dim })
+        .text_color(if over_budget {
+            crate::theme::current().hex.error_text.rgba()
+        } else {
+            dim
+        })
         .child(SharedString::from(format!(
             "{} / {} bytes",
             current_len, max_len
@@ -58,17 +61,16 @@ pub fn render(
                 ))),
         )
         .child(budget_chip);
-    let editor = div()
-        .min_h(px(80.))
-        .max_h(px(240.))
-        .text_base()
-        .child(state.input.render_multiline(
-            fg,
-            dim,
-            "(empty string)",
-            "Courier New",
-            56,
-        ));
+    let editor =
+        div()
+            .min_h(px(80.))
+            .max_h(px(240.))
+            .text_base()
+            .child(
+                state
+                    .input
+                    .render_multiline(fg, dim, "(empty string)", "Courier New", 56),
+            );
     let footer_text = if let Some(err) = state.error.as_ref() {
         format!("Error: {err}")
     } else if over_budget {
@@ -112,12 +114,9 @@ pub fn render(
                 .text_color(footer_colour)
                 .child(SharedString::from(footer_text)),
         )
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            |_ev, _w, cx: &mut App| {
-                cx.stop_propagation();
-            },
-        );
+        .on_mouse_down(gpui::MouseButton::Left, |_ev, _w, cx: &mut App| {
+            cx.stop_propagation();
+        });
     div()
         .absolute()
         .inset_0()

@@ -140,13 +140,11 @@ impl PatchFile {
     pub fn write(&self, path: &Path) -> Result<()> {
         if let Some(parent) = path.parent() {
             if !parent.as_os_str().is_empty() {
-                std::fs::create_dir_all(parent).with_context(|| {
-                    format!("creating parent {}", parent.display())
-                })?;
+                std::fs::create_dir_all(parent)
+                    .with_context(|| format!("creating parent {}", parent.display()))?;
             }
         }
-        let bytes = serde_json::to_vec_pretty(self)
-            .context("serialising patch file")?;
+        let bytes = serde_json::to_vec_pretty(self).context("serialising patch file")?;
         std::fs::write(path, bytes)
             .with_context(|| format!("writing patch file {}", path.display()))?;
         Ok(())
@@ -169,15 +167,18 @@ impl PatchFile {
     /// Remove the entry for `(artifact, vaddr)` if any.
     pub fn remove(&mut self, artifact: &str, vaddr: u64) -> bool {
         let before = self.edits.len();
-        self.edits.retain(|e| !(e.artifact == artifact && e.vaddr == vaddr));
+        self.edits
+            .retain(|e| !(e.artifact == artifact && e.vaddr == vaddr));
         self.edits.len() != before
     }
 
     /// Add or replace the smali entry for `(artifact, class_jni)`.
     pub fn upsert_smali(&mut self, entry: SmaliPatchEntry) {
-        if let Some(slot) = self.smali_edits.iter_mut().find(|e| {
-            e.artifact == entry.artifact && e.class_jni == entry.class_jni
-        }) {
+        if let Some(slot) = self
+            .smali_edits
+            .iter_mut()
+            .find(|e| e.artifact == entry.artifact && e.class_jni == entry.class_jni)
+        {
             *slot = entry;
         } else {
             self.smali_edits.push(entry);
@@ -223,7 +224,9 @@ impl PatchFile {
                     e.class_jni
                 );
             }
-            map.entry(aid).or_default().insert(e.class_jni.clone(), class);
+            map.entry(aid)
+                .or_default()
+                .insert(e.class_jni.clone(), class);
         }
         Ok(map)
     }

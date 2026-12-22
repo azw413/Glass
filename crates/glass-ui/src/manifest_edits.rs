@@ -67,7 +67,7 @@ impl ManifestEditRegistry {
 
     pub fn entries(&self) -> Vec<&ManifestEdit> {
         let mut out: Vec<&ManifestEdit> = self.by_artifact.values().collect();
-        out.sort_by(|a, b| a.artifact.to_string().cmp(&b.artifact.to_string()));
+        out.sort_by_key(|a| a.artifact.to_string());
         out
     }
 }
@@ -82,8 +82,8 @@ impl ManifestEditRegistry {
 /// writer so the manifest looks like what `apktool d` would
 /// produce. 4-space indent matches AOSP convention.
 pub fn load_as_xml(bytes: &[u8]) -> Result<String, String> {
-    let manifest = AndroidManifest::from_bytes(bytes)
-        .map_err(|e| format!("parsing binary manifest: {e}"))?;
+    let manifest =
+        AndroidManifest::from_bytes(bytes).map_err(|e| format!("parsing binary manifest: {e}"))?;
     let flat = manifest
         .to_string()
         .map_err(|e| format!("rendering manifest as XML: {e}"))?;
@@ -113,8 +113,7 @@ fn pretty_print_xml(flat: &str) -> Result<String, String> {
         }
         buf.clear();
     }
-    String::from_utf8(writer.into_inner())
-        .map_err(|e| format!("manifest XML wasn't UTF-8: {e}"))
+    String::from_utf8(writer.into_inner()).map_err(|e| format!("manifest XML wasn't UTF-8: {e}"))
 }
 
 /// Validate XML text by attempting to parse it as a manifest.
@@ -130,8 +129,8 @@ pub fn validate_xml(text: &str) -> Result<(), String> {
 /// pass `validate_xml`; this is the commit-time hot path that
 /// produces the bytes the export flow will splice in.
 pub fn serialise_to_bytes(text: &str) -> Result<Vec<u8>, String> {
-    let manifest = AndroidManifest::from_string(text)
-        .map_err(|e| format!("parsing manifest: {e}"))?;
+    let manifest =
+        AndroidManifest::from_string(text).map_err(|e| format!("parsing manifest: {e}"))?;
     manifest
         .to_bytes()
         .map_err(|e| format!("serialising binary manifest: {e}"))

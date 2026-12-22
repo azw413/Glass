@@ -26,17 +26,20 @@ pub enum ContextMenuItem {
     /// the right of the menu entry (the address, class name, link
     /// target, etc.); `text` is what actually goes on the
     /// clipboard.
-    CopyText {
-        text: String,
-        label: SharedString,
-    },
+    CopyText { text: String, label: SharedString },
     /// Follow a link in-place — reuse the existing same-type tab
     /// (scroll a Listing tab to the address, reuse a Hex tab, etc.).
     /// Same effect as a plain left-click on the link.
-    Follow { target: FollowTarget, label: SharedString },
+    Follow {
+        target: FollowTarget,
+        label: SharedString,
+    },
     /// Follow a link in a brand-new tab. Same effect as shift+left-
     /// click on the link.
-    FollowInNewTab { target: FollowTarget, label: SharedString },
+    FollowInNewTab {
+        target: FollowTarget,
+        label: SharedString,
+    },
     /// Open the CFG view for the function whose entry is `entry_addr`.
     /// `label` is the demangled function name shown in the menu item.
     ShowCfg {
@@ -185,6 +188,7 @@ pub enum ContextMenuItem {
     /// Start a live Frida trace on the named method. Routed to
     /// `Shell::start_trace`. Shown only when the debug dock is
     /// open and attached.
+    #[expect(dead_code)]
     StartTrace {
         artifact: glass_db::ArtifactId,
         class_jni: String,
@@ -193,6 +197,7 @@ pub enum ContextMenuItem {
         label: SharedString,
     },
     /// Stop a running trace.
+    #[expect(dead_code)]
     StopTrace {
         artifact: glass_db::ArtifactId,
         class_jni: String,
@@ -202,6 +207,7 @@ pub enum ContextMenuItem {
     },
     /// Install a hook (log-only initial action). User can
     /// flip it to a return-override via the Hooks dialog.
+    #[expect(dead_code)]
     StartHook {
         artifact: glass_db::ArtifactId,
         class_jni: String,
@@ -209,6 +215,7 @@ pub enum ContextMenuItem {
         method_signature_jni: String,
         label: SharedString,
     },
+    #[expect(dead_code)]
     StopHook {
         artifact: glass_db::ArtifactId,
         class_jni: String,
@@ -231,10 +238,7 @@ pub enum ContextMenuItem {
     /// only implicitly today (one click = gone). For an orphan
     /// row (file missing) this is the only way back to a clean
     /// state.
-    DeleteScript {
-        name: String,
-        label: SharedString,
-    },
+    DeleteScript { name: String, label: SharedString },
     /// "Cut" — remove the active code editor's selection and
     /// place it on the clipboard. Shown only when there's a
     /// non-empty selection in the active editor tab.
@@ -256,9 +260,7 @@ pub enum ContextMenuItem {
     /// "Edit method header in template…" — opens the templated
     /// method-header editor seeded from `line` (the `.method …`
     /// declaration text).
-    EditSmaliMethodInTemplate {
-        line: String,
-    },
+    EditSmaliMethodInTemplate { line: String },
 }
 
 /// Where a Follow / FollowInNewTab action points. Carries the
@@ -280,16 +282,11 @@ pub enum FollowTarget {
     },
     /// Smali method by JNI key, with the resolved leaf + line for
     /// scroll-on-open.
-    SmaliMethod {
-        leaf: crate::LeafId,
-        line: usize,
-    },
+    SmaliMethod { leaf: crate::LeafId, line: usize },
     /// Smali class by leaf — opens (or focuses) the class's
     /// existing tab. Used by the code editor's class-link
     /// follow path.
-    SmaliClass {
-        leaf: crate::LeafId,
-    },
+    SmaliClass { leaf: crate::LeafId },
 }
 
 pub fn render_context_menu(
@@ -323,13 +320,17 @@ pub fn render_context_menu(
     let pos_x = if menu.position.x > max_x {
         // Flip left: anchor the menu's right edge at the click,
         // clamped to the viewport's left margin.
-        gpui::Pixels::from(0.0).max(menu.position.x - est_width).max(margin)
+        gpui::Pixels::from(0.0)
+            .max(menu.position.x - est_width)
+            .max(margin)
     } else {
         menu.position.x
     };
     let pos_y = if menu.position.y > max_y {
         // Flip up: anchor the menu's bottom edge at the click.
-        gpui::Pixels::from(0.0).max(menu.position.y - est_height).max(margin)
+        gpui::Pixels::from(0.0)
+            .max(menu.position.y - est_height)
+            .max(margin)
     } else {
         menu.position.y
     };
@@ -350,12 +351,9 @@ pub fn render_context_menu(
         // Eat clicks inside the menu so the backdrop's
         // dismiss-on-click handler doesn't fire when the user
         // moves between items.
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            |_ev, _w, cx: &mut App| {
-                cx.stop_propagation();
-            },
-        );
+        .on_mouse_down(gpui::MouseButton::Left, |_ev, _w, cx: &mut App| {
+            cx.stop_propagation();
+        });
 
     for (index, item) in menu.items.iter().enumerate() {
         let (label_text, hint) = match item {
@@ -365,12 +363,11 @@ pub fn render_context_menu(
             ContextMenuItem::Follow { label, .. } => {
                 ("Follow (left-click)".to_string(), label.clone())
             }
-            ContextMenuItem::FollowInNewTab { label, .. } => {
-                ("Follow in new tab (⇧+left-click)".to_string(), label.clone())
-            }
-            ContextMenuItem::ShowCfg { label, .. } => {
-                ("Show CFG".to_string(), label.clone())
-            }
+            ContextMenuItem::FollowInNewTab { label, .. } => (
+                "Follow in new tab (⇧+left-click)".to_string(),
+                label.clone(),
+            ),
+            ContextMenuItem::ShowCfg { label, .. } => ("Show CFG".to_string(), label.clone()),
             ContextMenuItem::ShowDexCallGraph { label, .. } => {
                 ("Show call graph".to_string(), label.clone())
             }
@@ -419,18 +416,10 @@ pub fn render_context_menu(
             ContextMenuItem::RevertSmaliMethodEdit { label, .. } => {
                 (label.to_string(), SharedString::from(""))
             }
-            ContextMenuItem::StartTrace { label, .. } => {
-                ("Trace calls".to_string(), label.clone())
-            }
-            ContextMenuItem::StopTrace { label, .. } => {
-                ("Stop tracing".to_string(), label.clone())
-            }
-            ContextMenuItem::StartHook { label, .. } => {
-                ("Hook calls".to_string(), label.clone())
-            }
-            ContextMenuItem::StopHook { label, .. } => {
-                ("Stop hook".to_string(), label.clone())
-            }
+            ContextMenuItem::StartTrace { label, .. } => ("Trace calls".to_string(), label.clone()),
+            ContextMenuItem::StopTrace { label, .. } => ("Stop tracing".to_string(), label.clone()),
+            ContextMenuItem::StartHook { label, .. } => ("Hook calls".to_string(), label.clone()),
+            ContextMenuItem::StopHook { label, .. } => ("Stop hook".to_string(), label.clone()),
             ContextMenuItem::ToggleScriptEnabled {
                 currently_enabled,
                 label,
@@ -446,12 +435,8 @@ pub fn render_context_menu(
             ContextMenuItem::DeleteScript { label, .. } => {
                 ("Delete script".to_string(), label.clone())
             }
-            ContextMenuItem::EditorCut => {
-                ("Cut".to_string(), SharedString::from(""))
-            }
-            ContextMenuItem::EditorPaste => {
-                ("Paste".to_string(), SharedString::from(""))
-            }
+            ContextMenuItem::EditorCut => ("Cut".to_string(), SharedString::from("")),
+            ContextMenuItem::EditorPaste => ("Paste".to_string(), SharedString::from("")),
             ContextMenuItem::EditSmaliClassDeclInTemplate => (
                 "Edit class header in template…".to_string(),
                 SharedString::from(""),
@@ -477,17 +462,14 @@ pub fn render_context_menu(
                 .gap_3()
                 .cursor_pointer()
                 .hover(|s| s.bg(accent))
-                .on_mouse_down(
-                    gpui::MouseButton::Left,
-                    move |_ev, _w, cx: &mut App| {
-                        cx.stop_propagation();
-                        if let Some(entity) = weak.upgrade() {
-                            cx.update_entity(&entity, |shell, cx| {
-                                shell.activate_context_menu_item(index, cx);
-                            });
-                        }
-                    },
-                )
+                .on_mouse_down(gpui::MouseButton::Left, move |_ev, _w, cx: &mut App| {
+                    cx.stop_propagation();
+                    if let Some(entity) = weak.upgrade() {
+                        cx.update_entity(&entity, |shell, cx| {
+                            shell.activate_context_menu_item(index, cx);
+                        });
+                    }
+                })
                 .child(div().child(label_text))
                 .child(
                     div()
@@ -506,25 +488,19 @@ pub fn render_context_menu(
         .left_0()
         .size_full()
         .occlude()
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            move |_ev, _w, cx: &mut App| {
-                if let Some(entity) = weak_for_backdrop.upgrade() {
-                    cx.update_entity(&entity, |shell, cx| {
-                        shell.close_context_menu(cx);
-                    });
-                }
-            },
-        )
-        .on_mouse_down(
-            gpui::MouseButton::Right,
-            move |_ev, _w, cx: &mut App| {
-                if let Some(entity) = weak_for_right.upgrade() {
-                    cx.update_entity(&entity, |shell, cx| {
-                        shell.close_context_menu(cx);
-                    });
-                }
-            },
-        )
+        .on_mouse_down(gpui::MouseButton::Left, move |_ev, _w, cx: &mut App| {
+            if let Some(entity) = weak_for_backdrop.upgrade() {
+                cx.update_entity(&entity, |shell, cx| {
+                    shell.close_context_menu(cx);
+                });
+            }
+        })
+        .on_mouse_down(gpui::MouseButton::Right, move |_ev, _w, cx: &mut App| {
+            if let Some(entity) = weak_for_right.upgrade() {
+                cx.update_entity(&entity, |shell, cx| {
+                    shell.close_context_menu(cx);
+                });
+            }
+        })
         .child(panel_el)
 }

@@ -18,8 +18,7 @@ use gpui::{div, prelude::*, rgb, AnyElement, Context, SharedString};
 use crate::dex_callgraph::DexNodeInfo;
 use crate::graph::NodeId;
 use crate::graph_canvas::{
-    render_graph_canvas, CameraHooks, NodeClickFn, NodeContentFn, NodeHoverFn,
-    NodeRightClickFn,
+    render_graph_canvas, CameraHooks, NodeClickFn, NodeContentFn, NodeHoverFn, NodeRightClickFn,
 };
 use crate::palette::{COLOUR_BYTES, COLOUR_PLAIN, COLOUR_SYMBOL_HEADER};
 use crate::{LeafId, LoadedBundle, Shell};
@@ -82,10 +81,7 @@ pub fn render_dex_callgraph(
                 div()
                     .text_color(rgb(COLOUR_SYMBOL_HEADER()))
                     .whitespace_nowrap()
-                    .child(SharedString::from(format!(
-                        "{}:",
-                        node_info.class_name
-                    ))),
+                    .child(SharedString::from(format!("{}:", node_info.class_name))),
             );
 
             // Method + signature on one line.
@@ -138,7 +134,9 @@ pub fn render_dex_callgraph(
                   _mods: gpui::Modifiers,
                   cx: &mut Context<Shell>| {
                 let Some(key) = keys.get(nid.0) else { return };
-                let Some(&(leaf, line)) = method_lines.get(key) else { return };
+                let Some(&(leaf, line)) = method_lines.get(key) else {
+                    return;
+                };
                 shell.goto_smali_method(leaf, line, cx);
             },
         )
@@ -155,8 +153,12 @@ pub fn render_dex_callgraph(
                   nid: NodeId,
                   pos: gpui::Point<gpui::Pixels>,
                   cx: &mut Context<Shell>| {
-                let Some(key) = keys.get(nid.0).cloned() else { return };
-                let Some(&(leaf, line)) = method_lines.get(&key) else { return };
+                let Some(key) = keys.get(nid.0).cloned() else {
+                    return;
+                };
+                let Some(&(leaf, line)) = method_lines.get(&key) else {
+                    return;
+                };
                 // Human-readable label: ClassName.method.
                 let label = key
                     .split("->")
@@ -164,14 +166,7 @@ pub fn render_dex_callgraph(
                     .and_then(|m| m.split('(').next())
                     .unwrap_or(&key)
                     .to_string();
-                shell.open_smali_link_context_menu(
-                    leaf,
-                    line,
-                    Some(key.clone()),
-                    label,
-                    pos,
-                    cx,
-                );
+                shell.open_smali_link_context_menu(leaf, line, Some(key.clone()), label, pos, cx);
             },
         )
     });
@@ -181,18 +176,18 @@ pub fn render_dex_callgraph(
     // un-placed callees). Leaving the node does nothing.
     let node_hover: Option<NodeHoverFn> = Some({
         let keys = keys.clone();
-        Box::new(move |shell: &mut Shell, nid: NodeId, cx: &mut Context<Shell>| {
-            if let Some(key) = keys.get(nid.0).cloned() {
-                shell.expand_dex_callee(&key, cx);
-            }
-        })
+        Box::new(
+            move |shell: &mut Shell, nid: NodeId, cx: &mut Context<Shell>| {
+                if let Some(key) = keys.get(nid.0).cloned() {
+                    shell.expand_dex_callee(&key, cx);
+                }
+            },
+        )
     });
 
     let hooks = CameraHooks {
         pan_by: Box::new(|shell, dx, dy, cx| shell.dex_cg_pan_by(dx, dy, cx)),
-        zoom_by: Box::new(|shell, anchor, delta, cx| {
-            shell.dex_cg_zoom_by(anchor, delta, cx)
-        }),
+        zoom_by: Box::new(|shell, anchor, delta, cx| shell.dex_cg_zoom_by(anchor, delta, cx)),
         drag_start: Box::new(|shell, pos| shell.dex_cg_drag_start(pos)),
         drag_move: Box::new(|shell, pos, cx| shell.dex_cg_drag_move(pos, cx)),
         drag_end: Box::new(|shell| shell.dex_cg_drag_end()),
@@ -208,11 +203,8 @@ pub fn render_dex_callgraph(
     };
 
     let header_label = SharedString::from(format!("{class_jni}->{method_decl}"));
-    let header_subtitle = SharedString::from(format!(
-        "{} methods · zoom {:.0}%",
-        node_count,
-        zoom * 100.,
-    ));
+    let header_subtitle =
+        SharedString::from(format!("{} methods · zoom {:.0}%", node_count, zoom * 100.,));
 
     render_graph_canvas(
         &view.scene,

@@ -25,8 +25,7 @@ use parking_lot::RwLock;
 /// `state == Building` and the real results panel when `state ==
 /// Ready`. `Failed` is defensive — none of the builders are
 /// fallible today but the state machine accommodates them.
-#[derive(Clone)]
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub enum XrefIndexState<T> {
     /// Build hasn't started yet. The Shell shouldn't see this in
     /// practice (the loader fires builders immediately after bundle
@@ -88,7 +87,10 @@ pub type DexFieldRefs = HashMap<String, Vec<(String, u32)>>;
 pub enum PaletteScopeSource {
     /// `target_addr` references in the native xref index for
     /// `artifact`.
-    NativeXrefs { artifact: glass_db::ArtifactId, target_addr: u64 },
+    NativeXrefs {
+        artifact: glass_db::ArtifactId,
+        target_addr: u64,
+    },
     /// Callers of a DEX method.
     DexCallers { method_key: String },
     /// Touchers of a DEX field.
@@ -135,7 +137,6 @@ impl XrefStore {
     }
 }
 
-
 impl<T> XrefIndexState<T> {
     /// Convenience: whether any consumer has the finished index in
     /// hand. Used by the Shell to enable / disable right-click menu
@@ -174,10 +175,8 @@ pub fn build_native_xrefs(
     // without rebuilding the lookup per instruction. Keyed by
     // ArtifactId; built lazily on first use for each artifact
     // we encounter in text_sections.
-    let mut data_peek_cache: HashMap<
-        glass_db::ArtifactId,
-        crate::listing_model::DataPeek,
-    > = HashMap::new();
+    let mut data_peek_cache: HashMap<glass_db::ArtifactId, crate::listing_model::DataPeek> =
+        HashMap::new();
     let build_peek = |aid: &glass_db::ArtifactId| -> crate::listing_model::DataPeek {
         use crate::listing_model::{DataPeek, DataSectionMeta};
         let mut sections = Vec::new();
@@ -215,7 +214,11 @@ pub fn build_native_xrefs(
             }
             code_sections.push((ts.base, ts.bytes.clone()));
         }
-        DataPeek { sections, code_sections, section_meta }
+        DataPeek {
+            sections,
+            code_sections,
+            section_meta,
+        }
     };
     for ((aid, _name), section) in text_sections {
         let base = section.base;
@@ -277,13 +280,8 @@ pub fn build_native_xrefs(
                         // land in any known section (likely
                         // uninitialised heap addresses, GOT
                         // resolver thunks, etc.).
-                        if deref != 0
-                            && peek.section_containing(deref as u64).is_some()
-                        {
-                            per_artifact
-                                .entry(deref as u64)
-                                .or_default()
-                                .push(addr);
+                        if deref != 0 && peek.section_containing(deref as u64).is_some() {
+                            per_artifact.entry(deref as u64).or_default().push(addr);
                         }
                     }
                 }
@@ -314,9 +312,7 @@ pub fn build_native_xrefs(
                 continue;
             };
             // Direct branch target → xref.
-            if let Some(target) =
-                glass_arch_arm::format::primary_address_operand(&insn)
-            {
+            if let Some(target) = glass_arch_arm::format::primary_address_operand(&insn) {
                 per_artifact.entry(target).or_default().push(addr);
             }
             // ADRP+ADD fusion via the shared tracker.
@@ -360,7 +356,9 @@ pub fn build_dex_field_refs(
     let mut out: DexFieldRefs = HashMap::new();
     let mut processed = 0usize;
     for (i, k) in kinds.iter().enumerate() {
-        let crate::LeafKind::SmaliClass { class_jni } = k else { continue };
+        let crate::LeafKind::SmaliClass { class_jni } = k else {
+            continue;
+        };
         processed += 1;
         let Some(body) = bodies.get(i) else { continue };
         // Track current `.method` so we can record the line offset
@@ -391,7 +389,9 @@ pub fn build_dex_field_refs(
             if !is_field_op {
                 continue;
             }
-            let Some(method_key) = current_method.as_ref() else { continue };
+            let Some(method_key) = current_method.as_ref() else {
+                continue;
+            };
             let Some(field_ref) = trimmed.split_whitespace().last() else {
                 continue;
             };
@@ -403,7 +403,7 @@ pub fn build_dex_field_refs(
                 .or_default()
                 .push((method_key.clone(), offset));
         }
-        if processed % 64 == 0 {
+        if processed.is_multiple_of(64) {
             let mut p = progress.lock();
             p.current = processed;
         }
@@ -429,7 +429,9 @@ pub fn build_dex_callers(
     let mut out: DexCallers = HashMap::new();
     let mut processed = 0usize;
     for (i, k) in kinds.iter().enumerate() {
-        let crate::LeafKind::SmaliClass { class_jni } = k else { continue };
+        let crate::LeafKind::SmaliClass { class_jni } = k else {
+            continue;
+        };
         processed += 1;
         let Some(body) = bodies.get(i) else { continue };
         let mut current_method: Option<String> = None;
@@ -450,7 +452,9 @@ pub fn build_dex_callers(
             if !trimmed.starts_with("invoke-") {
                 continue;
             }
-            let Some(caller_key) = current_method.as_ref() else { continue };
+            let Some(caller_key) = current_method.as_ref() else {
+                continue;
+            };
             // Smali invoke syntax: `invoke-... {regs}, Callee;->name(sig)ret`.
             // The callee is the last whitespace-separated token.
             let Some(callee_key) = trimmed.split_whitespace().last() else {
@@ -464,7 +468,7 @@ pub fn build_dex_callers(
                 .or_default()
                 .push((caller_key.clone(), offset));
         }
-        if processed % 64 == 0 {
+        if processed.is_multiple_of(64) {
             let mut p = progress.lock();
             p.current = processed;
         }
@@ -490,18 +494,17 @@ mod tests {
         let manifest = env!("CARGO_MANIFEST_DIR");
         let path = PathBuf::from(manifest)
             .join("..")
-            .join("glass-arch-arm")
+            .join("..")
             .join("tests")
+            .join("corpus")
+            .join("armv7")
             .join("libtool-checker.so");
         std::fs::read(&path).expect("read libtool-checker.so")
     }
 
     fn make_armv7_text_section(
         bytes: &[u8],
-    ) -> std::collections::HashMap<
-        (glass_db::ArtifactId, String),
-        crate::TextSectionBytes,
-    > {
+    ) -> std::collections::HashMap<(glass_db::ArtifactId, String), crate::TextSectionBytes> {
         let container = Container::from_bytes(bytes).expect("parse container");
         let entries: Vec<u64> = container
             .symbols
@@ -514,9 +517,8 @@ mod tests {
             if !matches!(sec.kind, SectionKind::Text) {
                 continue;
             }
-            let precomputed =
-                glass_arch_arm::precompute_section_insns(&container, idx, &entries)
-                    .expect("precompute");
+            let precomputed = glass_arch_arm::precompute_section_insns(&container, idx, &entries)
+                .expect("precompute");
             let aid = glass_db::ArtifactId::from_raw([0u8; 32]);
             out.insert(
                 (aid, sec.name.clone()),
@@ -553,9 +555,9 @@ mod tests {
             "expected ARMv7 xref builder to record at least one target"
         );
         let in_section = |addr: u64| {
-            sections.values().any(|t| {
-                addr >= t.base && addr < t.base + (t.bytes.len() as u64)
-            })
+            sections
+                .values()
+                .any(|t| addr >= t.base && addr < t.base + (t.bytes.len() as u64))
         };
         for sites in per_artifact.values() {
             for s in sites {
@@ -583,10 +585,11 @@ mod tests {
         let xrefs = build_native_xrefs(&sections, &data, &progress);
         let aid = glass_db::ArtifactId::from_raw([0u8; 32]);
         let per_artifact = xrefs.get(&aid).expect("artifact entry");
-        let mut expected_targets: std::collections::HashSet<u64> =
-            std::collections::HashSet::new();
+        let mut expected_targets: std::collections::HashSet<u64> = std::collections::HashSet::new();
         for section in sections.values() {
-            let Some(p) = section.precomputed.as_ref() else { continue };
+            let Some(p) = section.precomputed.as_ref() else {
+                continue;
+            };
             for insn in p.iter() {
                 if let Some(t) = insn.branch_target() {
                     expected_targets.insert(t & !1u64);

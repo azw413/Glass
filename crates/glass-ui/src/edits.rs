@@ -102,11 +102,7 @@ impl EditRegistry {
     /// Find any edit whose `[vaddr, vaddr+len)` range contains
     /// `query`. Used by the hex view to decide whether a given
     /// byte address is part of a longer staged string edit.
-    pub fn covering(
-        &self,
-        artifact: &glass_db::ArtifactId,
-        query: u64,
-    ) -> Option<&Edit> {
+    pub fn covering(&self, artifact: &glass_db::ArtifactId, query: u64) -> Option<&Edit> {
         for ((aid, start), edit) in &self.by_key {
             if aid != artifact {
                 continue;

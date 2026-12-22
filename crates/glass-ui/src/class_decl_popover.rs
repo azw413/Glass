@@ -119,10 +119,7 @@ impl ClassDeclEditState {
             order.push(ClassDeclFocus::Interface(i));
         }
         order.push(ClassDeclFocus::Source);
-        let cur = order
-            .iter()
-            .position(|f| *f == self.focus)
-            .unwrap_or(0);
+        let cur = order.iter().position(|f| *f == self.focus).unwrap_or(0);
         let next = if reverse {
             (cur + order.len() - 1) % order.len()
         } else {
@@ -169,7 +166,11 @@ impl ClassDeclEditState {
             })
             .collect();
         let src = self.source.text().trim();
-        out.source = if src.is_empty() { None } else { Some(src.to_string()) };
+        out.source = if src.is_empty() {
+            None
+        } else {
+            Some(src.to_string())
+        };
         out
     }
 }
@@ -340,12 +341,9 @@ pub fn render(
         .child(annotations_section(state, annotations, fg, dim, accent, cx))
         .child(validation_row(validation.err(), dim))
         .child(footer_row(save_enabled, fg, dim, border, accent, cx))
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            |_ev, _w, cx: &mut App| {
-                cx.stop_propagation();
-            },
-        );
+        .on_mouse_down(gpui::MouseButton::Left, |_ev, _w, cx: &mut App| {
+            cx.stop_propagation();
+        });
 
     div()
         .absolute()
@@ -446,45 +444,39 @@ fn interfaces_section(
     accent: gpui::Rgba,
     cx: &mut Context<Shell>,
 ) -> gpui::Div {
-    let mut col = div()
-        .flex()
-        .flex_col()
-        .gap_1()
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(dim)
-                        .child(SharedString::from("Implements")),
-                )
-                .child(
-                    div()
-                        .id("class-decl-add-iface")
-                        .px_2()
-                        .py_0p5()
-                        .text_xs()
-                        .text_color(fg)
-                        .cursor_pointer()
-                        .hover(|s| s.underline())
-                        .child(SharedString::from("+ add"))
-                        .on_mouse_down(
-                            gpui::MouseButton::Left,
-                            cx.listener(|shell, _ev, _w, cx| {
-                                if let Some(state) =
-                                    shell.class_decl_edit.as_mut()
-                                {
-                                    state.interfaces.push(TextInput::new());
-                                    cx.notify();
-                                }
-                            }),
-                        ),
-                ),
-        );
+    let mut col = div().flex().flex_col().gap_1().child(
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .justify_between()
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(dim)
+                    .child(SharedString::from("Implements")),
+            )
+            .child(
+                div()
+                    .id("class-decl-add-iface")
+                    .px_2()
+                    .py_0p5()
+                    .text_xs()
+                    .text_color(fg)
+                    .cursor_pointer()
+                    .hover(|s| s.underline())
+                    .child(SharedString::from("+ add"))
+                    .on_mouse_down(
+                        gpui::MouseButton::Left,
+                        cx.listener(|shell, _ev, _w, cx| {
+                            if let Some(state) = shell.class_decl_edit.as_mut() {
+                                state.interfaces.push(TextInput::new());
+                                cx.notify();
+                            }
+                        }),
+                    ),
+            ),
+    );
     if state.interfaces.is_empty() {
         col = col.child(
             div()
@@ -543,7 +535,11 @@ fn interface_row(
                 .border_1()
                 // Focus ring: highlight the input with the accent
                 // border when this row currently receives keystrokes.
-                .border_color(if focused { accent } else { gpui::rgba(0x00000000) })
+                .border_color(if focused {
+                    accent
+                } else {
+                    gpui::rgba(0x00000000)
+                })
                 .rounded_sm()
                 .child(inner),
         )
@@ -596,47 +592,43 @@ fn annotations_section(
 ) -> gpui::Div {
     let artifact = state.artifact.clone();
     let class_jni = state.class_jni.clone();
-    let mut col = div()
-        .flex()
-        .flex_col()
-        .gap_1()
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(dim)
-                        .child(SharedString::from("Annotations")),
-                )
-                .child({
-                    let artifact = artifact.clone();
-                    let class_jni = class_jni.clone();
-                    div()
-                        .id("class-decl-add-annotation")
-                        .px_2()
-                        .py_0p5()
-                        .text_xs()
-                        .text_color(fg)
-                        .cursor_pointer()
-                        .hover(|s| s.underline())
-                        .child(SharedString::from("+ add"))
-                        .on_mouse_down(
-                            gpui::MouseButton::Left,
-                            cx.listener(move |shell, _ev, _w, cx| {
-                                shell.open_class_annotation_editor(
-                                    artifact.clone(),
-                                    class_jni.clone(),
-                                    None,
-                                    cx,
-                                );
-                            }),
-                        )
-                }),
-        );
+    let mut col = div().flex().flex_col().gap_1().child(
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .justify_between()
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(dim)
+                    .child(SharedString::from("Annotations")),
+            )
+            .child({
+                let artifact = artifact.clone();
+                let class_jni = class_jni.clone();
+                div()
+                    .id("class-decl-add-annotation")
+                    .px_2()
+                    .py_0p5()
+                    .text_xs()
+                    .text_color(fg)
+                    .cursor_pointer()
+                    .hover(|s| s.underline())
+                    .child(SharedString::from("+ add"))
+                    .on_mouse_down(
+                        gpui::MouseButton::Left,
+                        cx.listener(move |shell, _ev, _w, cx| {
+                            shell.open_class_annotation_editor(
+                                artifact.clone(),
+                                class_jni.clone(),
+                                None,
+                                cx,
+                            );
+                        }),
+                    )
+            }),
+    );
     if summaries.is_empty() {
         col = col.child(
             div()
@@ -648,7 +640,15 @@ fn annotations_section(
     } else {
         for (i, (vis, jni)) in summaries.iter().enumerate() {
             col = col.child(annotation_row(
-                i, vis, jni, artifact.clone(), class_jni.clone(), fg, dim, accent, cx,
+                i,
+                vis,
+                jni,
+                artifact.clone(),
+                class_jni.clone(),
+                fg,
+                dim,
+                accent,
+                cx,
             ));
         }
     }
@@ -667,8 +667,7 @@ fn annotation_row(
     _accent: gpui::Rgba,
     cx: &mut Context<Shell>,
 ) -> gpui::Stateful<gpui::Div> {
-    let row_id: &'static str =
-        Box::leak(format!("class-decl-annotation-{index}").into_boxed_str());
+    let row_id: &'static str = Box::leak(format!("class-decl-annotation-{index}").into_boxed_str());
     let edit_id: &'static str =
         Box::leak(format!("class-decl-annotation-edit-{index}").into_boxed_str());
     let rm_id: &'static str =
@@ -786,7 +785,11 @@ fn labelled_input(
                 .min_w(px(0.))
                 .overflow_x_hidden()
                 .border_1()
-                .border_color(if focused { accent } else { gpui::rgba(0x00000000) })
+                .border_color(if focused {
+                    accent
+                } else {
+                    gpui::rgba(0x00000000)
+                })
                 .rounded_sm()
                 .child(inner),
         )
@@ -794,12 +797,14 @@ fn labelled_input(
 
 fn validation_row(err: Option<String>, dim: gpui::Rgba) -> gpui::Div {
     match err {
-        Some(msg) => div().text_xs().text_color(
-            crate::theme::current().errors.highlight.rgba(),
-        ).child(SharedString::from(msg)),
-        None => div().text_xs().text_color(dim).child(SharedString::from(
-            "Enter saves · Esc cancels.",
-        )),
+        Some(msg) => div()
+            .text_xs()
+            .text_color(crate::theme::current().errors.highlight.rgba())
+            .child(SharedString::from(msg)),
+        None => div()
+            .text_xs()
+            .text_color(dim)
+            .child(SharedString::from("Enter saves · Esc cancels.")),
     }
 }
 

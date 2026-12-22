@@ -60,7 +60,7 @@ jobs:
             ${{ runner.os }}-cargo-
 
       - name: Build release
-        run: cargo build --release -p glass-cli
+        run: cargo build --locked --release -p glass-cli
 
       # Strip debug info — the unstripped binary is ~900MB; stripping
       # brings it down to something reasonable to attach to a release.

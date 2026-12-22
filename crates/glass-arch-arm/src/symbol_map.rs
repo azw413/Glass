@@ -277,10 +277,7 @@ impl SymbolMap {
                 // image, named via the category's own name (e.g.
                 // `-[NSString(MyExt) lowercased]`).
                 for cat in &meta.categories {
-                    let raw_class = cat
-                        .class_name
-                        .clone()
-                        .unwrap_or_else(|| "?".to_string());
+                    let raw_class = cat.class_name.clone().unwrap_or_else(|| "?".to_string());
                     let pretty_class = demangle_objc_class(&raw_class);
                     for m in &cat.instance_methods {
                         if let Some(addr) = m.imp {
@@ -427,12 +424,7 @@ impl SymbolMap {
 /// `raw` is the stable persistence key (mangled class names
 /// stay verbatim so annotation lookups survive demangler
 /// changes); `display` is the user-facing form.
-fn insert_objc_method(
-    map: &mut BTreeMap<u64, Symbol>,
-    addr: u64,
-    raw: String,
-    display: String,
-) {
+fn insert_objc_method(map: &mut BTreeMap<u64, Symbol>, addr: u64, raw: String, display: String) {
     let new = Symbol {
         name: raw,
         display_name: display,
@@ -453,8 +445,7 @@ fn insert_objc_method(
             }
             // Overwrite the name only if the existing one isn't
             // already in canonical ObjC form.
-            let is_objc_shaped = existing.name.starts_with("-[")
-                || existing.name.starts_with("+[");
+            let is_objc_shaped = existing.name.starts_with("-[") || existing.name.starts_with("+[");
             if !is_objc_shaped {
                 existing.name = new.name;
                 existing.display_name = new.display_name;
@@ -489,12 +480,7 @@ fn demangle_objc_class(raw: &str) -> String {
 /// existing entry's name only if it isn't already in canonical
 /// ObjC (`-[…]` / `+[…]`) or Swift (`type metadata accessor for `
 /// / `*.vtable[N]`) form. `sources` accumulates as usual.
-fn insert_swift_symbol(
-    map: &mut BTreeMap<u64, Symbol>,
-    addr: u64,
-    raw: String,
-    display: String,
-) {
+fn insert_swift_symbol(map: &mut BTreeMap<u64, Symbol>, addr: u64, raw: String, display: String) {
     let new = Symbol {
         name: raw,
         display_name: display,

@@ -59,7 +59,11 @@ pub(crate) struct FridaServerInstallProgress {
 
 impl FridaServerInstallProgress {
     fn running(phase: FridaServerInstallPhase, first_log: String) -> Self {
-        Self { phase, log: vec![first_log], result: None }
+        Self {
+            phase,
+            log: vec![first_log],
+            result: None,
+        }
     }
 }
 
@@ -114,9 +118,7 @@ impl Shell {
                     fail(
                         this,
                         cx,
-                        &format!(
-                            "No published frida-server for device ABI {abi:?}"
-                        ),
+                        &format!("No published frida-server for device ABI {abi:?}"),
                     )
                     .await;
                     return;
@@ -144,35 +146,28 @@ impl Shell {
                 .background_executor()
                 .spawn(async move {
                     let mut last_bucket: u64 = 0;
-                    glass_frida::stage_server(arch, |p| {
-                        match p {
-                            glass_frida::StageProgress::CacheHit => {
-                                tracing::info!("frida-server cache hit");
-                            }
-                            glass_frida::StageProgress::Downloading {
-                                bytes_so_far,
-                                total,
-                            } => {
-                                let bucket = bytes_so_far / (1024 * 1024);
-                                if bucket != last_bucket {
-                                    last_bucket = bucket;
-                                    tracing::debug!(
-                                        bytes_so_far,
-                                        ?total,
-                                        "downloading frida-server"
-                                    );
-                                }
-                            }
-                            _ => {}
+                    glass_frida::stage_server(arch, |p| match p {
+                        glass_frida::StageProgress::CacheHit => {
+                            tracing::info!("frida-server cache hit");
                         }
+                        glass_frida::StageProgress::Downloading {
+                            bytes_so_far,
+                            total,
+                        } => {
+                            let bucket = bytes_so_far / (1024 * 1024);
+                            if bucket != last_bucket {
+                                last_bucket = bucket;
+                                tracing::debug!(bytes_so_far, ?total, "downloading frida-server");
+                            }
+                        }
+                        _ => {}
                     })
                 })
                 .await;
             let local_path = match stage_result {
                 Ok(p) => p,
                 Err(e) => {
-                    fail(this, cx, &format!("Staging frida-server failed: {e}"))
-                        .await;
+                    fail(this, cx, &format!("Staging frida-server failed: {e}")).await;
                     return;
                 }
             };
@@ -180,9 +175,8 @@ impl Shell {
                 if let Some(p) = shell.frida_server_install.as_mut() {
                     p.phase = FridaServerInstallPhase::Pushing;
                     p.log.push(format!("Staged: {}", local_path.display()));
-                    p.log.push(format!(
-                        "adb -s {serial} push <…> {REMOTE_PATH}",
-                    ));
+                    p.log
+                        .push(format!("adb -s {serial} push <…> {REMOTE_PATH}",));
                 }
                 cx.notify();
             });
@@ -205,11 +199,7 @@ impl Shell {
                     let chmod_log = backend
                         .shell(
                             &serial_for_push,
-                            &[
-                                "su",
-                                "-c",
-                                &format!("chmod 755 {REMOTE_PATH}"),
-                            ],
+                            &["su", "-c", &format!("chmod 755 {REMOTE_PATH}")],
                         )
                         .map_err(|e| format!("{e}"))?;
                     Ok(format!("{push_log}\n{chmod_log}"))
@@ -260,14 +250,13 @@ impl Shell {
             // Finalise either way — Done with success or with
             // the start error. The probe will confirm reality.
             let _ = this.update(cx, |shell, cx| {
-                let mut p = shell
-                    .frida_server_install
-                    .take()
-                    .unwrap_or_else(|| FridaServerInstallProgress {
+                let mut p = shell.frida_server_install.take().unwrap_or_else(|| {
+                    FridaServerInstallProgress {
                         phase: FridaServerInstallPhase::Done,
                         log: Vec::new(),
                         result: None,
-                    });
+                    }
+                });
                 p.phase = FridaServerInstallPhase::Done;
                 match start_result {
                     Ok(out) => {
@@ -275,9 +264,7 @@ impl Shell {
                         if !trimmed.is_empty() {
                             p.log.push(trimmed.to_string());
                         }
-                        p.log.push(
-                            "Started. Re-probing device to confirm…".into(),
-                        );
+                        p.log.push("Started. Re-probing device to confirm…".into());
                         p.result = Some(Ok(REMOTE_PATH.to_string()));
                     }
                     Err(e) => {
@@ -299,10 +286,7 @@ impl Shell {
     }
 
     /// Clear the install overlay after the user clicks Dismiss.
-    pub(crate) fn dismiss_frida_server_install(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn dismiss_frida_server_install(&mut self, cx: &mut Context<Self>) {
         if self.frida_server_install.take().is_some() {
             cx.notify();
         }
@@ -325,11 +309,7 @@ fn open_adb(
 
 /// Drop the install state into a `Done(Err(msg))` so the dialog
 /// renders the failure and the user can dismiss it.
-async fn fail(
-    this: gpui::WeakEntity<Shell>,
-    cx: &mut gpui::AsyncApp,
-    msg: &str,
-) {
+async fn fail(this: gpui::WeakEntity<Shell>, cx: &mut gpui::AsyncApp, msg: &str) {
     let msg = msg.to_string();
     let _ = this.update(cx, |shell, cx| {
         shell.frida_server_install = Some(FridaServerInstallProgress {
@@ -392,12 +372,9 @@ pub fn render_frida_server_install(
                 .child(SharedString::from(progress.phase.label())),
         )
         .child(log_col)
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            |_ev, _w, cx: &mut App| {
-                cx.stop_propagation();
-            },
-        );
+        .on_mouse_down(gpui::MouseButton::Left, |_ev, _w, cx: &mut App| {
+            cx.stop_propagation();
+        });
 
     if !running {
         let dismiss = div()
@@ -417,9 +394,7 @@ pub fn render_frida_server_install(
                     shell.dismiss_frida_server_install(cx);
                 }),
             );
-        card = card.child(
-            div().flex().flex_row().justify_end().child(dismiss),
-        );
+        card = card.child(div().flex().flex_row().justify_end().child(dismiss));
     }
 
     div()
@@ -430,12 +405,9 @@ pub fn render_frida_server_install(
         .flex()
         .items_start()
         .justify_center()
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            |_ev, _w, cx: &mut App| {
-                cx.stop_propagation();
-            },
-        )
+        .on_mouse_down(gpui::MouseButton::Left, |_ev, _w, cx: &mut App| {
+            cx.stop_propagation();
+        })
         .child(div().mt(px(80.)).child(card))
         .into_any_element()
 }

@@ -7,16 +7,11 @@
 
 use std::sync::{Arc, Mutex};
 
-use gpui::{
-    div, list, prelude::*, px, App, Context, Pixels,
-    SharedString,
-};
+use gpui::{div, list, prelude::*, px, App, Context, Pixels, SharedString};
 
 use crate::cfg_block::build_cfg_from_text_sections;
 use crate::context_menu::{self, ContextMenuState};
-use crate::{
-    LeafId, LoadedBundle, Progress, SearchEntry, Shell, ShellState,
-};
+use crate::{LeafId, LoadedBundle, Progress, SearchEntry, Shell, ShellState};
 
 fn panel_active() -> gpui::Rgba {
     crate::theme::current().hovers.delete.rgba()
@@ -56,7 +51,12 @@ impl Shell {
                 .flex_row()
                 .items_center()
                 .gap_2()
-                .child(div().text_xs().text_color(crate::theme::current().refs.edit_indicator.rgba()).child("✎"))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(crate::theme::current().refs.edit_indicator.rgba())
+                        .child("✎"),
+                )
                 .child(
                     div()
                         .flex_1()
@@ -77,10 +77,7 @@ impl Shell {
         let scope_chip: Option<gpui::Div> = self.palette_scope.as_ref().map(|scope| {
             let progress = scope.progress.as_ref().map(|p| p.lock().clone());
             let count_text = match progress.as_ref() {
-                Some(p) => format!(
-                    "{} — indexing {}/{}",
-                    scope.label, p.current, p.total
-                ),
+                Some(p) => format!("{} — indexing {}/{}", scope.label, p.current, p.total),
                 None => format!("{} — {} results", scope.label, scope.entries.len()),
             };
             div()
@@ -132,7 +129,10 @@ impl Shell {
             format!(
                 "{} of {} matches",
                 len,
-                self.search_index.as_ref().map(|i| i.entries.len()).unwrap_or(0)
+                self.search_index
+                    .as_ref()
+                    .map(|i| i.entries.len())
+                    .unwrap_or(0)
             )
         };
 
@@ -165,13 +165,19 @@ impl Shell {
                 div()
                     .text_color(dim)
                     .text_base()
-                    .child(if self.annotation_edit.is_some() { "✎" } else { "⌕" }),
+                    .child(if self.annotation_edit.is_some() {
+                        "✎"
+                    } else {
+                        "⌕"
+                    }),
             )
             .child(
-                div()
-                    .flex_1()
-                    .text_base()
-                    .child(self.palette_query.render(fg, dim, placeholder, "Courier New")),
+                div().flex_1().text_base().child(self.palette_query.render(
+                    fg,
+                    dim,
+                    placeholder,
+                    "Courier New",
+                )),
             )
             .child(div().text_color(dim).text_xs().child(status));
 
@@ -181,7 +187,11 @@ impl Shell {
                 return div().into_any();
             };
             let is_sel = index == selected;
-            let bg = if is_sel { accent } else { gpui::rgba(0x00000000) };
+            let bg = if is_sel {
+                accent
+            } else {
+                gpui::rgba(0x00000000)
+            };
             let weak = weak.clone();
             div()
                 .id(("palette-row", index))
@@ -194,28 +204,33 @@ impl Shell {
                 .gap_3()
                 .bg(bg)
                 .cursor_pointer()
-                .on_mouse_down(
-                    gpui::MouseButton::Left,
-                    move |_ev, _w, cx: &mut App| {
-                        if let Some(entity) = weak.upgrade() {
-                            cx.update_entity(&entity, |shell, cx| {
-                                shell.palette_selected = index;
-                                shell.palette_activate(cx);
-                            });
-                        }
-                    },
-                )
+                .on_mouse_down(gpui::MouseButton::Left, move |_ev, _w, cx: &mut App| {
+                    if let Some(entity) = weak.upgrade() {
+                        cx.update_entity(&entity, |shell, cx| {
+                            shell.palette_selected = index;
+                            shell.palette_activate(cx);
+                        });
+                    }
+                })
                 .child(
                     div()
                         .w(px(20.))
-                        .text_color(if is_sel { crate::theme::current().hex.selection_text.rgba() } else { dim })
+                        .text_color(if is_sel {
+                            crate::theme::current().hex.selection_text.rgba()
+                        } else {
+                            dim
+                        })
                         .child(SharedString::from(entry.kind_glyph)),
                 )
                 .child(
                     div()
                         .flex_1()
                         .min_w(px(0.))
-                        .text_color(if is_sel { crate::theme::current().hex.selection_text.rgba() } else { fg })
+                        .text_color(if is_sel {
+                            crate::theme::current().hex.selection_text.rgba()
+                        } else {
+                            fg
+                        })
                         .whitespace_nowrap()
                         .overflow_hidden()
                         .text_ellipsis()
@@ -225,7 +240,11 @@ impl Shell {
                     div()
                         .max_w(px(280.))
                         .text_xs()
-                        .text_color(if is_sel { crate::theme::current().shell.text_bright.rgba() } else { dim })
+                        .text_color(if is_sel {
+                            crate::theme::current().shell.text_bright.rgba()
+                        } else {
+                            dim
+                        })
                         .whitespace_nowrap()
                         .overflow_hidden()
                         .text_ellipsis()
@@ -269,12 +288,9 @@ impl Shell {
                     .flex()
                     .flex_col()
                     .overflow_hidden()
-                    .on_mouse_down(
-                        gpui::MouseButton::Left,
-                        |_ev, _w, cx: &mut App| {
-                            cx.stop_propagation();
-                        },
-                    );
+                    .on_mouse_down(gpui::MouseButton::Left, |_ev, _w, cx: &mut App| {
+                        cx.stop_propagation();
+                    });
                 // Mode tab strip — first row of the card. Hidden
                 // when an annotation edit is active because the
                 // edit chip occupies that visual slot.
@@ -294,11 +310,10 @@ impl Shell {
                         }
                     }
                     crate::PaletteMode::Binary => {
-                        card = card.child(self.render_palette_bin_grammar_tabs(
-                            border, fg, dim, cx,
-                        ));
-                        card = card
-                            .child(self.render_palette_bin_input(border, fg, dim, accent, cx));
+                        card =
+                            card.child(self.render_palette_bin_grammar_tabs(border, fg, dim, cx));
+                        card =
+                            card.child(self.render_palette_bin_input(border, fg, dim, accent, cx));
                         if self.palette_bin_grammar == crate::BinaryGrammar::Asm
                             && self.palette_bin_results.is_none()
                             && !self.palette_asm_candidates.is_empty()
@@ -331,7 +346,11 @@ impl Shell {
                    is_active: bool,
                    id: &'static str,
                    on_click: fn(&mut Shell, &mut Context<Shell>)| {
-            let bg = if is_active { panel_active() } else { panel_inactive() };
+            let bg = if is_active {
+                panel_active()
+            } else {
+                panel_inactive()
+            };
             let text_col = if is_active { fg } else { dim };
             div()
                 .id(id)
@@ -346,7 +365,12 @@ impl Shell {
                 .text_color(text_col)
                 .cursor_pointer()
                 .child(SharedString::from(label))
-                .child(div().text_xs().text_color(dim).child(SharedString::from(shortcut)))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(dim)
+                        .child(SharedString::from(shortcut)),
+                )
                 .on_mouse_down(
                     gpui::MouseButton::Left,
                     cx.listener(move |this, _ev, _w, cx| {
@@ -386,9 +410,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> gpui::Div {
         let placeholder = match self.palette_bin_grammar {
-            crate::BinaryGrammar::Bytes => {
-                "Byte pattern: c0 03 5f d6, e? ?? ff *(0..16) c0"
-            }
+            crate::BinaryGrammar::Bytes => "Byte pattern: c0 03 5f d6, e? ?? ff *(0..16) c0",
             crate::BinaryGrammar::Asm => "AArch64 asm: mov w0, #1 ; ret",
         };
         let weak = cx.entity().downgrade();
@@ -419,10 +441,13 @@ impl Shell {
             .border_color(border)
             .child(div().text_color(dim).text_base().child("⌗"))
             .child(
-                div().flex_1().text_base().child(
-                    self.palette_bin_query
-                        .render(fg, dim, placeholder, "Courier New"),
-                ),
+                div()
+                    .flex_1()
+                    .text_base()
+                    .child(
+                        self.palette_bin_query
+                            .render(fg, dim, placeholder, "Courier New"),
+                    ),
             )
             .child(code_only_box);
         if let Some(err) = self.palette_bin_error.as_ref() {
@@ -451,7 +476,11 @@ impl Shell {
                    is_active: bool,
                    id: &'static str,
                    target: crate::BinaryGrammar| {
-            let bg = if is_active { panel_active() } else { panel_inactive() };
+            let bg = if is_active {
+                panel_active()
+            } else {
+                panel_inactive()
+            };
             let text_col = if is_active { fg } else { dim };
             let mut d = div()
                 .id(id)
@@ -508,10 +537,17 @@ impl Shell {
         _cx: &mut Context<Self>,
     ) -> gpui::Div {
         let selected = self.palette_asm_selected;
-        let rows = self.palette_asm_candidates.iter().enumerate().map(
-            |(i, cand)| {
+        let rows = self
+            .palette_asm_candidates
+            .iter()
+            .enumerate()
+            .map(|(i, cand)| {
                 let is_sel = i == selected;
-                let bg = if is_sel { accent } else { gpui::rgba(0x00000000) };
+                let bg = if is_sel {
+                    accent
+                } else {
+                    gpui::rgba(0x00000000)
+                };
                 let text_col = if is_sel { fg } else { dim };
                 div()
                     .h(px(20.))
@@ -525,8 +561,7 @@ impl Shell {
                     .font_family("Courier New")
                     .text_color(text_col)
                     .child(SharedString::from(cand.variant.template.clone()))
-            },
-        );
+            });
         let mut col = div()
             .flex()
             .flex_col()
@@ -572,10 +607,8 @@ impl Shell {
             Some(result) => {
                 let matches: Arc<Vec<glass_api::BinMatch>> = Arc::new(result.matches.clone());
                 let state = self.palette_bin_list_state.clone();
-                let header = SharedString::from(format!(
-                    "{} of {} matches",
-                    result.shown, result.total
-                ));
+                let header =
+                    SharedString::from(format!("{} of {} matches", result.shown, result.total));
                 let row_renderer = {
                     let matches = matches.clone();
                     let weak = weak.clone();
@@ -584,7 +617,11 @@ impl Shell {
                             return div().into_any();
                         };
                         let is_sel = index == selected;
-                        let bg = if is_sel { accent } else { gpui::rgba(0x00000000) };
+                        let bg = if is_sel {
+                            accent
+                        } else {
+                            gpui::rgba(0x00000000)
+                        };
                         let weak = weak.clone();
                         let section = SharedString::from(m.section.clone());
                         let address = SharedString::from(m.address.clone());
@@ -624,17 +661,14 @@ impl Shell {
                                     .text_color(crate::theme::current().shell.text.rgba())
                                     .child(preview),
                             )
-                            .on_mouse_down(
-                                gpui::MouseButton::Left,
-                                move |_ev, _w, cx: &mut App| {
-                                    if let Some(entity) = weak.upgrade() {
-                                        cx.update_entity(&entity, |shell, cx| {
-                                            shell.palette_selected = index;
-                                            shell.palette_bin_activate(cx);
-                                        });
-                                    }
-                                },
-                            )
+                            .on_mouse_down(gpui::MouseButton::Left, move |_ev, _w, cx: &mut App| {
+                                if let Some(entity) = weak.upgrade() {
+                                    cx.update_entity(&entity, |shell, cx| {
+                                        shell.palette_selected = index;
+                                        shell.palette_bin_activate(cx);
+                                    });
+                                }
+                            })
                             .into_any()
                     }
                 };
@@ -683,9 +717,7 @@ impl Shell {
         accent: gpui::Rgba,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        context_menu::render_context_menu(
-            menu, viewport, panel, border, fg, accent, cx,
-        )
+        context_menu::render_context_menu(menu, viewport, panel, border, fg, accent, cx)
     }
 
     pub(crate) fn render_loading(
@@ -720,17 +752,13 @@ impl Shell {
         dim: gpui::Rgba,
         accent: gpui::Rgba,
     ) -> impl IntoElement {
-        let snapshot: Progress = progress
-            .lock()
-            .ok()
-            .map(|p| p.clone())
-            .unwrap_or(Progress {
-                label: String::new(),
-                phase: SharedString::from("Loading…"),
-                current: 0,
-                total: 0,
-                done: false,
-            });
+        let snapshot: Progress = progress.lock().ok().map(|p| p.clone()).unwrap_or(Progress {
+            label: String::new(),
+            phase: SharedString::from("Loading…"),
+            current: 0,
+            total: 0,
+            done: false,
+        });
 
         let phase = snapshot.phase.clone();
         let detail = if snapshot.total > 0 {
@@ -759,12 +787,7 @@ impl Shell {
             .items_center()
             .justify_center()
             .gap_3()
-            .child(
-                div()
-                    .text_sm()
-                    .text_color(fg)
-                    .child(phase),
-            )
+            .child(div().text_sm().text_color(fg).child(phase))
             .child(
                 // Track
                 div()
@@ -803,7 +826,6 @@ impl Shell {
         crate::two_pane::render_two_pane(self, bundle, cx, panel, border, fg, dim, accent)
     }
 
-
     pub(crate) fn render_section_map(
         &mut self,
         bundle: &LoadedBundle,
@@ -833,7 +855,9 @@ impl Shell {
         dim: gpui::Rgba,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        crate::cfg_render::render_cfg(self, bundle, artifact, entry_addr, panel, border, fg, dim, cx)
+        crate::cfg_render::render_cfg(
+            self, bundle, artifact, entry_addr, panel, border, fg, dim, cx,
+        )
     }
 
     /// Render the DEX method call-graph view.
@@ -855,7 +879,18 @@ impl Shell {
         accent: gpui::Rgba,
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
-        crate::dex_cg_render::render_dex_callgraph(self, bundle, class_jni, method_decl, panel, border, fg, dim, accent, cx)
+        crate::dex_cg_render::render_dex_callgraph(
+            self,
+            bundle,
+            class_jni,
+            method_decl,
+            panel,
+            border,
+            fg,
+            dim,
+            accent,
+            cx,
+        )
     }
     pub(crate) fn ensure_dex_callgraph_built(&mut self, class_jni: &str, method_decl: &str) {
         let Some(idx) = self.active_tab else { return };
@@ -863,8 +898,12 @@ impl Shell {
             ShellState::Ready(b) => b.clone(),
             _ => return,
         };
-        let Some(tab) = self.tabs.get_mut(idx) else { return };
-        let Some(view) = tab.dex_callgraph.as_mut() else { return };
+        let Some(tab) = self.tabs.get_mut(idx) else {
+            return;
+        };
+        let Some(view) = tab.dex_callgraph.as_mut() else {
+            return;
+        };
         crate::dex_callgraph::seed_root(
             view,
             &bundle.method_calls,
@@ -881,8 +920,12 @@ impl Shell {
             _ => return,
         };
         let Some(idx) = self.active_tab else { return };
-        let Some(tab) = self.tabs.get_mut(idx) else { return };
-        let Some(view) = tab.dex_callgraph.as_mut() else { return };
+        let Some(tab) = self.tabs.get_mut(idx) else {
+            return;
+        };
+        let Some(view) = tab.dex_callgraph.as_mut() else {
+            return;
+        };
         let changed = crate::dex_callgraph::expand_callee(
             view,
             &bundle.method_calls,
@@ -898,8 +941,12 @@ impl Shell {
 
     pub(crate) fn dex_cg_pan_by(&mut self, dx: f32, dy: f32, cx: &mut Context<Self>) {
         let Some(idx) = self.active_tab else { return };
-        let Some(tab) = self.tabs.get_mut(idx) else { return };
-        let Some(view) = tab.dex_callgraph.as_mut() else { return };
+        let Some(tab) = self.tabs.get_mut(idx) else {
+            return;
+        };
+        let Some(view) = tab.dex_callgraph.as_mut() else {
+            return;
+        };
         view.camera.pan_by(dx, dy);
         cx.notify();
     }
@@ -911,37 +958,55 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let Some(idx) = self.active_tab else { return };
-        let Some(tab) = self.tabs.get_mut(idx) else { return };
-        let Some(view) = tab.dex_callgraph.as_mut() else { return };
+        let Some(tab) = self.tabs.get_mut(idx) else {
+            return;
+        };
+        let Some(view) = tab.dex_callgraph.as_mut() else {
+            return;
+        };
         view.camera.zoom_by(anchor, delta);
         cx.notify();
     }
 
     pub(crate) fn dex_cg_drag_start(&mut self, pos: gpui::Point<Pixels>) {
         let Some(idx) = self.active_tab else { return };
-        let Some(tab) = self.tabs.get_mut(idx) else { return };
-        let Some(view) = tab.dex_callgraph.as_mut() else { return };
+        let Some(tab) = self.tabs.get_mut(idx) else {
+            return;
+        };
+        let Some(view) = tab.dex_callgraph.as_mut() else {
+            return;
+        };
         view.camera.drag_start(pos);
     }
 
     pub(crate) fn dex_cg_drag_move(&mut self, pos: gpui::Point<Pixels>, cx: &mut Context<Self>) {
         let Some(idx) = self.active_tab else { return };
-        let Some(tab) = self.tabs.get_mut(idx) else { return };
-        let Some(view) = tab.dex_callgraph.as_mut() else { return };
+        let Some(tab) = self.tabs.get_mut(idx) else {
+            return;
+        };
+        let Some(view) = tab.dex_callgraph.as_mut() else {
+            return;
+        };
         view.camera.drag_move(pos);
         cx.notify();
     }
 
     pub(crate) fn dex_cg_drag_end(&mut self) {
         let Some(idx) = self.active_tab else { return };
-        let Some(tab) = self.tabs.get_mut(idx) else { return };
-        let Some(view) = tab.dex_callgraph.as_mut() else { return };
+        let Some(tab) = self.tabs.get_mut(idx) else {
+            return;
+        };
+        let Some(view) = tab.dex_callgraph.as_mut() else {
+            return;
+        };
         view.camera.drag_end();
     }
 
     pub(crate) fn ensure_cfg_built(&mut self, artifact: &glass_db::ArtifactId, entry_addr: u64) {
         let Some(idx) = self.active_tab else { return };
-        let Some(tab) = self.tabs.get_mut(idx) else { return };
+        let Some(tab) = self.tabs.get_mut(idx) else {
+            return;
+        };
         let Some(view) = tab.cfg.as_mut() else { return };
         if view.cfg.is_some() {
             return;
@@ -950,19 +1015,19 @@ impl Shell {
             ShellState::Ready(b) => b,
             _ => return,
         };
-        let Some(symbols) = bundle.symbol_maps.get(artifact) else { return };
-        let cfg = build_cfg_from_text_sections(
-            &bundle.text_sections,
-            symbols,
-            artifact,
-            entry_addr,
-        );
+        let Some(symbols) = bundle.symbol_maps.get(artifact) else {
+            return;
+        };
+        let cfg =
+            build_cfg_from_text_sections(&bundle.text_sections, symbols, artifact, entry_addr);
         view.cfg = cfg.map(Arc::new);
     }
 
     pub(crate) fn cfg_pan_by(&mut self, dx: f32, dy: f32, cx: &mut Context<Self>) {
         let Some(idx) = self.active_tab else { return };
-        let Some(tab) = self.tabs.get_mut(idx) else { return };
+        let Some(tab) = self.tabs.get_mut(idx) else {
+            return;
+        };
         let Some(view) = tab.cfg.as_mut() else { return };
         view.camera.pan_by(dx, dy);
         cx.notify();
@@ -975,7 +1040,9 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let Some(idx) = self.active_tab else { return };
-        let Some(tab) = self.tabs.get_mut(idx) else { return };
+        let Some(tab) = self.tabs.get_mut(idx) else {
+            return;
+        };
         let Some(view) = tab.cfg.as_mut() else { return };
         view.camera.zoom_by(anchor, delta);
         cx.notify();
@@ -983,14 +1050,18 @@ impl Shell {
 
     pub(crate) fn cfg_drag_start(&mut self, pos: gpui::Point<Pixels>) {
         let Some(idx) = self.active_tab else { return };
-        let Some(tab) = self.tabs.get_mut(idx) else { return };
+        let Some(tab) = self.tabs.get_mut(idx) else {
+            return;
+        };
         let Some(view) = tab.cfg.as_mut() else { return };
         view.camera.drag_start(pos);
     }
 
     pub(crate) fn cfg_drag_move(&mut self, pos: gpui::Point<Pixels>, cx: &mut Context<Self>) {
         let Some(idx) = self.active_tab else { return };
-        let Some(tab) = self.tabs.get_mut(idx) else { return };
+        let Some(tab) = self.tabs.get_mut(idx) else {
+            return;
+        };
         let Some(view) = tab.cfg.as_mut() else { return };
         view.camera.drag_move(pos);
         cx.notify();
@@ -998,7 +1069,9 @@ impl Shell {
 
     pub(crate) fn cfg_drag_end(&mut self) {
         let Some(idx) = self.active_tab else { return };
-        let Some(tab) = self.tabs.get_mut(idx) else { return };
+        let Some(tab) = self.tabs.get_mut(idx) else {
+            return;
+        };
         let Some(view) = tab.cfg.as_mut() else { return };
         view.camera.drag_end();
     }
@@ -1049,7 +1122,9 @@ impl Shell {
             }
         }
         let visible_set: std::collections::HashSet<usize> = visible.iter().copied().collect();
-        let hidden: Vec<usize> = (0..tabs.len()).filter(|i| !visible_set.contains(i)).collect();
+        let hidden: Vec<usize> = (0..tabs.len())
+            .filter(|i| !visible_set.contains(i))
+            .collect();
 
         // Width-measurement canvas. Its prepaint hook captures bar width into
         // `Shell` so the next render can compute the layout. Sized to fill
@@ -1110,7 +1185,14 @@ impl Shell {
 
         for &index in &visible {
             bar = bar.child(self.render_tab(
-                bundle, index, active == Some(index), handle.clone(), panel, border, fg, dim,
+                bundle,
+                index,
+                active == Some(index),
+                handle.clone(),
+                panel,
+                border,
+                fg,
+                dim,
                 accent,
             ));
         }
@@ -1126,7 +1208,11 @@ impl Shell {
                 .justify_center()
                 .border_l_1()
                 .border_color(border)
-                .bg(if overflow_open { crate::theme::current().hovers.standard.rgba() } else { panel })
+                .bg(if overflow_open {
+                    crate::theme::current().hovers.standard.rgba()
+                } else {
+                    panel
+                })
                 .text_color(fg)
                 .text_xs()
                 .hover(|s| s.bg(crate::theme::current().hovers.standard.rgba()))
@@ -1134,7 +1220,9 @@ impl Shell {
                 .on_mouse_down(
                     gpui::MouseButton::Left,
                     move |_event, _window, cx: &mut App| {
-                        let Some(entity) = toggle_handle.upgrade() else { return };
+                        let Some(entity) = toggle_handle.upgrade() else {
+                            return;
+                        };
                         cx.update_entity(&entity, |shell, cx| {
                             shell.toggle_overflow(cx);
                         });
@@ -1170,8 +1258,16 @@ impl Shell {
         const TAB_WIDTH: f32 = 160.;
         let label = self.tab_display_label(bundle, index);
         let tab_bg = if is_active { accent } else { panel };
-        let tab_fg = if is_active { crate::theme::current().shell.text_bright.rgba() } else { fg };
-        let close_fg = if is_active { crate::theme::current().shell.text_bright.rgba() } else { dim };
+        let tab_fg = if is_active {
+            crate::theme::current().shell.text_bright.rgba()
+        } else {
+            fg
+        };
+        let close_fg = if is_active {
+            crate::theme::current().shell.text_bright.rgba()
+        } else {
+            dim
+        };
         let focus_handle = handle.clone();
         let close_handle = handle.clone();
 
@@ -1197,7 +1293,9 @@ impl Shell {
                     .on_mouse_down(
                         gpui::MouseButton::Left,
                         move |_event, _window, cx: &mut App| {
-                            let Some(entity) = focus_handle.upgrade() else { return };
+                            let Some(entity) = focus_handle.upgrade() else {
+                                return;
+                            };
                             cx.update_entity(&entity, |shell, cx| {
                                 shell.focus_tab(index, cx);
                             });
@@ -1220,7 +1318,9 @@ impl Shell {
                         gpui::MouseButton::Left,
                         move |_event, _window, cx: &mut App| {
                             cx.stop_propagation();
-                            let Some(entity) = close_handle.upgrade() else { return };
+                            let Some(entity) = close_handle.upgrade() else {
+                                return;
+                            };
                             cx.update_entity(&entity, |shell, cx| {
                                 shell.close_tab(index, cx);
                             });
@@ -1289,7 +1389,9 @@ impl Shell {
                             .on_mouse_down(
                                 gpui::MouseButton::Left,
                                 move |_event, _window, cx: &mut App| {
-                                    let Some(entity) = focus_handle.upgrade() else { return };
+                                    let Some(entity) = focus_handle.upgrade() else {
+                                        return;
+                                    };
                                     cx.update_entity(&entity, |shell, cx| {
                                         shell.focus_tab(index, cx);
                                     });
@@ -1312,7 +1414,9 @@ impl Shell {
                                 gpui::MouseButton::Left,
                                 move |_event, _window, cx: &mut App| {
                                     cx.stop_propagation();
-                                    let Some(entity) = close_handle.upgrade() else { return };
+                                    let Some(entity) = close_handle.upgrade() else {
+                                        return;
+                                    };
                                     cx.update_entity(&entity, |shell, cx| {
                                         shell.close_tab(index, cx);
                                     });

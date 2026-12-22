@@ -15,10 +15,8 @@
 //! Frida-gadget is LGPL-2.1; see the licence note in
 //! `crates/glass-ui/src/about.rs` and the upstream Frida repo.
 
-const ANDROID_ARM64: &[u8] =
-    include_bytes!("../assets/gadgets/arm64-v8a/libfrida-gadget.so");
-const IOS_UNIVERSAL: &[u8] =
-    include_bytes!("../assets/gadgets/ios-universal/FridaGadget.dylib");
+const ANDROID_ARM64: &[u8] = include_bytes!("../assets/gadgets/arm64-v8a/libfrida-gadget.so");
+const IOS_UNIVERSAL: &[u8] = include_bytes!("../assets/gadgets/ios-universal/FridaGadget.dylib");
 
 /// Vendored gadget binary for a given target ABI.
 #[derive(Debug, Clone, Copy)]
@@ -72,8 +70,7 @@ pub fn ios_universal() -> GadgetBinary {
 /// The file is JSON despite the `.so` extension; Frida picks
 /// the suffix so Android keeps it uncompressed + page-aligned
 /// alongside the actual gadget shared object.
-pub const ANDROID_GADGET_CONFIG_FILENAME: &str =
-    "libfrida-gadget.config.so";
+pub const ANDROID_GADGET_CONFIG_FILENAME: &str = "libfrida-gadget.config.so";
 
 pub fn android_gadget_config_listen() -> Vec<u8> {
     // Listen on host loopback, fail (rather than auto-retry)
@@ -126,8 +123,16 @@ mod tests {
         // shared object, not an accidental download of the
         // .xz wrapper or an HTML 404 page from GitHub.
         let bytes = android_arm64().bytes;
-        assert!(bytes.len() > 1_000_000, "gadget unexpectedly small: {} bytes", bytes.len());
-        assert_eq!(&bytes[..4], b"\x7fELF", "android gadget isn't an ELF binary");
+        assert!(
+            bytes.len() > 1_000_000,
+            "gadget unexpectedly small: {} bytes",
+            bytes.len()
+        );
+        assert_eq!(
+            &bytes[..4],
+            b"\x7fELF",
+            "android gadget isn't an ELF binary"
+        );
     }
 
     #[test]

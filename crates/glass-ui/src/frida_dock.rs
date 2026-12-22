@@ -18,21 +18,19 @@ impl Shell {
     /// at connect time so the dock stays anchored even if the
     /// chip selection changes underneath.
     pub(crate) fn open_debug_dock(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(id) = self.selected_device.clone() else { return false };
-        let Some(device) = self
-            .device_snapshot
-            .iter()
-            .find(|d| d.id == id)
-            .cloned()
-        else {
+        let Some(id) = self.selected_device.clone() else {
             return false;
         };
-        let Some(bundle) = self.bundle() else { return false };
+        let Some(device) = self.device_snapshot.iter().find(|d| d.id == id).cloned() else {
+            return false;
+        };
+        let Some(bundle) = self.bundle() else {
+            return false;
+        };
         let Some(manifest) = bundle.android_manifest.as_ref() else {
             return false;
         };
-        let Some(package) = manifest.package_name().map(|s| s.to_string())
-        else {
+        let Some(package) = manifest.package_name().map(|s| s.to_string()) else {
             return false;
         };
         let agent_version = self
@@ -189,11 +187,7 @@ impl Shell {
     /// Stash the current pointer Y and current dock height on
     /// mouse-down so subsequent mouse-moves can resize relative
     /// to a stable anchor instead of accumulating tiny deltas.
-    pub(crate) fn start_dock_resize(
-        &mut self,
-        pointer_y: gpui::Pixels,
-        _cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn start_dock_resize(&mut self, pointer_y: gpui::Pixels, _cx: &mut Context<Self>) {
         if let Some(dock) = self.debug_dock.as_ref() {
             self.debug_dock_resize_anchor = Some((pointer_y, dock.height));
         }
@@ -201,13 +195,8 @@ impl Shell {
 
     /// Apply a drag delta. The pointer moving *up* (smaller Y)
     /// grows the dock; moving down shrinks it.
-    pub(crate) fn update_dock_resize(
-        &mut self,
-        pointer_y: gpui::Pixels,
-        cx: &mut Context<Self>,
-    ) {
-        let Some((anchor_y, anchor_h)) = self.debug_dock_resize_anchor
-        else {
+    pub(crate) fn update_dock_resize(&mut self, pointer_y: gpui::Pixels, cx: &mut Context<Self>) {
+        let Some((anchor_y, anchor_h)) = self.debug_dock_resize_anchor else {
             return;
         };
         let dy = anchor_y.as_f32() - pointer_y.as_f32();
@@ -223,11 +212,7 @@ impl Shell {
 
     /// Set the dock's height. Used by the drag-handle on the
     /// top edge; values are clamped to a sane range.
-    pub(crate) fn set_debug_dock_height(
-        &mut self,
-        h: gpui::Pixels,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn set_debug_dock_height(&mut self, h: gpui::Pixels, cx: &mut Context<Self>) {
         if let Some(dock) = self.debug_dock.as_mut() {
             // Lower bound: enough to show the controls + a
             // single log line. Upper bound: half the window
@@ -290,7 +275,9 @@ impl Shell {
     /// collapses to a no-op so this is also the correct
     /// "just restart the app" button.
     pub(crate) fn debug_restart(&mut self, cx: &mut Context<Self>) {
-        let Some(dock) = self.debug_dock.as_ref() else { return };
+        let Some(dock) = self.debug_dock.as_ref() else {
+            return;
+        };
         let serial = dock.device.id.serial.clone();
         let package = dock.package.clone();
         let device_manager = self.device_manager.clone();
@@ -307,10 +294,7 @@ impl Shell {
             .unwrap_or_default();
         // Drop the old session — the process we're about to
         // kill owns it.
-        let old_session = self
-            .debug_dock
-            .as_mut()
-            .and_then(|d| d.session.take());
+        let old_session = self.debug_dock.as_mut().and_then(|d| d.session.take());
         self.push_dock_log(format!("↻ restarting {package}"), cx);
         cx.spawn(async move |this, cx| {
             // Tear down old session off the main thread.
@@ -329,12 +313,13 @@ impl Shell {
                 .spawn({
                     let dm = device_manager.clone();
                     async move {
-                        let status = dm.backend_status().adb.clone()
+                        let status = dm
+                            .backend_status()
+                            .adb
+                            .clone()
                             .map_err(|e| format!("adb: {e}"))?;
-                        glass_device::adb::AdbBackend::with_override(
-                            Some(status.binary_path),
-                        )
-                        .map_err(|e| format!("adb backend: {e}"))
+                        glass_device::adb::AdbBackend::with_override(Some(status.binary_path))
+                            .map_err(|e| format!("adb backend: {e}"))
                     }
                 })
                 .await
@@ -402,10 +387,7 @@ impl Shell {
                 .await;
             if !gadget_alive {
                 let _ = this.update(cx, |shell, cx| {
-                    shell.push_dock_log(
-                        "✗ gadget never came back up (10s timeout)",
-                        cx,
-                    );
+                    shell.push_dock_log("✗ gadget never came back up (10s timeout)", cx);
                 });
                 return;
             }
@@ -488,8 +470,10 @@ impl Shell {
                                 bundle.traces.mark_failed(&key, err.clone());
                             }
                             shell.push_dock_log(
-                                format!("✗ trace render {}.{}: {err}",
-                                    key.class_jni, key.method_name),
+                                format!(
+                                    "✗ trace render {}.{}: {err}",
+                                    key.class_jni, key.method_name
+                                ),
                                 cx,
                             );
                         });
@@ -539,8 +523,7 @@ impl Shell {
                                 bundle.traces.mark_failed(&key, e.clone());
                             }
                             shell.push_dock_log(
-                                format!("✗ trace {}.{}: {e}",
-                                    key.class_jni, key.method_name),
+                                format!("✗ trace {}.{}: {e}", key.class_jni, key.method_name),
                                 cx,
                             );
                         });
@@ -550,9 +533,7 @@ impl Shell {
             for entry in &hooks {
                 let new_id = session.alloc_script_id();
                 let body = match &entry.action {
-                    crate::hooks::HookAction::LogOnly => {
-                        glass_frida::HookBody::LogOnly
-                    }
+                    crate::hooks::HookAction::LogOnly => glass_frida::HookBody::LogOnly,
                     crate::hooks::HookAction::ReturnLiteral(lit) => {
                         glass_frida::HookBody::ReturnLiteral(lit.clone())
                     }
@@ -576,8 +557,10 @@ impl Shell {
                                 bundle.hooks.mark_failed(&key, err.clone());
                             }
                             shell.push_dock_log(
-                                format!("✗ hook render {}.{}: {err}",
-                                    key.class_jni, key.method_name),
+                                format!(
+                                    "✗ hook render {}.{}: {err}",
+                                    key.class_jni, key.method_name
+                                ),
                                 cx,
                             );
                         });
@@ -616,8 +599,7 @@ impl Shell {
                                 bundle.hooks.mark_failed(&key, e.clone());
                             }
                             shell.push_dock_log(
-                                format!("✗ hook {}.{}: {e}",
-                                    key.class_jni, key.method_name),
+                                format!("✗ hook {}.{}: {e}", key.class_jni, key.method_name),
                                 cx,
                             );
                         });
@@ -655,7 +637,9 @@ impl Shell {
 
     /// Force-stop the dock's package on the dock's device.
     pub(crate) fn debug_stop(&mut self, cx: &mut Context<Self>) {
-        let Some(dock) = self.debug_dock.as_ref() else { return };
+        let Some(dock) = self.debug_dock.as_ref() else {
+            return;
+        };
         let serial = dock.device.id.serial.clone();
         let package = dock.package.clone();
         let device_manager = self.device_manager.clone();
@@ -667,13 +651,9 @@ impl Shell {
                     let status = device_manager.backend_status().adb.clone();
                     let backend = match status {
                         Ok(info) => {
-                            glass_device::adb::AdbBackend::with_override(
-                                Some(info.binary_path),
-                            )
+                            glass_device::adb::AdbBackend::with_override(Some(info.binary_path))
                         }
-                        Err(e) => Err(glass_device::DeviceError::Backend(
-                            format!("{e}"),
-                        )),
+                        Err(e) => Err(glass_device::DeviceError::Backend(format!("{e}"))),
                     };
                     match backend {
                         Ok(b) => b.force_stop(&serial, &package),

@@ -6,13 +6,12 @@
 //! empty.
 
 use anyhow::{Context, Result};
-use mcforge::container::{
-    read_objc_metadata, read_swift_metadata, ObjCCategory, ObjCClass, ObjCIvar,
-    ObjCMethod, ObjCMetadata, ObjCProperty, ObjCProtocol, SwiftMetadata, SwiftType,
-    SwiftTypeKind,
-};
 use glass_arch_arm::objc_format::pretty_class_name;
 use glass_arch_arm::swift_format::pretty_swift_type_name;
+use mcforge::container::{
+    read_objc_metadata, read_swift_metadata, ObjCCategory, ObjCClass, ObjCIvar, ObjCMetadata,
+    ObjCMethod, ObjCProperty, ObjCProtocol, SwiftMetadata, SwiftType, SwiftTypeKind,
+};
 use serde::Serialize;
 
 use crate::bundle::{Bundle, ParsedArtifact};
@@ -206,28 +205,22 @@ impl Bundle {
             entries.truncate(cap);
         }
         let shown = entries.len();
-        Ok(TypesResult { total, shown, entries })
+        Ok(TypesResult {
+            total,
+            shown,
+            entries,
+        })
     }
 
     /// Detail view for one class / type by name. Looks up by pretty
     /// form first, falling back to raw form. `raw` skips all
     /// pretty-name conversion in the response.
-    pub fn type_detail(
-        &self,
-        artifact_ref: &str,
-        name: &str,
-        raw: bool,
-    ) -> Result<TypeDetail> {
+    pub fn type_detail(&self, artifact_ref: &str, name: &str, raw: bool) -> Result<TypeDetail> {
         let a = self
             .artifacts
             .iter()
-            .find(|a| {
-                a.label == artifact_ref
-                    || a.id.to_string().starts_with(artifact_ref)
-            })
-            .with_context(|| {
-                format!("no artifact matches {artifact_ref:?}")
-            })?;
+            .find(|a| a.label == artifact_ref || a.id.to_string().starts_with(artifact_ref))
+            .with_context(|| format!("no artifact matches {artifact_ref:?}"))?;
         let (objc, swift) = read_artifact_metadata(a);
 
         // Pass 1: pretty-name match across ObjC classes, categories, Swift types.
@@ -278,9 +271,7 @@ impl Bundle {
                 }
             }
         }
-        anyhow::bail!(
-            "no class/type matches {name:?} in artifact {artifact_ref:?}"
-        );
+        anyhow::bail!("no class/type matches {name:?} in artifact {artifact_ref:?}");
     }
 }
 
@@ -298,9 +289,7 @@ fn kind_order(k: TypeKind) -> u8 {
     }
 }
 
-fn read_artifact_metadata(
-    a: &ParsedArtifact,
-) -> (Option<ObjCMetadata>, Option<SwiftMetadata>) {
+fn read_artifact_metadata(a: &ParsedArtifact) -> (Option<ObjCMetadata>, Option<SwiftMetadata>) {
     let image = match a.binary.container.macho_image.as_ref() {
         Some(img) => img,
         None => return (None, None),
@@ -409,18 +398,11 @@ fn raw_category_name(cat: &ObjCCategory) -> String {
 // Detail builders
 // ---------------------------------------------------------------------------
 
-fn make_objc_class_detail(
-    c: &ObjCClass,
-    artifact_label: &str,
-    raw: bool,
-) -> ObjcClassDetail {
-    let superclass = c.superclass_name.clone().map(|n| {
-        if raw {
-            n
-        } else {
-            pretty_class_name(&n)
-        }
-    });
+fn make_objc_class_detail(c: &ObjCClass, artifact_label: &str, raw: bool) -> ObjcClassDetail {
+    let superclass = c
+        .superclass_name
+        .clone()
+        .map(|n| if raw { n } else { pretty_class_name(&n) });
     ObjcClassDetail {
         name: if raw {
             c.name.clone()
@@ -495,11 +477,7 @@ fn swift_detail_variant(t: &SwiftType, artifact_label: &str, raw: bool) -> TypeD
     }
 }
 
-fn make_swift_type_detail(
-    t: &SwiftType,
-    artifact_label: &str,
-    raw: bool,
-) -> SwiftTypeDetail {
+fn make_swift_type_detail(t: &SwiftType, artifact_label: &str, raw: bool) -> SwiftTypeDetail {
     SwiftTypeDetail {
         name: if raw {
             t.mangled_name.clone()
@@ -574,7 +552,10 @@ mod tests {
     #[test]
     fn type_kind_parse_roundtrip() {
         assert_eq!(TypeKind::parse("objc-class"), Some(TypeKind::ObjcClass));
-        assert_eq!(TypeKind::parse("objc-category"), Some(TypeKind::ObjcCategory));
+        assert_eq!(
+            TypeKind::parse("objc-category"),
+            Some(TypeKind::ObjcCategory)
+        );
         assert_eq!(TypeKind::parse("swift-class"), Some(TypeKind::SwiftClass));
         assert_eq!(TypeKind::parse("swift-struct"), Some(TypeKind::SwiftStruct));
         assert_eq!(TypeKind::parse("swift-enum"), Some(TypeKind::SwiftEnum));

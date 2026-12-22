@@ -147,10 +147,7 @@ impl HookRegistry {
             method_signature: method_signature.to_string(),
         };
         match self.by_key.get(&probe) {
-            Some(entry) => matches!(
-                entry.status,
-                HookStatus::Pending | HookStatus::Active
-            ),
+            Some(entry) => matches!(entry.status, HookStatus::Pending | HookStatus::Active),
             None => false,
         }
     }
@@ -160,10 +157,11 @@ impl HookRegistry {
     }
 
     pub fn push_invocation(&mut self, key: &HookKey, inv: Invocation) {
-        let Some(entry) = self.by_key.get_mut(key) else { return };
+        let Some(entry) = self.by_key.get_mut(key) else {
+            return;
+        };
         if entry.invocations.len() >= MAX_INVOCATIONS_PER_HOOK {
-            let drop_count =
-                entry.invocations.len() - MAX_INVOCATIONS_PER_HOOK + 1;
+            let drop_count = entry.invocations.len() - MAX_INVOCATIONS_PER_HOOK + 1;
             entry.invocations.drain(..drop_count);
         }
         entry.invocations.push(inv);

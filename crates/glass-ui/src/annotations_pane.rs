@@ -132,14 +132,12 @@ pub fn render_annotations_pane(
     let body_with_wheel = div()
         .flex_1()
         .overflow_hidden()
-        .on_scroll(cx.listener(
-            move |this, ev: &gpui::ScrollEvent, _w, cx| {
-                let dx = ev.delta.pixel_delta(px(PANE_ROW_HEIGHT)).x;
-                if dx != px(0.) {
-                    this.scroll_annotations_pane_h(-dx, max_h, cx);
-                }
-            },
-        ))
+        .on_scroll(cx.listener(move |this, ev: &gpui::ScrollEvent, _w, cx| {
+            let dx = ev.delta.pixel_delta(px(PANE_ROW_HEIGHT)).x;
+            if dx != px(0.) {
+                this.scroll_annotations_pane_h(-dx, max_h, cx);
+            }
+        }))
         .child(body);
 
     div()
@@ -242,21 +240,21 @@ fn render_pane_row(
         .text_sm()
         .text_color(crate::theme::current().shell.text_dim.rgba())
         .cursor_pointer()
-        .hover(|this| this.text_color(crate::theme::current().errors.highlight.rgba()).bg(crate::theme::current().hovers.delete.rgba()))
+        .hover(|this| {
+            this.text_color(crate::theme::current().errors.highlight.rgba())
+                .bg(crate::theme::current().hovers.delete.rgba())
+        })
         .child("×")
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            move |_ev, _w, cx: &mut App| {
-                cx.stop_propagation();
-                if let Some(entity) = del_handle.upgrade() {
-                    let artifact = del_artifact.clone();
-                    let key = del_key.clone();
-                    cx.update_entity(&entity, |shell, cx| {
-                        shell.clear_annotation_at(artifact, key, cx);
-                    });
-                }
-            },
-        );
+        .on_mouse_down(gpui::MouseButton::Left, move |_ev, _w, cx: &mut App| {
+            cx.stop_propagation();
+            if let Some(entity) = del_handle.upgrade() {
+                let artifact = del_artifact.clone();
+                let key = del_key.clone();
+                cx.update_entity(&entity, |shell, cx| {
+                    shell.clear_annotation_at(artifact, key, cx);
+                });
+            }
+        });
 
     div()
         .id(("annot-row", index))
@@ -270,17 +268,16 @@ fn render_pane_row(
         .hover(|this| this.bg(crate::theme::current().hovers.delete.rgba()))
         .child(inner)
         .child(delete_icon)
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            move |_ev, _w, cx: &mut App| {
-                let Some(entity) = nav_handle.upgrade() else { return };
-                let artifact = nav_artifact.clone();
-                let key = nav_key.clone();
-                cx.update_entity(&entity, |shell, cx| {
-                    shell.navigate_to_annotation(artifact, key, cx);
-                });
-            },
-        )
+        .on_mouse_down(gpui::MouseButton::Left, move |_ev, _w, cx: &mut App| {
+            let Some(entity) = nav_handle.upgrade() else {
+                return;
+            };
+            let artifact = nav_artifact.clone();
+            let key = nav_key.clone();
+            cx.update_entity(&entity, |shell, cx| {
+                shell.navigate_to_annotation(artifact, key, cx);
+            });
+        })
         .into_any_element()
 }
 
@@ -298,7 +295,7 @@ fn build_rows(bundle: &LoadedBundle) -> Vec<PaneRow> {
             continue;
         }
         let mut entries: Vec<_> = idx.iter().collect();
-        entries.sort_by(|(a, _), (b, _)| sort_key(a).cmp(&sort_key(b)));
+        entries.sort_by_key(|(a, _)| sort_key(a));
         for (k, v) in entries {
             let primary = primary_label(&k, v.rename.as_deref());
             let facets = facet_label(v);
@@ -321,9 +318,11 @@ fn sort_key(k: &AnnotationKey) -> (u8, String) {
         AnnotationKey::Class(c) => (2, c.clone()),
         AnnotationKey::Method(c, m) => (3, format!("{c}->{m}")),
         AnnotationKey::MethodLine(c, m, line) => (4, format!("{c}->{m}#{line:08}")),
-        AnnotationKey::OpIndex { class_jni, method_decl, op_index } => {
-            (5, format!("{class_jni}->{method_decl}#{op_index:08}"))
-        }
+        AnnotationKey::OpIndex {
+            class_jni,
+            method_decl,
+            op_index,
+        } => (5, format!("{class_jni}->{method_decl}#{op_index:08}")),
     }
 }
 
@@ -347,7 +346,11 @@ fn primary_label(k: &AnnotationKey, rename: Option<&str>) -> String {
                 format!("{cls}.{short}:{line}")
             }
         }
-        AnnotationKey::OpIndex { class_jni, method_decl, op_index } => {
+        AnnotationKey::OpIndex {
+            class_jni,
+            method_decl,
+            op_index,
+        } => {
             let short = method_decl.split('(').next().unwrap_or(method_decl);
             let cls = class_jni
                 .trim_start_matches('L')

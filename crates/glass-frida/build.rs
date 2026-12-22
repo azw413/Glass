@@ -97,9 +97,8 @@ fn read_frida_sys_version() -> Result<String, String> {
             }
         }
     }
-    let dir = best.ok_or_else(|| {
-        "no frida-sys-* checkout under ~/.cargo/registry/src".to_string()
-    })?;
+    let dir =
+        best.ok_or_else(|| "no frida-sys-* checkout under ~/.cargo/registry/src".to_string())?;
     let version_path = dir.join("FRIDA_VERSION");
     let raw = fs::read_to_string(&version_path)
         .map_err(|e| format!("reading {}: {e}", version_path.display()))?;

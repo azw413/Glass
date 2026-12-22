@@ -10,12 +10,10 @@ use std::sync::Arc;
 use gpui::{div, prelude::*, px, rgb, App, Pixels, SharedString};
 
 use crate::hex::HexRow;
-use crate::listing_model::{
-    ArrowDirection, ArrowRole, ArrowSegment, ArrowStyle, ListingRow,
-};
+use crate::listing_model::{ArrowDirection, ArrowRole, ArrowSegment, ArrowStyle, ListingRow};
 use crate::palette::{
-    chunk_colour, COLOUR_ADDR, COLOUR_BB_SEPARATOR, COLOUR_BYTES, COLOUR_COMMENT,
-    COLOUR_MNEMONIC, COLOUR_ROW_SELECTED, COLOUR_SYMBOL_HEADER,
+    chunk_colour, COLOUR_ADDR, COLOUR_BB_SEPARATOR, COLOUR_BYTES, COLOUR_COMMENT, COLOUR_MNEMONIC,
+    COLOUR_ROW_SELECTED, COLOUR_SYMBOL_HEADER,
 };
 use crate::{AnnotationIndex, LoadedBundle, Shell, TextTooltip};
 
@@ -73,7 +71,10 @@ pub(crate) fn item_extent_for(
         .position(|&b| b == 0)
         .map(|p| off + p)
         .unwrap_or(section.bytes.len());
-    Some((section.base + start_off as u64, section.base + end_off as u64))
+    Some((
+        section.base + start_off as u64,
+        section.base + end_off as u64,
+    ))
 }
 
 fn looks_like_strings_section(name: &str) -> bool {
@@ -170,7 +171,9 @@ pub fn h_shift(
     row_index: usize,
     ctx: Option<&RowCtx>,
 ) -> gpui::Stateful<gpui::Div> {
-    h_shift_inner(inner, h_offset, row_height, row_index, ctx, None, true, None, None)
+    h_shift_inner(
+        inner, h_offset, row_height, row_index, ctx, None, true, None, None,
+    )
 }
 
 /// Like `h_shift` but the row is non-selectable (no click handler,
@@ -183,7 +186,9 @@ pub fn h_shift_unselectable(
     row_index: usize,
     ctx: Option<&RowCtx>,
 ) -> gpui::Stateful<gpui::Div> {
-    h_shift_inner(inner, h_offset, row_height, row_index, ctx, None, false, None, None)
+    h_shift_inner(
+        inner, h_offset, row_height, row_index, ctx, None, false, None, None,
+    )
 }
 
 /// Variant that also tints the row background with a user-set
@@ -202,7 +207,9 @@ pub fn h_shift_with_addr_annotated(
     tint_rgba: Option<u32>,
     dot_rgba: Option<u32>,
 ) -> gpui::Stateful<gpui::Div> {
-    h_shift_inner(inner, h_offset, row_height, row_index, ctx, row_addr, true, tint_rgba, dot_rgba)
+    h_shift_inner(
+        inner, h_offset, row_height, row_index, ctx, row_addr, true, tint_rgba, dot_rgba,
+    )
 }
 
 pub(crate) fn h_shift_inner(
@@ -217,7 +224,9 @@ pub(crate) fn h_shift_inner(
     dot_rgba: Option<u32>,
 ) -> gpui::Stateful<gpui::Div> {
     let is_selected = selectable
-        && ctx.map(|c| c.selected_row == Some(row_index)).unwrap_or(false);
+        && ctx
+            .map(|c| c.selected_row == Some(row_index))
+            .unwrap_or(false);
     let mut outer = div()
         .id(("listing-row", row_index))
         .h(px(row_height))
@@ -247,9 +256,7 @@ pub(crate) fn h_shift_inner(
                             shell.select_active_row(row_index, cx);
                             if dbl {
                                 if let Some(addr) = row_addr {
-                                    shell.begin_disasm_edit_at_address(
-                                        artifact, addr, cx,
-                                    );
+                                    shell.begin_disasm_edit_at_address(artifact, addr, cx);
                                 }
                             }
                         });
@@ -358,8 +365,7 @@ fn render_arrow_gutter(arrows: &Arc<Vec<ArrowSegment>>, row_h: f32) -> gpui::Div
                 let half = ARROW_HEAD_HALF as i32;
                 for dy in -half..=half {
                     let abs_dy = dy.unsigned_abs() as f32;
-                    let bar_w =
-                        ARROW_HEAD_LEN * (1.0 - abs_dy / (half as f32));
+                    let bar_w = ARROW_HEAD_LEN * (1.0 - abs_dy / (half as f32));
                     if bar_w <= 0. {
                         continue;
                     }
@@ -502,14 +508,25 @@ pub fn render_hex_row(
                                 .h(px(HEX_ROW_HEIGHT))
                                 .bg(gpui::rgba(0x3a2f1080))
                                 .child(edit.input.render(
-                                    gpui::Rgba { r: 1., g: 1., b: 1., a: 1. },
-                                    gpui::Rgba { r: 0.6, g: 0.6, b: 0.65, a: 1. },
+                                    gpui::Rgba {
+                                        r: 1.,
+                                        g: 1.,
+                                        b: 1.,
+                                        a: 1.,
+                                    },
+                                    gpui::Rgba {
+                                        r: 0.6,
+                                        g: 0.6,
+                                        b: 0.65,
+                                        a: 1.,
+                                    },
                                     "..",
                                     "Courier New",
                                 ));
                             if let Some(err) = edit.error.as_ref() {
                                 let _ = err;
-                                field = field.text_color(crate::theme::current().hex.error_text.rgba());
+                                field =
+                                    field.text_color(crate::theme::current().hex.error_text.rgba());
                             }
                             return field;
                         }
@@ -526,7 +543,9 @@ pub fn render_hex_row(
                         c = c.bg(gpui::rgba(0x1c4a3c80));
                     }
                     if is_selected_byte {
-                        c = c.bg(rgb(COLOUR_BYTE_SELECTED)).text_color(crate::theme::current().hex.selection_text.rgba());
+                        c = c
+                            .bg(rgb(COLOUR_BYTE_SELECTED))
+                            .text_color(crate::theme::current().hex.selection_text.rgba());
                     } else if in_item {
                         // ~14% white wash so the item span reads as
                         // a subtle highlight rather than dominant.
@@ -649,9 +668,8 @@ pub fn render_listing_row_with(
             let merged_rename = symbol_annot.and_then(|a| a.rename.as_deref());
             let merged_comment = symbol_annot.and_then(|a| a.comment.as_deref());
             let merged_colour = symbol_annot.and_then(|a| a.colour);
-            let has_any = merged_rename.is_some()
-                || merged_comment.is_some()
-                || merged_colour.is_some();
+            let has_any =
+                merged_rename.is_some() || merged_comment.is_some() || merged_colour.is_some();
             let renamed = merged_rename;
             let mut inner = div()
                 .flex()
@@ -659,9 +677,7 @@ pub fn render_listing_row_with(
                 .items_center()
                 .text_base()
                 .font_family("Courier New")
-                .child(
-                    div().w(px(LISTING_GUTTER_WIDTH)).h_full().flex_shrink_0(),
-                )
+                .child(div().w(px(LISTING_GUTTER_WIDTH)).h_full().flex_shrink_0())
                 .child(if let Some(new_name) = renamed {
                     div()
                         .flex()
@@ -704,7 +720,9 @@ pub fn render_listing_row_with(
             // was painted underneath.
             let sym_addr = ctx.and_then(|c| {
                 let sm = c.bundle.symbol_maps.get(&c.artifact)?;
-                sm.iter().find(|s| s.display_name == *name).map(|s| s.address)
+                sm.iter()
+                    .find(|s| s.display_name == *name)
+                    .map(|s| s.address)
             });
             h_shift_inner(
                 inner,
@@ -724,12 +742,7 @@ pub fn render_listing_row_with(
                 .flex_row()
                 .items_center()
                 .child(render_arrow_gutter(arrows, BB_SEPARATOR_HEIGHT))
-                .child(
-                    div()
-                        .flex_1()
-                        .h(px(1.))
-                        .bg(rgb(COLOUR_BB_SEPARATOR())),
-                ),
+                .child(div().flex_1().h(px(1.)).bg(rgb(COLOUR_BB_SEPARATOR()))),
             h_offset,
             BB_SEPARATOR_HEIGHT,
             row_index,
@@ -774,8 +787,7 @@ pub fn render_listing_row_with(
                 // staged edits to the 4-byte display slot and pass
                 // an explicit `len` to `format_bytes_column` below
                 // so the trailing slot reads blank.
-                let staged_for_row = ctx
-                    .and_then(|c| c.bundle.edits.get(&c.artifact, *address));
+                let staged_for_row = ctx.and_then(|c| c.bundle.edits.get(&c.artifact, *address));
                 let (live_bytes, live_len) = match staged_for_row {
                     Some(e) => {
                         let n = e.new_bytes.len().min(4);
@@ -811,14 +823,22 @@ pub fn render_listing_row_with(
                             .text_color(rgb(COLOUR_BYTES()))
                             .child(format_bytes_column(&live_bytes, live_len)),
                     )
-                    .child(
-                        div().flex_1().min_w(px(0.)).child(edit_state.input.render(
-                            gpui::Rgba { r: 1., g: 1., b: 1., a: 1. },
-                            gpui::Rgba { r: 0.6, g: 0.6, b: 0.65, a: 1. },
-                            "type assembly, Enter to commit…",
-                            "Courier New",
-                        )),
-                    );
+                    .child(div().flex_1().min_w(px(0.)).child(edit_state.input.render(
+                        gpui::Rgba {
+                            r: 1.,
+                            g: 1.,
+                            b: 1.,
+                            a: 1.,
+                        },
+                        gpui::Rgba {
+                            r: 0.6,
+                            g: 0.6,
+                            b: 0.65,
+                            a: 1.,
+                        },
+                        "type assembly, Enter to commit…",
+                        "Courier New",
+                    )));
                 if let Some(err) = edit_state.error.as_ref() {
                     row = row.child(
                         div()
@@ -975,11 +995,8 @@ pub fn render_listing_row_with(
                                     .map(|s| (s.to_string(), true))
                             });
                         let display = chunk.text.clone();
-                        let tooltip_label =
-                            format!("Follow {display}  (⇧+click = new tab)");
-                        let mut el = base
-                            .cursor_pointer()
-                            .hover(|this| this.underline());
+                        let tooltip_label = format!("Follow {display}  (⇧+click = new tab)");
+                        let mut el = base.cursor_pointer().hover(|this| this.underline());
                         if let Some((section_name, is_data)) = target {
                             // Left-click: shift = force new tab,
                             // plain = reuse same-type tab.
@@ -999,21 +1016,28 @@ pub fn render_listing_row_with(
                                         if is_data {
                                             if new_tab {
                                                 shell.open_hex_force_new_tab(
-                                                    artifact, section_name, t, cx,
+                                                    artifact,
+                                                    section_name,
+                                                    t,
+                                                    cx,
                                                 );
                                             } else {
                                                 shell.open_hex_in_new_tab(
-                                                    artifact, section_name, t, cx,
+                                                    artifact,
+                                                    section_name,
+                                                    t,
+                                                    cx,
                                                 );
                                             }
                                         } else if new_tab {
                                             shell.open_listing_force_new_tab(
-                                                artifact, section_name, t, cx,
+                                                artifact,
+                                                section_name,
+                                                t,
+                                                cx,
                                             );
                                         } else {
-                                            shell.open_listing_at(
-                                                artifact, section_name, t, cx,
-                                            );
+                                            shell.open_listing_at(artifact, section_name, t, cx);
                                         }
                                     });
                                     cx.stop_propagation();
@@ -1077,12 +1101,7 @@ pub fn render_listing_row_with(
                 (true, None) => None,
             };
             if let Some(c) = combined_comment {
-                row_div = row_div.child(
-                    div()
-                        .ml_4()
-                        .text_color(rgb(COLOUR_COMMENT()))
-                        .child(c),
-                );
+                row_div = row_div.child(div().ml_4().text_color(rgb(COLOUR_COMMENT())).child(c));
             }
             // Edge dot is placed on the *clipped* outer container
             // by h_shift_with_addr_annotated so it stays visible

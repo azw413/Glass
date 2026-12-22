@@ -58,9 +58,7 @@ async fn run() -> SdkResult<()> {
             website_url: Some("https://github.com/azw413/Glass".into()),
         },
         capabilities: ServerCapabilities {
-            tools: Some(ServerCapabilitiesTools {
-                list_changed: None,
-            }),
+            tools: Some(ServerCapabilitiesTools { list_changed: None }),
             ..Default::default()
         },
         protocol_version: ProtocolVersion::latest().into(),
@@ -134,13 +132,14 @@ impl ServerHandler for GlassHandler {
         // blocking thread.
         let state = self.state.clone();
         let name = params.name.clone();
-        let dispatch_result = tokio::task::spawn_blocking(move || {
-            dispatch::call(&name, &args_value, &state)
-        })
-        .await
-        .unwrap_or_else(|join_err| {
-            Err(DispatchError::Other(format!("dispatch task panicked: {join_err}")))
-        });
+        let dispatch_result =
+            tokio::task::spawn_blocking(move || dispatch::call(&name, &args_value, &state))
+                .await
+                .unwrap_or_else(|join_err| {
+                    Err(DispatchError::Other(format!(
+                        "dispatch task panicked: {join_err}"
+                    )))
+                });
         match dispatch_result {
             Ok(json) => Ok(CallToolResult {
                 content: vec![TextContent::new(json, None, None).into()],

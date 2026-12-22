@@ -59,8 +59,7 @@ pub type EditMap = HashMap<ArtifactId, Vec<EditPatch>>;
 /// what the loader hashes at open time). Inner key is the class
 /// JNI signature (`Lcom/foo/Bar;`); value is the rewritten
 /// SmaliClass that replaces the original in the re-emitted DEX.
-pub type SmaliEditMap =
-    HashMap<ArtifactId, HashMap<String, smali::types::SmaliClass>>;
+pub type SmaliEditMap = HashMap<ArtifactId, HashMap<String, smali::types::SmaliClass>>;
 
 /// Apply `edits` to the artifact described by `binary_bytes`
 /// (the raw on-disk bytes of one Mach-O / ELF body) and return
@@ -71,14 +70,14 @@ pub type SmaliEditMap =
 /// at the moment we only ever stage edits against text-section
 /// disasm rows, but we check defensively.
 pub fn export_native_artifact(binary_bytes: &[u8], edits: &[EditPatch]) -> Result<Vec<u8>> {
-    let container = Container::from_bytes(binary_bytes)
-        .map_err(|e| anyhow!("parsing container: {e:?}"))?;
+    let container =
+        Container::from_bytes(binary_bytes).map_err(|e| anyhow!("parsing container: {e:?}"))?;
 
     // Group edits by section so each section is rewritten once.
     let mut per_section: HashMap<usize, Vec<(usize, Vec<u8>)>> = HashMap::new();
     for edit in edits {
-        let (section_idx, off_in_section) =
-            locate_in_section(&container, edit.vaddr).with_context(|| {
+        let (section_idx, off_in_section) = locate_in_section(&container, edit.vaddr)
+            .with_context(|| {
                 format!(
                     "edit at vaddr 0x{:x} doesn't land inside any patchable section",
                     edit.vaddr
@@ -249,13 +248,8 @@ pub fn export_to_path_full(
             )
         }
         BundleKind::Ipa => {
-            if !smali_edits.is_empty()
-                || !additions.is_empty()
-                || !manifest_edits.is_empty()
-            {
-                bail!(
-                    "IPA bundle can't carry smali / APK / manifest edits"
-                );
+            if !smali_edits.is_empty() || !additions.is_empty() || !manifest_edits.is_empty() {
+                bail!("IPA bundle can't carry smali / APK / manifest edits");
             }
             export_ipa_to_path(bundle, edits, plist_edits, out_path)
         }
@@ -276,8 +270,7 @@ fn export_native_to_path(bundle: &Bundle, edits: &EditMap, out: &Path) -> Result
         .find(|a| &a.id == artifact_id)
         .ok_or_else(|| anyhow!("no artifact in bundle matches edit-map id"))?;
     let patched_bytes = export_native_artifact(&artifact.binary.bytes, patches)?;
-    std::fs::write(out, &patched_bytes)
-        .with_context(|| format!("writing {}", out.display()))?;
+    std::fs::write(out, &patched_bytes).with_context(|| format!("writing {}", out.display()))?;
     Ok(())
 }
 
@@ -371,9 +364,7 @@ fn collect_dex_overrides(
             .dex_groups
             .iter()
             .find(|g| &g.artifact_id == dex_aid)
-            .ok_or_else(|| {
-                anyhow!("smali edit references unknown DEX artifact {dex_aid}")
-            })?;
+            .ok_or_else(|| anyhow!("smali edit references unknown DEX artifact {dex_aid}"))?;
         let mut classes: Vec<smali::types::SmaliClass> = group
             .classes
             .iter()
@@ -382,7 +373,7 @@ fn collect_dex_overrides(
                 class_edits.get(&jni).cloned().unwrap_or_else(|| c.clone())
             })
             .collect();
-        classes.sort_by(|a, b| a.name.as_jni_type().cmp(&b.name.as_jni_type()));
+        classes.sort_by_key(|c| c.name.as_jni_type());
         let dex = DexFile::from_smali(&classes)
             .map_err(|e| anyhow!("assembling DEX {}: {e:?}", group.name))?;
         out.push((group.name.clone(), dex.to_bytes().to_vec()));
@@ -406,9 +397,12 @@ fn export_ipa_to_path(
             .iter()
             .find(|a| &a.id == artifact_id)
             .ok_or_else(|| anyhow!("artifact for edit not found in bundle"))?;
-        let archive_path = bundle
-            .artifact_archive_path(artifact_id)
-            .ok_or_else(|| anyhow!("artifact {} has no archive_path; can't splice", artifact.label))?;
+        let archive_path = bundle.artifact_archive_path(artifact_id).ok_or_else(|| {
+            anyhow!(
+                "artifact {} has no archive_path; can't splice",
+                artifact.label
+            )
+        })?;
         let new_bytes = export_native_artifact(&artifact.binary.bytes, patches)
             .with_context(|| format!("re-serialising {archive_path}"))?;
         entry_overrides.insert(archive_path, new_bytes);
@@ -421,16 +415,15 @@ fn export_ipa_to_path(
     for (path, bytes) in plist_edits {
         entry_overrides.insert(path.clone(), bytes.clone());
     }
-    let src = std::fs::File::open(&bundle.source_path).with_context(|| {
-        format!("opening source IPA {}", bundle.source_path.display())
-    })?;
+    let src = std::fs::File::open(&bundle.source_path)
+        .with_context(|| format!("opening source IPA {}", bundle.source_path.display()))?;
     let mut src_zip = zip::ZipArchive::new(src)
         .with_context(|| format!("reading IPA zip {}", bundle.source_path.display()))?;
-    let out_file = std::fs::File::create(out)
-        .with_context(|| format!("creating {}", out.display()))?;
+    let out_file =
+        std::fs::File::create(out).with_context(|| format!("creating {}", out.display()))?;
     let mut out_zip = zip::ZipWriter::new(out_file);
-    let stored = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Stored);
+    let stored =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
     let deflated = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated);
     for i in 0..src_zip.len() {
@@ -453,9 +446,9 @@ fn export_ipa_to_path(
             override_bytes
         } else {
             let mut buf = Vec::with_capacity(entry.size() as usize);
-            entry.read_to_end(&mut buf).with_context(|| {
-                format!("reading entry {name} from source IPA")
-            })?;
+            entry
+                .read_to_end(&mut buf)
+                .with_context(|| format!("reading entry {name} from source IPA"))?;
             buf
         };
         out_zip

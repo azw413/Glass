@@ -89,8 +89,7 @@ fn size_for(info: &DexNodeInfo) -> (f32, f32) {
         None => "external".len(),
     };
     let longest = header_len.max(method_sig_len).max(footer_len);
-    let w_px = ((longest as f32) * CHAR_PX + PADDING_PX_W)
-        .clamp(MIN_NODE_PX_W, MAX_NODE_PX_W);
+    let w_px = ((longest as f32) * CHAR_PX + PADDING_PX_W).clamp(MIN_NODE_PX_W, MAX_NODE_PX_W);
 
     // Height: header row + method row + footer row + extra rows
     // proportional to instruction count. ~1 row per 10 instructions
@@ -123,7 +122,10 @@ fn parse_key(key: &str) -> (SharedString, SharedString, SharedString) {
     // Method ref after `->`. Split on the opening paren.
     let method_part = key.split("->").nth(1).unwrap_or("");
     let (method_name, signature) = match method_part.find('(') {
-        Some(idx) => (method_part[..idx].to_string(), method_part[idx..].to_string()),
+        Some(idx) => (
+            method_part[..idx].to_string(),
+            method_part[idx..].to_string(),
+        ),
         None => (method_part.to_string(), String::new()),
     };
     (
@@ -172,7 +174,12 @@ fn build_info(
 ) -> DexNodeInfo {
     let (class_name, method_name, signature) = parse_key(key);
     let instruction_count = count_instructions(bodies, method_lines, key);
-    DexNodeInfo { class_name, method_name, signature, instruction_count }
+    DexNodeInfo {
+        class_name,
+        method_name,
+        signature,
+        instruction_count,
+    }
 }
 
 // ---- Scene mutation --------------------------------------------------------
@@ -195,8 +202,15 @@ pub fn seed_root(
     let root_size = size_for(&root_info);
     let root_id = view.scene.add_node(
         root_key.as_str(),
-        graph::NodeHints { size_px: root_size, rank: None, x_hint: None },
-        graph::NodeTags { is_entry: true, ..Default::default() },
+        graph::NodeHints {
+            size_px: root_size,
+            rank: None,
+            x_hint: None,
+        },
+        graph::NodeTags {
+            is_entry: true,
+            ..Default::default()
+        },
     );
     view.keys.push(root_key.clone());
     view.info.push(root_info);
@@ -206,17 +220,17 @@ pub fn seed_root(
             let size = size_for(&info);
             let id = view.scene.add_node(
                 callee.as_str(),
-                graph::NodeHints { size_px: size, rank: None, x_hint: None },
+                graph::NodeHints {
+                    size_px: size,
+                    rank: None,
+                    x_hint: None,
+                },
                 graph::NodeTags::default(),
             );
             view.keys.push(callee);
             view.info.push(info);
-            view.scene.add_edge(
-                root_id,
-                id,
-                graph::EdgeStyle::Solid,
-                graph::EdgeKind::Call,
-            );
+            view.scene
+                .add_edge(root_id, id, graph::EdgeStyle::Solid, graph::EdgeKind::Call);
         }
     }
     graph::layout_scene(&mut view.scene);
@@ -239,8 +253,10 @@ pub fn expand_callee(
     let Some(callees) = method_calls.get(key).cloned() else {
         return false;
     };
-    let new_callees: Vec<String> =
-        callees.into_iter().filter(|c| !placed.contains(c)).collect();
+    let new_callees: Vec<String> = callees
+        .into_iter()
+        .filter(|c| !placed.contains(c))
+        .collect();
     if new_callees.is_empty() {
         return false;
     }
@@ -249,7 +265,11 @@ pub fn expand_callee(
         let size = size_for(&info);
         let id = view.scene.add_node(
             callee.as_str(),
-            graph::NodeHints { size_px: size, rank: None, x_hint: None },
+            graph::NodeHints {
+                size_px: size,
+                rank: None,
+                x_hint: None,
+            },
             graph::NodeTags::default(),
         );
         view.keys.push(callee);

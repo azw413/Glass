@@ -112,14 +112,13 @@ pub(crate) fn try_parse_immediate(s: &str) -> Option<i64> {
 /// so a random number-only typo doesn't pretend to be a symbol.
 pub(crate) fn looks_like_symbol(s: &str) -> bool {
     let mut chars = s.chars();
-    let Some(first) = chars.next() else { return false };
+    let Some(first) = chars.next() else {
+        return false;
+    };
     if !(first.is_ascii_alphabetic() || first == '_') {
         return false;
     }
-    chars.all(|c| {
-        c.is_ascii_alphanumeric()
-            || matches!(c, '_' | ':' | '$' | '.' | '@')
-    })
+    chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | ':' | '$' | '.' | '@'))
 }
 
 /// Render compiled atoms as a human-readable hex string. Bytes

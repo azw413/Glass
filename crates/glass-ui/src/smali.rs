@@ -14,7 +14,12 @@ pub fn tokenize_smali_line(line: &str) -> Vec<Chunk> {
 
     let push = |out: &mut Vec<Chunk>, text: String, kind: ChunkKind| {
         if !text.is_empty() {
-            out.push(Chunk { text, kind, target: None, target_text: None });
+            out.push(Chunk {
+                text,
+                kind,
+                target: None,
+                target_text: None,
+            });
         }
     };
 
@@ -204,16 +209,16 @@ pub fn tokenize_smali_line(line: &str) -> Vec<Chunk> {
             push(&mut out, line[start..i].to_string(), ChunkKind::Register);
             continue;
         }
-        if c.is_ascii_digit()
-            || (c == '-'
-                && i + 1 < bytes.len()
-                && bytes[i + 1].is_ascii_digit())
+        if c.is_ascii_digit() || (c == '-' && i + 1 < bytes.len() && bytes[i + 1].is_ascii_digit())
         {
             let start = i;
             if c == '-' {
                 i += 1;
             }
-            if i + 1 < bytes.len() && bytes[i] == b'0' && (bytes[i + 1] == b'x' || bytes[i + 1] == b'X') {
+            if i + 1 < bytes.len()
+                && bytes[i] == b'0'
+                && (bytes[i + 1] == b'x' || bytes[i + 1] == b'X')
+            {
                 i += 2;
                 while i < bytes.len() && bytes[i].is_ascii_hexdigit() {
                     i += 1;
@@ -279,9 +284,26 @@ fn smali_ident_byte(b: u8) -> bool {
 fn is_smali_punct(b: u8) -> bool {
     matches!(
         b,
-        b',' | b'{' | b'}' | b'(' | b')' | b';' | b'=' | b'!' | b'?'
-        | b'-' | b'>' | b'/' | b'+' | b'*' | b'&' | b'|' | b'^' | b'~'
-        | b'.' | b':' | b'@'
+        b',' | b'{'
+            | b'}'
+            | b'('
+            | b')'
+            | b';'
+            | b'='
+            | b'!'
+            | b'?'
+            | b'-'
+            | b'>'
+            | b'/'
+            | b'+'
+            | b'*'
+            | b'&'
+            | b'|'
+            | b'^'
+            | b'~'
+            | b'.'
+            | b':'
+            | b'@'
     )
 }
 
@@ -314,42 +336,130 @@ fn utf8_char_byte_len(b: u8) -> usize {
 fn classify_smali_word(word: &str, prev_text: Option<&str>) -> ChunkKind {
     use ChunkKind as K;
     match word {
-        "invoke-virtual" | "invoke-direct" | "invoke-static" | "invoke-super"
-        | "invoke-interface" | "invoke-virtual/range" | "invoke-direct/range"
-        | "invoke-static/range" | "invoke-super/range" | "invoke-interface/range"
-        | "invoke-polymorphic" | "invoke-polymorphic/range"
-        | "invoke-custom" | "invoke-custom/range"
-        | "move" | "move/from16" | "move/16" | "move-wide" | "move-wide/from16"
-        | "move-wide/16" | "move-object" | "move-object/from16"
-        | "move-object/16" | "move-result" | "move-result-wide"
-        | "move-result-object" | "move-exception"
-        | "return" | "return-void" | "return-wide" | "return-object"
-        | "const" | "const/4" | "const/16" | "const/high16" | "const-wide"
-        | "const-wide/16" | "const-wide/32" | "const-wide/high16"
-        | "const-string" | "const-string/jumbo" | "const-class"
-        | "monitor-enter" | "monitor-exit" | "check-cast" | "instance-of"
-        | "array-length" | "new-instance" | "new-array" | "filled-new-array"
-        | "filled-new-array/range" | "fill-array-data" | "throw"
-        | "goto" | "goto/16" | "goto/32"
-        | "packed-switch" | "sparse-switch"
-        | "cmpl-float" | "cmpg-float" | "cmpl-double" | "cmpg-double" | "cmp-long"
-        | "if-eq" | "if-ne" | "if-lt" | "if-ge" | "if-gt" | "if-le"
-        | "if-eqz" | "if-nez" | "if-ltz" | "if-gez" | "if-gtz" | "if-lez"
+        "invoke-virtual"
+        | "invoke-direct"
+        | "invoke-static"
+        | "invoke-super"
+        | "invoke-interface"
+        | "invoke-virtual/range"
+        | "invoke-direct/range"
+        | "invoke-static/range"
+        | "invoke-super/range"
+        | "invoke-interface/range"
+        | "invoke-polymorphic"
+        | "invoke-polymorphic/range"
+        | "invoke-custom"
+        | "invoke-custom/range"
+        | "move"
+        | "move/from16"
+        | "move/16"
+        | "move-wide"
+        | "move-wide/from16"
+        | "move-wide/16"
+        | "move-object"
+        | "move-object/from16"
+        | "move-object/16"
+        | "move-result"
+        | "move-result-wide"
+        | "move-result-object"
+        | "move-exception"
+        | "return"
+        | "return-void"
+        | "return-wide"
+        | "return-object"
+        | "const"
+        | "const/4"
+        | "const/16"
+        | "const/high16"
+        | "const-wide"
+        | "const-wide/16"
+        | "const-wide/32"
+        | "const-wide/high16"
+        | "const-string"
+        | "const-string/jumbo"
+        | "const-class"
+        | "monitor-enter"
+        | "monitor-exit"
+        | "check-cast"
+        | "instance-of"
+        | "array-length"
+        | "new-instance"
+        | "new-array"
+        | "filled-new-array"
+        | "filled-new-array/range"
+        | "fill-array-data"
+        | "throw"
+        | "goto"
+        | "goto/16"
+        | "goto/32"
+        | "packed-switch"
+        | "sparse-switch"
+        | "cmpl-float"
+        | "cmpg-float"
+        | "cmpl-double"
+        | "cmpg-double"
+        | "cmp-long"
+        | "if-eq"
+        | "if-ne"
+        | "if-lt"
+        | "if-ge"
+        | "if-gt"
+        | "if-le"
+        | "if-eqz"
+        | "if-nez"
+        | "if-ltz"
+        | "if-gez"
+        | "if-gtz"
+        | "if-lez"
         | "nop" => K::Mnemonic,
 
-        "public" | "private" | "protected" | "static" | "final" | "abstract"
-        | "native" | "synchronized" | "transient" | "volatile" | "synthetic"
-        | "bridge" | "varargs" | "constructor" | "interface" | "enum"
-        | "annotation" | "declared-synchronized" | "strict" | "strictfp"
+        "public"
+        | "private"
+        | "protected"
+        | "static"
+        | "final"
+        | "abstract"
+        | "native"
+        | "synchronized"
+        | "transient"
+        | "volatile"
+        | "synthetic"
+        | "bridge"
+        | "varargs"
+        | "constructor"
+        | "interface"
+        | "enum"
+        | "annotation"
+        | "declared-synchronized"
+        | "strict"
+        | "strictfp"
         | "fpstrict" => K::Modifier,
 
         _ => {
             let mnemonic_prefixes: &[&str] = &[
-                "iget", "iput", "sget", "sput", "aget", "aput",
-                "add-", "sub-", "mul-", "div-", "rem-",
-                "and-", "or-", "xor-", "shl-", "shr-", "ushr-",
-                "neg-", "not-",
-                "int-to-", "long-to-", "float-to-", "double-to-",
+                "iget",
+                "iput",
+                "sget",
+                "sput",
+                "aget",
+                "aput",
+                "add-",
+                "sub-",
+                "mul-",
+                "div-",
+                "rem-",
+                "and-",
+                "or-",
+                "xor-",
+                "shl-",
+                "shr-",
+                "ushr-",
+                "neg-",
+                "not-",
+                "int-to-",
+                "long-to-",
+                "float-to-",
+                "double-to-",
             ];
             if mnemonic_prefixes.iter().any(|p| word.starts_with(p)) {
                 return K::Mnemonic;
@@ -374,10 +484,7 @@ mod tests {
             .find(|c| c.kind == ChunkKind::MethodName)
             .expect("method chunk");
         assert_eq!(m.text, "bar(I)V");
-        assert_eq!(
-            m.target_text.as_deref(),
-            Some("Lcom/Foo;->bar(I)V"),
-        );
+        assert_eq!(m.target_text.as_deref(), Some("Lcom/Foo;->bar(I)V"),);
     }
 
     #[test]
@@ -388,17 +495,13 @@ mod tests {
             .find(|c| c.kind == ChunkKind::FieldName)
             .expect("field chunk");
         assert_eq!(f.text, "count:I");
-        assert_eq!(
-            f.target_text.as_deref(),
-            Some("Lcom/Foo;->count:I"),
-        );
+        assert_eq!(f.target_text.as_deref(), Some("Lcom/Foo;->count:I"),);
     }
 
     #[test]
     fn tokenises_field_with_class_signature() {
-        let toks = tokenize_smali_line(
-            "    sput-object v1, Lcom/Foo;->LISTENER:Lcom/Bar/Listener;",
-        );
+        let toks =
+            tokenize_smali_line("    sput-object v1, Lcom/Foo;->LISTENER:Lcom/Bar/Listener;");
         let f = toks
             .iter()
             .find(|c| c.kind == ChunkKind::FieldName)

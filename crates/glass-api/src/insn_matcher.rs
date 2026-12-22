@@ -30,9 +30,9 @@
 //! - -1 per slot still empty (so shorter variants surface first
 //!   when nothing tells them apart)
 
-use crate::insn_variants::{variants, SlotSpec, Variant};
 #[cfg(test)]
 use crate::insn_variants::VariantIsa;
+use crate::insn_variants::{variants, SlotSpec, Variant};
 
 #[derive(Debug, Clone)]
 pub struct MatchCandidate {
@@ -227,12 +227,16 @@ fn operand_consistent(token: &str, slot: SlotSpec) -> bool {
 }
 
 fn starts_with_any(s: &str, chars: &[char]) -> bool {
-    let Some(c) = s.chars().next() else { return false };
+    let Some(c) = s.chars().next() else {
+        return false;
+    };
     chars.contains(&c)
 }
 
 fn starts_with_immediate(s: &str) -> bool {
-    let Some(c) = s.chars().next() else { return false };
+    let Some(c) = s.chars().next() else {
+        return false;
+    };
     c == '#' || c == '-' || c == '+' || c == '0' || c.is_ascii_digit()
 }
 

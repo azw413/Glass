@@ -55,12 +55,7 @@ where
                 .text_color(fg)
                 .child(SharedString::from(tick)),
         )
-        .child(
-            div()
-                .text_xs()
-                .text_color(fg)
-                .child(label.into()),
-        )
+        .child(div().text_xs().text_color(fg).child(label.into()))
         .on_mouse_down(gpui::MouseButton::Left, move |_ev, _w, cx: &mut App| {
             on_click(cx);
         })

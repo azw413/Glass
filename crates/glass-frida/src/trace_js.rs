@@ -47,9 +47,7 @@ pub fn jni_params_to_java(signature: &str) -> Result<Vec<String>, JsRenderError>
                 // Object — `L<class>;`. Class name uses `/`
                 // separators in JNI; Java's overload picker
                 // wants `.` separators.
-                let semi = inner[i..]
-                    .find(';')
-                    .ok_or(JsRenderError::BadSignature)?;
+                let semi = inner[i..].find(';').ok_or(JsRenderError::BadSignature)?;
                 let end = i + semi + 1;
                 if start < i {
                     // Array of objects — keep the `[…]L…;`
@@ -452,8 +450,7 @@ fn json_string(s: &str) -> String {
 /// substitutes the bundle's `entry.js` content for our own
 /// wrapper code so the gadget runs the Java bridge import
 /// followed by our trace/hook logic as a single bundle.
-pub const JAVA_BRIDGE_BUNDLE: &str =
-    include_str!("../assets/frida-java-bridge.js");
+pub const JAVA_BRIDGE_BUNDLE: &str = include_str!("../assets/frida-java-bridge.js");
 
 /// Splice `user_body` into the bundled frida-java-bridge as
 /// its `entry.js`. The result is a complete frida-compile
@@ -485,8 +482,7 @@ pub fn build_bridged_script(user_body: &str) -> String {
     // The prelude does the same imports the original entry
     // did (sets globalThis.Java), then runs user_body in the
     // module scope so it can reference Java directly.
-    let prelude_template =
-        "import a from\"frida-java-bridge\";globalThis.Java=a;\n";
+    let prelude_template = "import a from\"frida-java-bridge\";globalThis.Java=a;\n";
     let new_entry = format!("{prelude_template}{user_body}");
     let new_entry_bytes = new_entry.len();
 
@@ -502,12 +498,8 @@ pub fn build_bridged_script(user_body: &str) -> String {
     };
     // Walk backwards from line_end to find the start of the
     // byte count.
-    let line_start = bundle[..line_end]
-        .rfind('\n')
-        .map(|i| i + 1)
-        .unwrap_or(0);
-    let new_manifest_line =
-        format!("{new_entry_bytes} /entry.js");
+    let line_start = bundle[..line_end].rfind('\n').map(|i| i + 1).unwrap_or(0);
+    let new_manifest_line = format!("{new_entry_bytes} /entry.js");
 
     // Find the bundle's first `\n✄\n` — separator before the
     // first module body.
@@ -919,12 +911,7 @@ mod tests {
 
     #[test]
     fn render_trace_script_contains_pieces() {
-        let js = render_trace_script(
-            "Lcom/example/Foo;",
-            "bar",
-            "(Ljava/lang/String;)V",
-        )
-        .unwrap();
+        let js = render_trace_script("Lcom/example/Foo;", "bar", "(Ljava/lang/String;)V").unwrap();
         assert!(js.contains("Java.use(\"com.example.Foo\")"));
         assert!(js.contains("[\"bar\"]") || js.contains("\"bar\""));
         assert!(js.contains(".overload(\"java.lang.String\")"));
@@ -961,13 +948,7 @@ mod tests {
 
     #[test]
     fn hook_log_only_calls_original() {
-        let js = render_hook_script(
-            "Lcom/example/Foo;",
-            "bar",
-            "()V",
-            &HookBody::LogOnly,
-        )
-        .unwrap();
+        let js = render_hook_script("Lcom/example/Foo;", "bar", "()V", &HookBody::LogOnly).unwrap();
         assert!(js.contains("originalImpl.apply(this, args)"));
         assert!(!js.contains("overridden: true"));
     }
@@ -1015,8 +996,6 @@ mod tests {
 
     #[test]
     fn render_static_initialiser_refused() {
-        assert!(
-            render_trace_script("Lcom/example/Foo;", "<clinit>", "()V").is_err()
-        );
+        assert!(render_trace_script("Lcom/example/Foo;", "<clinit>", "()V").is_err());
     }
 }

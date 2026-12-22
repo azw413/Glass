@@ -16,9 +16,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use gpui::{
-    Bounds, Context, FocusHandle, ListAlignment, ListOffset, ListState, Pixels,
-    Render, SharedString, Window, actions, div, prelude::*,
-    px, rgb,
+    actions, div, prelude::*, px, rgb, Bounds, Context, FocusHandle, ListAlignment, ListOffset,
+    ListState, Pixels, Render, SharedString, Window,
 };
 
 mod about;
@@ -30,48 +29,48 @@ mod app;
 mod app_menu;
 mod cfg_block;
 mod cfg_render;
-mod coverage_actions;
-mod coverage_view;
-mod manifest_editor;
-mod manifest_edits;
-mod plist_editor;
-mod plist_edits;
+mod changes_dialog;
+mod checkbox;
+mod code_editor;
 mod colour_picker;
 mod context_menu;
 mod context_menus;
 mod copy;
+mod coverage_actions;
+mod coverage_view;
+mod debug_dock;
+mod device_picker;
 mod dex_callgraph;
 mod dex_cg_render;
-mod graph;
-mod graph_canvas;
-mod debug_dock;
-mod hooks;
-mod hooks_dialog;
-mod traces;
-mod traces_dialog;
-mod device_picker;
-mod hex;
-mod paged_hex;
-mod paged_listing;
-mod icons;
-mod injection_dialog;
-mod listing_model;
-mod listing_render;
-mod loader;
-mod manifest;
-mod palette;
-mod palette_actions;
-mod changes_dialog;
-mod checkbox;
 mod editor;
 mod edits;
 mod frida_dock;
 mod frida_hooks;
 mod frida_inject;
 mod frida_server_install;
-mod code_editor;
+mod graph;
+mod graph_canvas;
+mod hex;
+mod hooks;
+mod hooks_dialog;
+mod icons;
+mod injection_dialog;
+mod listing_model;
+mod listing_render;
+mod loader;
+mod manifest;
+mod manifest_editor;
+mod manifest_edits;
+mod paged_hex;
+mod paged_listing;
+mod palette;
+mod palette_actions;
+mod plist_editor;
+mod plist_edits;
 mod scripts_actions;
 mod scripts_panel;
+mod traces;
+mod traces_dialog;
 
 /// Default width of the left navigator pane on first run, in
 /// CSS pixels. Persisted on resize via `WindowSettings`.
@@ -81,28 +80,28 @@ pub(crate) const LEFT_PANE_DEFAULT_PX: f32 = 340.0;
 /// right pane keeps at least its scrollbars + footer.
 pub(crate) const LEFT_PANE_MIN_PX: f32 = 160.0;
 pub(crate) const LEFT_PANE_MAX_PX: f32 = 800.0;
-mod smali_editor;
-mod string_edit_popover;
-mod scrollbar;
-mod search;
-mod text_input;
-mod section_map;
 mod annotation_popover;
 mod class_decl_popover;
 mod field_popover;
 mod method_popover;
 mod modifier_picker;
 mod navigation;
-mod op_edit;
 mod objc_view;
+mod op_edit;
 mod op_editor;
-mod smali_annotation_editor;
-mod smali_row_scope;
+mod scrollbar;
+mod search;
+mod section_map;
 mod shell_actions;
 mod shell_render;
 mod smali;
-mod swift_view;
+mod smali_annotation_editor;
+mod smali_editor;
 mod smali_edits;
+mod smali_row_scope;
+mod string_edit_popover;
+mod swift_view;
+mod text_input;
 mod theme;
 mod two_pane;
 mod xref;
@@ -191,7 +190,6 @@ actions!(
     ]
 );
 
-
 #[derive(Debug, Clone)]
 pub struct Progress {
     pub label: String,
@@ -263,15 +261,18 @@ pub struct LoadedBundle {
     /// Empty for DEX-only artifacts.
     pub native_artifact_labels: Arc<std::collections::HashMap<glass_db::ArtifactId, String>>,
     /// Per-native-artifact merged symbol map (symtab + DWARF + .eh_frame).
-    pub symbol_maps: Arc<std::collections::HashMap<glass_db::ArtifactId, glass_arch_arm::SymbolMap>>,
+    pub symbol_maps:
+        Arc<std::collections::HashMap<glass_db::ArtifactId, glass_arch_arm::SymbolMap>>,
     /// Text sections we can disassemble on demand. One entry per
     /// `SectionKind::Text` section per native artifact. Keyed by
     /// `(artifact, section_name)` so the Listing tab can look up by
     /// the same `(artifact, section)` it already carries.
-    pub text_sections: Arc<std::collections::HashMap<(glass_db::ArtifactId, String), TextSectionBytes>>,
+    pub text_sections:
+        Arc<std::collections::HashMap<(glass_db::ArtifactId, String), TextSectionBytes>>,
     /// Non-text section bytes (data / rodata / plt / etc.) for the hex
     /// view. Same `(artifact, section_name)` keying as `text_sections`.
-    pub data_sections: Arc<std::collections::HashMap<(glass_db::ArtifactId, String), DataSectionBytes>>,
+    pub data_sections:
+        Arc<std::collections::HashMap<(glass_db::ArtifactId, String), DataSectionBytes>>,
     /// Smali method-reference → location map. Keyed by the full
     /// `Class;->name(sig)ret` form (as it appears in source), valued
     /// with `(leaf_id, line_index)` — the SmaliClass leaf and the
@@ -291,8 +292,7 @@ pub struct LoadedBundle {
     /// injection planner walks the typed tree to pick a patch
     /// target. `None` for non-APK bundles and APKs whose manifest
     /// failed to decode.
-    pub android_manifest:
-        Option<Arc<::smali::android::binary_xml::AndroidManifest>>,
+    pub android_manifest: Option<Arc<::smali::android::binary_xml::AndroidManifest>>,
     /// Cross-reference store. Built on background threads after
     /// foreground load completes so first paint stays fast. Right-
     /// click "References / Callers" menus consult this; while a
@@ -301,7 +301,8 @@ pub struct LoadedBundle {
     /// Per-artifact annotation index, loaded once at bundle open.
     /// Empty for artifacts with no annotations on disk; the whole
     /// map is empty for bundles that have never had any.
-    pub annotations: Arc<std::collections::HashMap<glass_db::ArtifactId, annotations::AnnotationIndex>>,
+    pub annotations:
+        Arc<std::collections::HashMap<glass_db::ArtifactId, annotations::AnnotationIndex>>,
     /// Staged instruction edits — keyed by (artifact, vaddr). Each
     /// entry replaces a 4-byte instruction with newly-encoded
     /// bytes. In-memory only; closing the bundle drops them.
@@ -314,7 +315,8 @@ pub struct LoadedBundle {
     /// smali editor has a typed value to clone before modifying;
     /// also the source the export path falls back to for unedited
     /// classes when re-emitting a DEX. Cheap shared `Arc`.
-    pub smali_classes: Arc<std::collections::HashMap<(glass_db::ArtifactId, String), ::smali::types::SmaliClass>>,
+    pub smali_classes:
+        Arc<std::collections::HashMap<(glass_db::ArtifactId, String), ::smali::types::SmaliClass>>,
     /// Pre-rendered Objective-C class viewer rows, keyed by
     /// `(artifact, class_name)`. Built once at load by walking
     /// `mcforge::container::read_objc_metadata` for every
@@ -350,8 +352,7 @@ pub struct LoadedBundle {
     /// commit a replacement. Value is
     /// `(archive_path, original_bytes)`; the editor decides
     /// what to do with them.
-    pub plist_sources:
-        Arc<std::collections::HashMap<glass_db::ArtifactId, (String, Vec<u8>)>>,
+    pub plist_sources: Arc<std::collections::HashMap<glass_db::ArtifactId, (String, Vec<u8>)>>,
     /// Staged plist edits. Lifecycle mirrors `smali_edits`:
     /// in-memory only, dropped on close, drained by the
     /// export path.
@@ -361,8 +362,7 @@ pub struct LoadedBundle {
     /// so the editor can decode at open time and the export path
     /// can splice the edited bytes back into the right APK entry.
     /// Empty for non-APK bundles.
-    pub manifest_sources:
-        Arc<std::collections::HashMap<glass_db::ArtifactId, (String, Vec<u8>)>>,
+    pub manifest_sources: Arc<std::collections::HashMap<glass_db::ArtifactId, (String, Vec<u8>)>>,
     /// Staged manifest edits. Lifecycle mirrors `plist_edits`:
     /// in-memory only, dropped on close, drained by the export
     /// path.
@@ -534,9 +534,6 @@ impl TextSectionBytes {
     }
 }
 
-
-
-
 /// Scroll a list so `target_row` sits roughly 10% down the viewport.
 /// Leaves room above for the preceding symbol header / last few rows of
 /// the previous function. Falls back to ~5 rows of context when the
@@ -558,7 +555,6 @@ pub(crate) fn scroll_into_view_with_context(state: &ListState, target_row: usize
 }
 
 // ---- AndroidManifest XML viewer --------------------------------------------
-
 
 /// Bytes-per-byte Shannon entropy at or above which a section is
 /// flagged as "probably encrypted/packed". Compressed and encrypted
@@ -661,7 +657,12 @@ impl Render for TextTooltip {
                 // Tooltip uses a darker variant of the panel background.
                 let t = theme::current();
                 let p = t.shell.bg.rgba();
-                gpui::Rgba { r: p.r * 0.8, g: p.g * 0.8, b: p.b * 0.8, a: 1.0 }
+                gpui::Rgba {
+                    r: p.r * 0.8,
+                    g: p.g * 0.8,
+                    b: p.b * 0.8,
+                    a: 1.0,
+                }
             })
             .border_1()
             .border_color(theme::current().shell.border.rgba())
@@ -761,10 +762,7 @@ impl LoadedBundle {
     /// Falls back to the static `method_lines` entry when no
     /// staged edit applies — same behaviour as before for
     /// untouched classes, no extra cost on the hot path.
-    pub fn resolve_method_line(
-        &self,
-        method_key: &str,
-    ) -> Option<(LeafId, usize)> {
+    pub fn resolve_method_line(&self, method_key: &str) -> Option<(LeafId, usize)> {
         // Parse the class JNI out of the method key.
         let (class_jni, method_decl) = method_key.split_once("->")?;
         // Find the leaf via the static map first — gives us the
@@ -790,14 +788,16 @@ impl LoadedBundle {
         // Re-scan the staged text for the .method declaration.
         for (line_no, raw) in text.lines().enumerate() {
             let trimmed = raw.trim_start();
-            let Some(after) = trimmed.strip_prefix(".method ") else { continue };
-            let Some(decl) = after.split_whitespace().last() else { continue };
+            let Some(after) = trimmed.strip_prefix(".method ") else {
+                continue;
+            };
+            let Some(decl) = after.split_whitespace().last() else {
+                continue;
+            };
             if decl == method_decl {
                 let leaf = static_hit.map(|(l, _)| l).or_else(|| {
                     self.kinds.iter().enumerate().find_map(|(i, k)| match k {
-                        LeafKind::SmaliClass { class_jni: this }
-                            if this == class_jni =>
-                        {
+                        LeafKind::SmaliClass { class_jni: this } if this == class_jni => {
                             Some(LeafId(i))
                         }
                         _ => None,
@@ -819,30 +819,32 @@ impl LoadedBundle {
     pub fn resolve(&self, state: &glass_db::TabState) -> Option<LeafId> {
         use glass_db::TabState as TS;
         match state {
-            TS::SmaliClass { class_jni, .. } => self.kinds.iter().enumerate().find_map(|(i, k)| {
-                match k {
+            TS::SmaliClass { class_jni, .. } => {
+                self.kinds.iter().enumerate().find_map(|(i, k)| match k {
                     LeafKind::SmaliClass { class_jni: this } if this == class_jni => {
                         Some(LeafId(i))
                     }
                     _ => None,
-                }
+                })
+            }
+            TS::Listing {
+                artifact, section, ..
+            } => self.kinds.iter().enumerate().find_map(|(i, k)| match k {
+                LeafKind::Listing {
+                    artifact: a,
+                    section: s,
+                } if a == artifact && s == section => Some(LeafId(i)),
+                _ => None,
             }),
-            TS::Listing { artifact, section, .. } => {
-                self.kinds.iter().enumerate().find_map(|(i, k)| match k {
-                    LeafKind::Listing { artifact: a, section: s } if a == artifact && s == section => {
-                        Some(LeafId(i))
-                    }
-                    _ => None,
-                })
-            }
-            TS::Hex { artifact, section, .. } => {
-                self.kinds.iter().enumerate().find_map(|(i, k)| match k {
-                    LeafKind::Hex { artifact: a, section: s } if a == artifact && s == section => {
-                        Some(LeafId(i))
-                    }
-                    _ => None,
-                })
-            }
+            TS::Hex {
+                artifact, section, ..
+            } => self.kinds.iter().enumerate().find_map(|(i, k)| match k {
+                LeafKind::Hex {
+                    artifact: a,
+                    section: s,
+                } if a == artifact && s == section => Some(LeafId(i)),
+                _ => None,
+            }),
             TS::SectionMap { artifact } => {
                 self.kinds.iter().enumerate().find_map(|(i, k)| match k {
                     LeafKind::SectionMap { artifact: a } if a == artifact => Some(LeafId(i)),
@@ -857,40 +859,38 @@ impl LoadedBundle {
             }),
             TS::ManifestEditor { artifact, .. } => {
                 self.kinds.iter().enumerate().find_map(|(i, k)| match k {
-                    LeafKind::Manifest { artifact: a } if a == artifact => {
-                        Some(LeafId(i))
-                    }
+                    LeafKind::Manifest { artifact: a } if a == artifact => Some(LeafId(i)),
                     _ => None,
                 })
             }
             TS::PlistEditor { artifact, .. } => {
                 self.kinds.iter().enumerate().find_map(|(i, k)| match k {
-                    LeafKind::Plist { artifact: a } if a == artifact => {
-                        Some(LeafId(i))
-                    }
+                    LeafKind::Plist { artifact: a } if a == artifact => Some(LeafId(i)),
                     _ => None,
                 })
             }
-            TS::ObjCClass { artifact, class_name, .. } => {
-                self.kinds.iter().enumerate().find_map(|(i, k)| match k {
-                    LeafKind::ObjCClass { artifact: a, class_name: n }
-                        if a == artifact && n == class_name =>
-                    {
-                        Some(LeafId(i))
-                    }
-                    _ => None,
-                })
-            }
-            TS::SwiftType { artifact, mangled_name, .. } => {
-                self.kinds.iter().enumerate().find_map(|(i, k)| match k {
-                    LeafKind::SwiftType { artifact: a, mangled_name: n }
-                        if a == artifact && n == mangled_name =>
-                    {
-                        Some(LeafId(i))
-                    }
-                    _ => None,
-                })
-            }
+            TS::ObjCClass {
+                artifact,
+                class_name,
+                ..
+            } => self.kinds.iter().enumerate().find_map(|(i, k)| match k {
+                LeafKind::ObjCClass {
+                    artifact: a,
+                    class_name: n,
+                } if a == artifact && n == class_name => Some(LeafId(i)),
+                _ => None,
+            }),
+            TS::SwiftType {
+                artifact,
+                mangled_name,
+                ..
+            } => self.kinds.iter().enumerate().find_map(|(i, k)| match k {
+                LeafKind::SwiftType {
+                    artifact: a,
+                    mangled_name: n,
+                } if a == artifact && n == mangled_name => Some(LeafId(i)),
+                _ => None,
+            }),
             _ => None,
         }
     }
@@ -925,11 +925,7 @@ impl LoadedBundle {
     /// honouring any staged edit at that address. Returns None if
     /// the address doesn't fall inside a known text section or is
     /// too close to the section's end to hold a full instruction.
-    pub fn bytes_at(
-        &self,
-        artifact: &glass_db::ArtifactId,
-        addr: u64,
-    ) -> Option<[u8; 4]> {
+    pub fn bytes_at(&self, artifact: &glass_db::ArtifactId, addr: u64) -> Option<[u8; 4]> {
         if let Some(edit) = self.edits.get(artifact, addr) {
             let n = edit.new_bytes.len().min(4);
             let mut out = [0u8; 4];
@@ -950,11 +946,7 @@ impl LoadedBundle {
     /// Read the byte at `addr` in any data section of `artifact`,
     /// honouring any staged edit at that address. Returns None if
     /// `addr` doesn't fall inside a known data section.
-    pub fn data_byte_at(
-        &self,
-        artifact: &glass_db::ArtifactId,
-        addr: u64,
-    ) -> Option<u8> {
+    pub fn data_byte_at(&self, artifact: &glass_db::ArtifactId, addr: u64) -> Option<u8> {
         if let Some(edit) = self.edits.covering(artifact, addr) {
             let off = (addr - edit.vaddr) as usize;
             return edit.new_bytes.get(off).copied();
@@ -1010,11 +1002,7 @@ impl LoadedBundle {
     /// True when the text section containing `addr` is the
     /// ARMv7 (precomputed) flavour. Used by the editor to pick
     /// which encoder dispatch path to take.
-    pub fn is_armv7_text(
-        &self,
-        artifact: &glass_db::ArtifactId,
-        addr: u64,
-    ) -> bool {
+    pub fn is_armv7_text(&self, artifact: &glass_db::ArtifactId, addr: u64) -> bool {
         let Some(section_name) = self.text_section_for_addr(artifact, addr) else {
             return false;
         };
@@ -1030,11 +1018,7 @@ impl LoadedBundle {
     /// trailing slot covering this address. The listing renderer
     /// uses this to hide the row at `addr` (its bytes are now
     /// owned by the predecessor edit's `new_bytes`).
-    pub fn is_absorbed_row(
-        &self,
-        artifact: &glass_db::ArtifactId,
-        addr: u64,
-    ) -> bool {
+    pub fn is_absorbed_row(&self, artifact: &glass_db::ArtifactId, addr: u64) -> bool {
         for edit in self.edits.entries() {
             if &edit.artifact != artifact {
                 continue;
@@ -1042,11 +1026,8 @@ impl LoadedBundle {
             if edit.absorbed_following == 0 {
                 continue;
             }
-            let absorbed_start = edit
-                .vaddr
-                .saturating_add(edit.original_bytes.len() as u64);
-            let absorbed_end =
-                absorbed_start.saturating_add(edit.absorbed_following as u64);
+            let absorbed_start = edit.vaddr.saturating_add(edit.original_bytes.len() as u64);
+            let absorbed_end = absorbed_start.saturating_add(edit.absorbed_following as u64);
             if addr >= absorbed_start && addr < absorbed_end {
                 return true;
             }
@@ -1381,7 +1362,10 @@ impl TabKind {
                 artifact: artifact.clone(),
                 scroll_line: 0,
             },
-            TabKind::Cfg { artifact, entry_addr } => glass_db::TabState::Cfg {
+            TabKind::Cfg {
+                artifact,
+                entry_addr,
+            } => glass_db::TabState::Cfg {
                 artifact: artifact.clone(),
                 entry_addr: *entry_addr,
                 // Camera is owned by the Tab's CfgViewState (set at
@@ -1400,12 +1384,18 @@ impl TabKind {
                 pan_y: 0.,
                 zoom: 1.,
             },
-            TabKind::ObjCClass { artifact, class_name } => glass_db::TabState::ObjCClass {
+            TabKind::ObjCClass {
+                artifact,
+                class_name,
+            } => glass_db::TabState::ObjCClass {
                 artifact: artifact.clone(),
                 class_name: class_name.clone(),
                 scroll_line: 0,
             },
-            TabKind::SwiftType { artifact, mangled_name } => glass_db::TabState::SwiftType {
+            TabKind::SwiftType {
+                artifact,
+                mangled_name,
+            } => glass_db::TabState::SwiftType {
                 artifact: artifact.clone(),
                 mangled_name: mangled_name.clone(),
                 scroll_line: 0,
@@ -1427,12 +1417,10 @@ impl TabKind {
             // compatible. Restored on reopen, the
             // `migrate_smali_class_tabs_to_editor` pass swaps
             // these back into `SmaliEditor` tabs.
-            TabKind::SmaliEditor { class_jni, .. } => {
-                glass_db::TabState::SmaliClass {
-                    class_jni: class_jni.clone(),
-                    scroll_line: 0,
-                }
-            }
+            TabKind::SmaliEditor { class_jni, .. } => glass_db::TabState::SmaliClass {
+                class_jni: class_jni.clone(),
+                scroll_line: 0,
+            },
         })
     }
 
@@ -1461,7 +1449,10 @@ impl TabKind {
             LeafKind::Plist { artifact } => TabKind::PlistEditor {
                 artifact: artifact.clone(),
             },
-            LeafKind::Cfg { artifact, entry_addr } => TabKind::Cfg {
+            LeafKind::Cfg {
+                artifact,
+                entry_addr,
+            } => TabKind::Cfg {
                 artifact: artifact.clone(),
                 entry_addr: *entry_addr,
             },
@@ -1472,11 +1463,17 @@ impl TabKind {
                 class_jni: class_jni.clone(),
                 method_decl: method_decl.clone(),
             },
-            LeafKind::ObjCClass { artifact, class_name } => TabKind::ObjCClass {
+            LeafKind::ObjCClass {
+                artifact,
+                class_name,
+            } => TabKind::ObjCClass {
                 artifact: artifact.clone(),
                 class_name: class_name.clone(),
             },
-            LeafKind::SwiftType { artifact, mangled_name } => TabKind::SwiftType {
+            LeafKind::SwiftType {
+                artifact,
+                mangled_name,
+            } => TabKind::SwiftType {
                 artifact: artifact.clone(),
                 mangled_name: mangled_name.clone(),
             },
@@ -1486,8 +1483,7 @@ impl TabKind {
 
 impl Tab {
     fn new(kind: TabKind) -> Self {
-        let cfg = matches!(kind, TabKind::Cfg { .. })
-            .then(|| CfgViewState::new(0., 0., 1.));
+        let cfg = matches!(kind, TabKind::Cfg { .. }).then(|| CfgViewState::new(0., 0., 1.));
         let dex_callgraph = matches!(kind, TabKind::DexCallGraph { .. })
             .then(|| DexCallGraphState::new(0., 0., 1.));
         Self {
@@ -1520,7 +1516,10 @@ impl Tab {
         pan_y: f32,
         zoom: f32,
     ) -> Self {
-        let mut tab = Self::new(TabKind::Cfg { artifact, entry_addr });
+        let mut tab = Self::new(TabKind::Cfg {
+            artifact,
+            entry_addr,
+        });
         tab.cfg = Some(CfgViewState::new(pan_x, pan_y, zoom));
         tab
     }
@@ -1532,7 +1531,10 @@ impl Tab {
         pan_y: f32,
         zoom: f32,
     ) -> Self {
-        let mut tab = Self::new(TabKind::DexCallGraph { class_jni, method_decl });
+        let mut tab = Self::new(TabKind::DexCallGraph {
+            class_jni,
+            method_decl,
+        });
         tab.dex_callgraph = Some(DexCallGraphState::new(pan_x, pan_y, zoom));
         tab
     }
@@ -1577,10 +1579,7 @@ pub(crate) struct Shell {
     /// present, display_label as a fallback) so reopening a
     /// different bundle invalidates the cache. `Arc` so the
     /// per-frame render path doesn't clone the tile vec.
-    pub(crate) coverage_layout: Option<(
-        String,
-        Arc<crate::coverage_view::MosaicLayout>,
-    )>,
+    pub(crate) coverage_layout: Option<(String, Arc<crate::coverage_view::MosaicLayout>)>,
     /// Cache key of the layout currently being built on a
     /// background task. Used to avoid kicking off multiple
     /// concurrent builds across rapid repaints — the render
@@ -1756,10 +1755,7 @@ pub(crate) struct Shell {
     /// poll task refreshes the selected device's entry on a
     /// schedule (frida-server doesn't move). Probes off the
     /// gpui thread because frida-core calls block.
-    pub(crate) frida_probes: std::collections::HashMap<
-        glass_device::DeviceId,
-        FridaProbeCache,
-    >,
+    pub(crate) frida_probes: std::collections::HashMap<glass_device::DeviceId, FridaProbeCache>,
     /// Active gadget-injection dialog. `Some` from the moment
     /// the user clicks "Inject Frida gadget" in the device
     /// picker until they Cancel or the executor finishes. The
@@ -1775,8 +1771,7 @@ pub(crate) struct Shell {
     /// install on a rooted device. Same lifecycle as
     /// `injection_progress`: `Some` while running, flips to
     /// `Some(Done)` for the user to read, cleared by Dismiss.
-    pub(crate) frida_server_install:
-        Option<frida_server_install::FridaServerInstallProgress>,
+    pub(crate) frida_server_install: Option<frida_server_install::FridaServerInstallProgress>,
     /// Left-nav "Frida Scripts" section state — cached rows +
     /// expanded flag. Refreshed via `refresh_scripts()` after
     /// any in-GUI script write / delete / toggle, plus on load.
@@ -2034,7 +2029,6 @@ pub(crate) struct ColourPickerState {
     pub current: Option<u32>,
 }
 
-
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Publish the active theme so leaf renderers can reach it without
@@ -2055,7 +2049,11 @@ impl Render for Shell {
             ShellState::Loading => self
                 .progress
                 .as_ref()
-                .and_then(|p| p.lock().ok().map(|p| format!("Glass — Loading {}", p.label)))
+                .and_then(|p| {
+                    p.lock()
+                        .ok()
+                        .map(|p| format!("Glass — Loading {}", p.label))
+                })
                 .unwrap_or_else(|| "Glass — Loading…".to_string()),
             ShellState::Error(_) => "Glass — load failed".to_string(),
             ShellState::Empty => "Glass — no bundle loaded".to_string(),
@@ -2106,12 +2104,7 @@ impl Render for Shell {
                     .hover(|s| s.bg(hover_bg))
                     .cursor_pointer()
                     .child("Search")
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(dim)
-                            .child("⌘F"),
-                    )
+                    .child(div().text_xs().text_color(dim).child("⌘F"))
                     .on_mouse_down(
                         gpui::MouseButton::Left,
                         cx.listener(|this, _ev, window, cx| {
@@ -2141,13 +2134,11 @@ impl Render for Shell {
                     .hover(|s| s.bg(rgb(0x36363c)))
                     .cursor_pointer()
                     .child("Annotations")
-                    .child(
-                        div()
-                            .w(px(6.))
-                            .h(px(6.))
-                            .rounded_full()
-                            .bg(if pane_open { accent } else { hover_bg }),
-                    )
+                    .child(div().w(px(6.)).h(px(6.)).rounded_full().bg(if pane_open {
+                        accent
+                    } else {
+                        hover_bg
+                    }))
                     .on_mouse_down(
                         gpui::MouseButton::Left,
                         cx.listener(|this, _ev, _w, cx| {
@@ -2174,10 +2165,7 @@ impl Render for Shell {
         let edit_count = self
             .bundle()
             .map(|b| {
-                b.edits.len()
-                    + b.smali_edits.len()
-                    + b.plist_edits.len()
-                    + b.manifest_edits.len()
+                b.edits.len() + b.smali_edits.len() + b.plist_edits.len() + b.manifest_edits.len()
             })
             .unwrap_or(0);
         let header = if edit_count > 0 {
@@ -2198,13 +2186,11 @@ impl Render for Shell {
                     .bg(self.theme.state.committed_bg.rgba())
                     .hover(|s| s.bg(self.theme.state.committed_hover.rgba()))
                     .cursor_pointer()
-                    .child(SharedString::from(format!("{edit_count} change{}", if edit_count == 1 { "" } else { "s" })))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(dim)
-                            .child("⌘E"),
-                    )
+                    .child(SharedString::from(format!(
+                        "{edit_count} change{}",
+                        if edit_count == 1 { "" } else { "s" }
+                    )))
+                    .child(div().text_xs().text_color(dim).child("⌘E"))
                     .on_mouse_down(
                         gpui::MouseButton::Left,
                         cx.listener(|this, _ev, _w, cx| {
@@ -2224,12 +2210,7 @@ impl Render for Shell {
         let current_slot = self.window_tint;
         let theme_for_swatch = self.theme.clone();
         let header = {
-            let mut row = div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap_1()
-                .px_2();
+            let mut row = div().flex().flex_row().items_center().gap_1().px_2();
             for slot in 0u8..5 {
                 // The on-window tints are near-black and unreadable at
                 // 14px. Use a punched-up preview instead so the user
@@ -2280,7 +2261,11 @@ impl Render for Shell {
             // its own way in: a clickable Open button that dispatches
             // the same OpenFile action the menu / shortcut use.
             ShellState::Empty => {
-                let open_hint = if cfg!(target_os = "macos") { "⌘O" } else { "Ctrl+O" };
+                let open_hint = if cfg!(target_os = "macos") {
+                    "⌘O"
+                } else {
+                    "Ctrl+O"
+                };
                 div()
                     .flex_1()
                     .flex()
@@ -2343,8 +2328,7 @@ impl Render for Shell {
 
         let colour_picker_overlay: Option<gpui::AnyElement> =
             self.colour_picker.as_ref().map(|state| {
-                colour_picker::render_colour_picker(state, panel, border, fg, cx)
-                    .into_any_element()
+                colour_picker::render_colour_picker(state, panel, border, fg, cx).into_any_element()
             });
 
         let changes_overlay: Option<gpui::AnyElement> = if self.changes_dialog_open {
@@ -2355,28 +2339,22 @@ impl Render for Shell {
             None
         };
 
-        let injection_overlay: Option<gpui::AnyElement> = self
-            .injection_dialog
-            .as_ref()
-            .map(|state| {
+        let injection_overlay: Option<gpui::AnyElement> =
+            self.injection_dialog.as_ref().map(|state| {
                 injection_dialog::render_injection_dialog(
                     self, state, panel, border, fg, dim, accent, cx,
                 )
             });
 
-        let injection_progress_overlay: Option<gpui::AnyElement> = self
-            .injection_progress
-            .as_ref()
-            .map(|progress| {
+        let injection_progress_overlay: Option<gpui::AnyElement> =
+            self.injection_progress.as_ref().map(|progress| {
                 injection_dialog::render_injection_progress(
                     progress, panel, border, fg, dim, accent, cx,
                 )
             });
 
-        let frida_server_install_overlay: Option<gpui::AnyElement> = self
-            .frida_server_install
-            .as_ref()
-            .map(|progress| {
+        let frida_server_install_overlay: Option<gpui::AnyElement> =
+            self.frida_server_install.as_ref().map(|progress| {
                 frida_server_install::render_frida_server_install(
                     progress, panel, border, fg, dim, accent, cx,
                 )
@@ -2392,59 +2370,41 @@ impl Render for Shell {
             .hex_edit
             .as_ref()
             .filter(|e| e.kind == HexEditKind::String)
-            .map(|state| {
-                string_edit_popover::render(state, panel, border, fg, dim, cx)
+            .map(|state| string_edit_popover::render(state, panel, border, fg, dim, cx));
+
+        let class_decl_overlay: Option<gpui::AnyElement> =
+            self.class_decl_edit.as_ref().map(|state| {
+                let annotations =
+                    self.class_annotation_summaries(&state.artifact, &state.class_jni);
+                class_decl_popover::render(state, &annotations, panel, border, fg, dim, accent, cx)
             });
 
-        let class_decl_overlay: Option<gpui::AnyElement> = self
-            .class_decl_edit
-            .as_ref()
-            .map(|state| {
-                let annotations = self
-                    .class_annotation_summaries(&state.artifact, &state.class_jni);
-                class_decl_popover::render(
-                    state, &annotations, panel, border, fg, dim, accent, cx,
-                )
-            });
+        let field_edit_overlay: Option<gpui::AnyElement> = self.field_edit.as_ref().map(|state| {
+            let annotations = self.field_annotation_summaries(
+                &state.artifact,
+                &state.class_jni,
+                &state.original_name,
+                &state.original_signature_jni,
+            );
+            field_popover::render(state, &annotations, panel, border, fg, dim, accent, cx)
+        });
 
-        let field_edit_overlay: Option<gpui::AnyElement> = self
-            .field_edit
-            .as_ref()
-            .map(|state| {
-                let annotations = self.field_annotation_summaries(
-                    &state.artifact,
-                    &state.class_jni,
-                    &state.original_name,
-                    &state.original_signature_jni,
-                );
-                field_popover::render(
-                    state, &annotations, panel, border, fg, dim, accent, cx,
-                )
-            });
-
-        let method_edit_overlay: Option<gpui::AnyElement> = self
-            .method_edit
-            .as_ref()
-            .map(|state| {
+        let method_edit_overlay: Option<gpui::AnyElement> =
+            self.method_edit.as_ref().map(|state| {
                 let annotations = self.method_annotation_summaries(
                     &state.artifact,
                     &state.class_jni,
                     &state.original_name,
                     &state.original_signature_jni,
                 );
-                method_popover::render(
-                    state, &annotations, panel, border, fg, dim, accent, cx,
-                )
+                method_popover::render(state, &annotations, panel, border, fg, dim, accent, cx)
             });
 
         let annotation_overlay: Option<gpui::AnyElement> = self
             .annotation_stack
             .as_ref()
             .filter(|s| !s.frames.is_empty())
-            .map(|stack| {
-                annotation_popover::render(stack, panel, border, fg, dim, accent, cx)
-            });
-
+            .map(|stack| annotation_popover::render(stack, panel, border, fg, dim, accent, cx));
 
         let disasm_edit_suggestions_overlay: Option<gpui::AnyElement> = self
             .disasm_edit
@@ -2456,9 +2416,7 @@ impl Render for Shell {
             .op_edit
             .as_ref()
             .filter(|e| !e.suggestions.is_empty())
-            .map(|state| {
-                op_editor::render_suggestions(state, panel, border, dim, cx)
-            });
+            .map(|state| op_editor::render_suggestions(state, panel, border, dim, cx));
 
         let about_overlay: Option<gpui::AnyElement> = if self.about_open {
             Some(about::render_about(panel, border, fg, dim, cx))
@@ -2650,10 +2608,7 @@ impl Render for Shell {
                     this.code_editor_handle_named_key("left", cx);
                     return;
                 }
-                if this.disasm_edit.is_some()
-                    || this.hex_edit.is_some()
-                    || this.palette_open
-                {
+                if this.disasm_edit.is_some() || this.hex_edit.is_some() || this.palette_open {
                     return;
                 }
                 this.hex_move_byte(-1, cx);
@@ -2687,10 +2642,7 @@ impl Render for Shell {
                     this.code_editor_handle_named_key("right", cx);
                     return;
                 }
-                if this.disasm_edit.is_some()
-                    || this.hex_edit.is_some()
-                    || this.palette_open
-                {
+                if this.disasm_edit.is_some() || this.hex_edit.is_some() || this.palette_open {
                     return;
                 }
                 this.hex_move_byte(1, cx);
@@ -2881,7 +2833,8 @@ impl Render for Shell {
                     this.palette_asm_commit_template(cx);
                     return;
                 }
-                if k.modifiers.platform && k.key == "b"
+                if k.modifiers.platform
+                    && k.key == "b"
                     && this.palette_mode == PaletteMode::Binary
                     && this.annotation_edit.is_none()
                 {
@@ -2899,15 +2852,13 @@ impl Render for Shell {
             // pointer travel freely; `debug_dock_resize_anchor`
             // gates the handlers so they're no-ops outside a
             // drag.
-            .on_mouse_move(cx.listener(
-                |shell, ev: &gpui::MouseMoveEvent, _w, cx| {
-                    if shell.debug_dock_resize_anchor.is_some()
-                        && ev.pressed_button == Some(gpui::MouseButton::Left)
-                    {
-                        shell.update_dock_resize(ev.position.y, cx);
-                    }
-                },
-            ))
+            .on_mouse_move(cx.listener(|shell, ev: &gpui::MouseMoveEvent, _w, cx| {
+                if shell.debug_dock_resize_anchor.is_some()
+                    && ev.pressed_button == Some(gpui::MouseButton::Left)
+                {
+                    shell.update_dock_resize(ev.position.y, cx);
+                }
+            }))
             .on_mouse_up(
                 gpui::MouseButton::Left,
                 cx.listener(|shell, _ev, _w, cx| {
@@ -3006,13 +2957,11 @@ impl Render for Shell {
     }
 }
 
-
 #[derive(Clone)]
 pub(crate) enum RowAction {
     Toggle(Vec<usize>),
     Select(LeafId),
 }
-
 
 /// Centred modal saying "Saving patched bundle…". Renders while
 /// `Shell::export_in_progress` is true; the click backdrop is
@@ -3088,12 +3037,9 @@ fn render_export_progress(
                         .bg(theme::current().shell.accent.rgba()),
                 ),
         )
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            |_ev, _w, cx: &mut gpui::App| {
-                cx.stop_propagation();
-            },
-        );
+        .on_mouse_down(gpui::MouseButton::Left, |_ev, _w, cx: &mut gpui::App| {
+            cx.stop_propagation();
+        });
     gpui::div()
         .absolute()
         .inset_0()
@@ -3132,12 +3078,9 @@ fn render_disasm_edit_suggestions(
         .occlude()
         // Eat clicks on the panel itself so the parent overlay
         // doesn't intercept; per-row clickers run on top.
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            |_ev, _w, cx: &mut gpui::App| {
-                cx.stop_propagation();
-            },
-        );
+        .on_mouse_down(gpui::MouseButton::Left, |_ev, _w, cx: &mut gpui::App| {
+            cx.stop_propagation();
+        });
     let header_text = match state.suggestions.first().map(|s| s.kind) {
         Some(EditSuggestionKind::Mnemonic) => "Mnemonics  (Tab to insert)",
         Some(EditSuggestionKind::Symbol) => "Symbols  (Tab to insert)",

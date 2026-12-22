@@ -56,20 +56,13 @@ impl Bundle {
         let art = self
             .artifacts
             .iter()
-            .find(|a| {
-                a.label == artifact_ref
-                    || a.id.to_string().starts_with(artifact_ref)
-            })
+            .find(|a| a.label == artifact_ref || a.id.to_string().starts_with(artifact_ref))
             .with_context(|| format!("no artifact matches {artifact_ref:?}"))?;
         let symbols = SymbolMap::build(&art.binary.container);
         let entry_addr = resolve_func_ref(&symbols, func_ref)
             .with_context(|| format!("no function for {func_ref:?}"))?;
-        let cfg = glass_arch_arm::build_function_cfg(
-            &art.binary.container,
-            &symbols,
-            entry_addr,
-        )
-        .with_context(|| format!("no function at 0x{entry_addr:x}"))?;
+        let cfg = glass_arch_arm::build_function_cfg(&art.binary.container, &symbols, entry_addr)
+            .with_context(|| format!("no function at 0x{entry_addr:x}"))?;
         let function = symbols
             .at(entry_addr)
             .map(|s| s.display_name.clone())
@@ -111,28 +104,17 @@ impl Bundle {
     /// List every call site in the function — useful for "what does
     /// this function depend on?" analyses without rebuilding the
     /// listing rows.
-    pub fn calls_from(
-        &self,
-        artifact_ref: &str,
-        func_ref: &str,
-    ) -> Result<CallsFromResult> {
+    pub fn calls_from(&self, artifact_ref: &str, func_ref: &str) -> Result<CallsFromResult> {
         let art = self
             .artifacts
             .iter()
-            .find(|a| {
-                a.label == artifact_ref
-                    || a.id.to_string().starts_with(artifact_ref)
-            })
+            .find(|a| a.label == artifact_ref || a.id.to_string().starts_with(artifact_ref))
             .with_context(|| format!("no artifact matches {artifact_ref:?}"))?;
         let symbols = SymbolMap::build(&art.binary.container);
         let entry_addr = resolve_func_ref(&symbols, func_ref)
             .with_context(|| format!("no function for {func_ref:?}"))?;
-        let cfg = glass_arch_arm::build_function_cfg(
-            &art.binary.container,
-            &symbols,
-            entry_addr,
-        )
-        .with_context(|| format!("no function at 0x{entry_addr:x}"))?;
+        let cfg = glass_arch_arm::build_function_cfg(&art.binary.container, &symbols, entry_addr)
+            .with_context(|| format!("no function at 0x{entry_addr:x}"))?;
         let function = symbols
             .at(entry_addr)
             .map(|s| s.display_name.clone())

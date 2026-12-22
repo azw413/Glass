@@ -26,9 +26,7 @@
 //! ```
 
 use smali::smali_ops::{DexOp, MethodRef, SmaliRegister};
-use smali::types::{
-    MethodSignature, Modifier, SmaliClass, SmaliMethod, SmaliOp,
-};
+use smali::types::{MethodSignature, Modifier, SmaliClass, SmaliMethod, SmaliOp};
 
 use crate::injection::{InjectionPlan, PatchMethod, PatchTarget};
 
@@ -42,27 +40,23 @@ pub const GADGET_LIBRARY_NAME: &str = "frida-gadget";
 pub enum PatchError {
     #[error("plan target {0} not implemented yet (synthesising an Application class needs M3.2d)")]
     SynthesiseNotImplemented(&'static str),
-    #[error("class {class_jni} doesn't contain a method {method_name} matching the planner's choice")]
-    MethodNotFound { class_jni: String, method_name: String },
+    #[error(
+        "class {class_jni} doesn't contain a method {method_name} matching the planner's choice"
+    )]
+    MethodNotFound {
+        class_jni: String,
+        method_name: String,
+    },
 }
 
 /// Apply the plan to `class` and return a mutated clone. Caller
 /// then stages the result through the normal smali-edits path.
-pub fn apply_plan(
-    class: &SmaliClass,
-    plan: &InjectionPlan,
-) -> Result<SmaliClass, PatchError> {
+pub fn apply_plan(class: &SmaliClass, plan: &InjectionPlan) -> Result<SmaliClass, PatchError> {
     let (method_name, method_kind) = match &plan.patch_target {
-        PatchTarget::ExistingApplication { method, .. } => {
-            (method_name_for(*method), *method)
-        }
-        PatchTarget::LauncherActivity { method, .. } => {
-            (method_name_for(*method), *method)
-        }
+        PatchTarget::ExistingApplication { method, .. } => (method_name_for(*method), *method),
+        PatchTarget::LauncherActivity { method, .. } => (method_name_for(*method), *method),
         PatchTarget::SynthesiseRequired => {
-            return Err(PatchError::SynthesiseNotImplemented(
-                "Synthesise required",
-            ));
+            return Err(PatchError::SynthesiseNotImplemented("Synthesise required"));
         }
     };
     let mut out = class.clone();
@@ -177,9 +171,7 @@ mod tests {
             name: ObjectIdentifier::from_jni_type(jni),
             modifiers: vec![Modifier::Public],
             source: None,
-            super_class: ObjectIdentifier::from_jni_type(
-                "Landroid/app/Application;",
-            ),
+            super_class: ObjectIdentifier::from_jni_type("Landroid/app/Application;"),
             implements: vec![],
             annotations: vec![],
             fields: vec![],

@@ -68,13 +68,21 @@ fn automation_dispatch(cmd: &Cmd, format: Format) -> Option<Result<()>> {
             package.clone(),
             format,
         )),
-        Cmd::DevicePull { serial, remote, local } => Some(verbs::device_pull(
+        Cmd::DevicePull {
+            serial,
+            remote,
+            local,
+        } => Some(verbs::device_pull(
             serial.clone(),
             remote.clone(),
             local.clone(),
             format,
         )),
-        Cmd::DevicePush { serial, local, remote } => Some(verbs::device_push(
+        Cmd::DevicePush {
+            serial,
+            local,
+            remote,
+        } => Some(verbs::device_push(
             serial.clone(),
             local.clone(),
             remote.clone(),
@@ -90,40 +98,59 @@ fn automation_dispatch(cmd: &Cmd, format: Format) -> Option<Result<()>> {
         }
         Cmd::BinaryInfo { path } => Some(verbs::binary_info(path.clone(), format)),
         Cmd::Hash { path } => Some(verbs::hash(path.clone(), format)),
-        Cmd::Symbols { path, artifact, filter, kind, limit } => {
-            Some(verbs::symbols(
-                path.clone(),
-                artifact.clone(),
-                filter.clone(),
-                kind.map(Into::into),
-                *limit,
-                format,
-            ))
-        }
-        Cmd::SymbolAt { path, addr, artifact } => Some(verbs::symbol_at(
+        Cmd::Symbols {
+            path,
+            artifact,
+            filter,
+            kind,
+            limit,
+        } => Some(verbs::symbols(
+            path.clone(),
+            artifact.clone(),
+            filter.clone(),
+            kind.map(Into::into),
+            *limit,
+            format,
+        )),
+        Cmd::SymbolAt {
+            path,
+            addr,
+            artifact,
+        } => Some(verbs::symbol_at(
             path.clone(),
             addr.clone(),
             artifact.clone(),
             format,
         )),
         Cmd::Demangle { name } => Some(verbs::demangle(name.clone(), format)),
-        Cmd::Disasm { path, artifact, section, limit } => Some(verbs::disasm(
+        Cmd::Disasm {
+            path,
+            artifact,
+            section,
+            limit,
+        } => Some(verbs::disasm(
             path.clone(),
             artifact.clone(),
             section.clone(),
             *limit,
             format,
         )),
-        Cmd::Decode { word, addr } => {
-            Some(verbs::decode(word.clone(), addr.clone(), format))
-        }
-        Cmd::CfgOf { path, artifact, func } => Some(verbs::cfg_of(
+        Cmd::Decode { word, addr } => Some(verbs::decode(word.clone(), addr.clone(), format)),
+        Cmd::CfgOf {
+            path,
+            artifact,
+            func,
+        } => Some(verbs::cfg_of(
             path.clone(),
             artifact.clone(),
             func.clone(),
             format,
         )),
-        Cmd::CallsFrom { path, artifact, func } => Some(verbs::calls_from(
+        Cmd::CallsFrom {
+            path,
+            artifact,
+            func,
+        } => Some(verbs::calls_from(
             path.clone(),
             artifact.clone(),
             func.clone(),
@@ -132,7 +159,13 @@ fn automation_dispatch(cmd: &Cmd, format: Format) -> Option<Result<()>> {
         Cmd::Classes { path, package } => {
             Some(verbs::classes(path.clone(), package.clone(), format))
         }
-        Cmd::Types { path, artifact, package, kind, limit } => Some(verbs::types(
+        Cmd::Types {
+            path,
+            artifact,
+            package,
+            kind,
+            limit,
+        } => Some(verbs::types(
             path.clone(),
             artifact.clone(),
             package.clone(),
@@ -140,21 +173,32 @@ fn automation_dispatch(cmd: &Cmd, format: Format) -> Option<Result<()>> {
             *limit,
             format,
         )),
-        Cmd::Type { path, artifact, name, raw } => Some(verbs::type_detail(
+        Cmd::Type {
+            path,
+            artifact,
+            name,
+            raw,
+        } => Some(verbs::type_detail(
             path.clone(),
             artifact.clone(),
             name.clone(),
             *raw,
             format,
         )),
-        Cmd::Scripts { bundle } => {
-            Some(scripts_verbs::scripts(bundle.clone(), format))
-        }
-        Cmd::ScriptRead { name } => {
-            Some(scripts_verbs::script_read(name.clone(), format))
-        }
-        Cmd::ScriptWrite { name, body, body_file, description, tags } => {
-            let tags_opt = if tags.is_empty() { None } else { Some(tags.clone()) };
+        Cmd::Scripts { bundle } => Some(scripts_verbs::scripts(bundle.clone(), format)),
+        Cmd::ScriptRead { name } => Some(scripts_verbs::script_read(name.clone(), format)),
+        Cmd::ScriptWrite {
+            name,
+            body,
+            body_file,
+            description,
+            tags,
+        } => {
+            let tags_opt = if tags.is_empty() {
+                None
+            } else {
+                Some(tags.clone())
+            };
             Some(scripts_verbs::script_write(
                 name.clone(),
                 body.clone(),
@@ -164,22 +208,28 @@ fn automation_dispatch(cmd: &Cmd, format: Format) -> Option<Result<()>> {
                 format,
             ))
         }
-        Cmd::ScriptDelete { name } => {
-            Some(scripts_verbs::script_delete(name.clone(), format))
-        }
-        Cmd::ScriptEnable { bundle, name } => Some(
-            scripts_verbs::script_enable(bundle.clone(), name.clone(), format),
-        ),
-        Cmd::ScriptDisable { bundle, name } => Some(
-            scripts_verbs::script_disable(bundle.clone(), name.clone(), format),
-        ),
+        Cmd::ScriptDelete { name } => Some(scripts_verbs::script_delete(name.clone(), format)),
+        Cmd::ScriptEnable { bundle, name } => Some(scripts_verbs::script_enable(
+            bundle.clone(),
+            name.clone(),
+            format,
+        )),
+        Cmd::ScriptDisable { bundle, name } => Some(scripts_verbs::script_disable(
+            bundle.clone(),
+            name.clone(),
+            format,
+        )),
         Cmd::EnabledScripts { bundle } => {
             Some(scripts_verbs::enabled_scripts(bundle.clone(), format))
         }
-        Cmd::Smali { path, class } => {
-            Some(verbs::smali(path.clone(), class.clone(), format))
-        }
-        Cmd::SmaliSet { path, class, body, file, patches } => {
+        Cmd::Smali { path, class } => Some(verbs::smali(path.clone(), class.clone(), format)),
+        Cmd::SmaliSet {
+            path,
+            class,
+            body,
+            file,
+            patches,
+        } => {
             let source = match (body.clone(), file.clone()) {
                 (Some(s), None) => verbs::SmaliBodySource::Inline(s),
                 (None, Some(p)) => verbs::SmaliBodySource::File(p),
@@ -198,54 +248,66 @@ fn automation_dispatch(cmd: &Cmd, format: Format) -> Option<Result<()>> {
                 format,
             ))
         }
-        Cmd::Methods { path, class } => {
-            Some(verbs::methods(path.clone(), class.clone(), format))
-        }
-        Cmd::Fields { path, class } => {
-            Some(verbs::fields(path.clone(), class.clone(), format))
-        }
-        Cmd::MethodCalls { path, class, method } => Some(verbs::method_calls(
+        Cmd::Methods { path, class } => Some(verbs::methods(path.clone(), class.clone(), format)),
+        Cmd::Fields { path, class } => Some(verbs::fields(path.clone(), class.clone(), format)),
+        Cmd::MethodCalls {
+            path,
+            class,
+            method,
+        } => Some(verbs::method_calls(
             path.clone(),
             class.clone(),
             method.clone(),
             format,
         )),
-        Cmd::XrefAddr { path, artifact, addr } => Some(verbs::xref_addr(
+        Cmd::XrefAddr {
+            path,
+            artifact,
+            addr,
+        } => Some(verbs::xref_addr(
             path.clone(),
             artifact.clone(),
             addr.clone(),
             format,
         )),
-        Cmd::Callers { path, artifact, symbol } => Some(verbs::callers(
+        Cmd::Callers {
+            path,
+            artifact,
+            symbol,
+        } => Some(verbs::callers(
             path.clone(),
             artifact.clone(),
             symbol.clone(),
             format,
         )),
-        Cmd::DexCallers { path, method_key } => Some(verbs::dex_callers(
-            path.clone(),
-            method_key.clone(),
-            format,
-        )),
-        Cmd::FieldRefs { path, field_ref } => Some(verbs::field_refs(
-            path.clone(),
-            field_ref.clone(),
-            format,
-        )),
-        Cmd::Search { path, query, limit } => Some(verbs::search(
-            path.clone(),
-            query.clone(),
-            *limit,
-            format,
-        )),
-        Cmd::Strings { path, artifact, min, limit } => Some(verbs::strings(
+        Cmd::DexCallers { path, method_key } => {
+            Some(verbs::dex_callers(path.clone(), method_key.clone(), format))
+        }
+        Cmd::FieldRefs { path, field_ref } => {
+            Some(verbs::field_refs(path.clone(), field_ref.clone(), format))
+        }
+        Cmd::Search { path, query, limit } => {
+            Some(verbs::search(path.clone(), query.clone(), *limit, format))
+        }
+        Cmd::Strings {
+            path,
+            artifact,
+            min,
+            limit,
+        } => Some(verbs::strings(
             path.clone(),
             artifact.clone(),
             *min,
             *limit,
             format,
         )),
-        Cmd::BinSearch { path, artifact, pattern, section, limit } => Some(verbs::bin_search(
+        Cmd::BinSearch {
+            path,
+            artifact,
+            pattern,
+            section,
+            limit,
+        } => Some(verbs::bin_search(
             path.clone(),
             artifact.clone(),
             pattern.clone(),
@@ -253,7 +315,13 @@ fn automation_dispatch(cmd: &Cmd, format: Format) -> Option<Result<()>> {
             *limit,
             format,
         )),
-        Cmd::InsnSearch { path, artifact, pattern, section, limit } => Some(verbs::insn_search(
+        Cmd::InsnSearch {
+            path,
+            artifact,
+            pattern,
+            section,
+            limit,
+        } => Some(verbs::insn_search(
             path.clone(),
             artifact.clone(),
             pattern.clone(),
@@ -261,7 +329,14 @@ fn automation_dispatch(cmd: &Cmd, format: Format) -> Option<Result<()>> {
             *limit,
             format,
         )),
-        Cmd::Patch { path, artifact, addr, insn, bytes, patches } => Some(verbs::patch(
+        Cmd::Patch {
+            path,
+            artifact,
+            addr,
+            insn,
+            bytes,
+            patches,
+        } => Some(verbs::patch(
             path.clone(),
             artifact.clone(),
             addr.clone(),
@@ -279,7 +354,13 @@ fn automation_dispatch(cmd: &Cmd, format: Format) -> Option<Result<()>> {
         Cmd::PatchSchema => Some(verbs::patch_schema(format)),
         Cmd::Annotations { path } => Some(verbs::annotations(path.clone(), format)),
         Cmd::DbDump { path } => Some(verbs::db_dump_v2(path.clone(), format)),
-        Cmd::SetRename { path, key_kind, key, method, name } => Some(verbs::set_rename(
+        Cmd::SetRename {
+            path,
+            key_kind,
+            key,
+            method,
+            name,
+        } => Some(verbs::set_rename(
             path.clone(),
             key_kind.clone(),
             key.clone(),
@@ -287,7 +368,13 @@ fn automation_dispatch(cmd: &Cmd, format: Format) -> Option<Result<()>> {
             name.clone(),
             format,
         )),
-        Cmd::SetComment { path, key_kind, key, method, body } => Some(verbs::set_comment(
+        Cmd::SetComment {
+            path,
+            key_kind,
+            key,
+            method,
+            body,
+        } => Some(verbs::set_comment(
             path.clone(),
             key_kind.clone(),
             key.clone(),
@@ -295,7 +382,13 @@ fn automation_dispatch(cmd: &Cmd, format: Format) -> Option<Result<()>> {
             body.clone(),
             format,
         )),
-        Cmd::SetColour { path, key_kind, key, method, rgba } => Some(verbs::set_colour(
+        Cmd::SetColour {
+            path,
+            key_kind,
+            key,
+            method,
+            rgba,
+        } => Some(verbs::set_colour(
             path.clone(),
             key_kind.clone(),
             key.clone(),
@@ -303,7 +396,12 @@ fn automation_dispatch(cmd: &Cmd, format: Format) -> Option<Result<()>> {
             rgba.clone(),
             format,
         )),
-        Cmd::ClearAnnotation { path, key_kind, key, method } => Some(verbs::clear_annotation(
+        Cmd::ClearAnnotation {
+            path,
+            key_kind,
+            key,
+            method,
+        } => Some(verbs::clear_annotation(
             path.clone(),
             key_kind.clone(),
             key.clone(),
@@ -608,23 +706,13 @@ enum Cmd {
     },
     /// Delete a script (both the `.js` file and its metadata) and
     /// every per-bundle enabled row that referenced it.
-    ScriptDelete {
-        name: String,
-    },
+    ScriptDelete { name: String },
     /// Mark a script as enabled for the given bundle. Idempotent.
-    ScriptEnable {
-        bundle: PathBuf,
-        name: String,
-    },
+    ScriptEnable { bundle: PathBuf, name: String },
     /// Mark a script as disabled for the given bundle. Idempotent.
-    ScriptDisable {
-        bundle: PathBuf,
-        name: String,
-    },
+    ScriptDisable { bundle: PathBuf, name: String },
     /// List the script names currently enabled for the given bundle.
-    EnabledScripts {
-        bundle: PathBuf,
-    },
+    EnabledScripts { bundle: PathBuf },
     /// Print the full smali body of a class.
     Smali {
         path: PathBuf,
@@ -892,9 +980,7 @@ enum Cmd {
         fresh: bool,
     },
     /// Show what's stored in the persistence DB for a given bundle path.
-    DbDump {
-        path: PathBuf,
-    },
+    DbDump { path: PathBuf },
     /// Inject a fake open-tab record into the DB. Used to test restore.
     DbInjectTab {
         path: PathBuf,
@@ -935,8 +1021,7 @@ fn main() -> Result<()> {
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
         .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "warn".into()),
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "warn".into()),
         )
         .init();
 
@@ -945,7 +1030,10 @@ fn main() -> Result<()> {
         Some(c) => c,
         // No subcommand → fall back to GUI. Honour any positional
         // path + the top-level --fresh flag.
-        None => Cmd::Gui { path: cli.path, fresh: cli.fresh },
+        None => Cmd::Gui {
+            path: cli.path,
+            fresh: cli.fresh,
+        },
     };
     let format = Format::from_flag(cli.text);
     // Top-level verbs that don't fit the verb-table pattern.
@@ -974,16 +1062,17 @@ fn main() -> Result<()> {
         Cmd::Bundle { path } => dump_bundle(path),
         Cmd::Gui { path, fresh } => run_gui(path, fresh),
         Cmd::DbInjectTab { path, class_jni } => db_inject_tab(path, class_jni),
-        Cmd::StringComments { path, section, limit } => {
-            dump_string_comments(path, section, limit)
-        }
+        Cmd::StringComments {
+            path,
+            section,
+            limit,
+        } => dump_string_comments(path, section, limit),
         Cmd::PltProbe { path } => plt_probe(path),
         Cmd::Cfg { path, entry_hex } => {
             let entry = u64::from_str_radix(entry_hex.trim_start_matches("0x"), 16)?;
             let bin = glass_arch_arm::Arm64Binary::open(&path)?;
             let symbols = glass_arch_arm::SymbolMap::build(&bin.container);
-            let Some(cfg) =
-                glass_arch_arm::build_function_cfg(&bin.container, &symbols, entry)
+            let Some(cfg) = glass_arch_arm::build_function_cfg(&bin.container, &symbols, entry)
             else {
                 anyhow::bail!("no function at 0x{entry:x}");
             };
@@ -997,9 +1086,7 @@ fn main() -> Result<()> {
             let max_rank = cfg.layout.iter().map(|l| l.rank).max().unwrap_or(0);
             let total_calls: usize = cfg.blocks.iter().map(|b| b.calls.len()).sum();
             let exits = cfg.blocks.iter().filter(|b| b.exits_function).count();
-            println!(
-                "max_rank={max_rank}  total_calls={total_calls}  exit_blocks={exits}",
-            );
+            println!("max_rank={max_rank}  total_calls={total_calls}  exit_blocks={exits}",);
             for (block, layout) in cfg.blocks.iter().zip(cfg.layout.iter()).take(10) {
                 println!(
                     "  block {:>2} rank={} pos=({:.1},{:.1}) addr=0x{:x}..0x{:x} ({} insns, {} calls){}",
@@ -1026,7 +1113,12 @@ fn main() -> Result<()> {
             println!("read {} MB in {:?}", bytes.len() / 1_000_000, t.elapsed());
             let t = Instant::now();
             let id = glass_db::ArtifactId::from_bytes(&bytes);
-            println!("hash {} MB in {:?} -> {}", bytes.len() / 1_000_000, t.elapsed(), id);
+            println!(
+                "hash {} MB in {:?} -> {}",
+                bytes.len() / 1_000_000,
+                t.elapsed(),
+                id
+            );
             Ok(())
         }
         // Automation verbs are already handled by automation_dispatch
@@ -1116,10 +1208,13 @@ fn plt_probe(path: PathBuf) -> Result<()> {
     }
     // Group relocations by section name.
     use std::collections::HashMap;
-    let mut by_sec: HashMap<&str, Vec<&mcforge::container::Relocation>> =
-        HashMap::new();
+    let mut by_sec: HashMap<&str, Vec<&mcforge::container::Relocation>> = HashMap::new();
     for r in &c.relocations {
-        let name = c.sections.get(r.section.0).map(|s| s.name.as_str()).unwrap_or("?");
+        let name = c
+            .sections
+            .get(r.section.0)
+            .map(|s| s.name.as_str())
+            .unwrap_or("?");
         by_sec.entry(name).or_default().push(r);
     }
     println!("=== relocation counts by target section ===");
@@ -1146,11 +1241,7 @@ fn plt_probe(path: PathBuf) -> Result<()> {
     Ok(())
 }
 
-fn dump_string_comments(
-    path: PathBuf,
-    section_arg: Option<String>,
-    limit: usize,
-) -> Result<()> {
+fn dump_string_comments(path: PathBuf, section_arg: Option<String>, limit: usize) -> Result<()> {
     use std::sync::Arc;
     let bin = glass_arch_arm::Arm64Binary::open(&path)?;
     let symbols = glass_arch_arm::SymbolMap::build(&bin.container);
@@ -1179,12 +1270,9 @@ fn dump_string_comments(
     // AArch64 decodes on demand and leaves the slot empty. Mirrors
     // `glass_ui::loader::build_text_section_bytes`.
     let symbol_addresses: Vec<u64> = symbols.iter().map(|s| s.address).collect();
-    let precomputed = glass_arch_arm::precompute_section_insns(
-        &bin.container,
-        section_index,
-        &symbol_addresses,
-    )
-    .map(Arc::new);
+    let precomputed =
+        glass_arch_arm::precompute_section_insns(&bin.container, section_index, &symbol_addresses)
+            .map(Arc::new);
 
     let text = glass_ui::TextSectionBytes {
         base: text_sec.address,
@@ -1229,7 +1317,14 @@ fn dump_string_comments(
     let mut solid = 0usize;
     let mut dotted = 0usize;
     for r in &rows {
-        if let glass_ui::ListingRow::Instruction { address, comment, mnemonic, arrows, .. } = r {
+        if let glass_ui::ListingRow::Instruction {
+            address,
+            comment,
+            mnemonic,
+            arrows,
+            ..
+        } = r
+        {
             if comment.contains('"') {
                 found += 1;
                 if found <= limit {
@@ -1240,7 +1335,9 @@ fn dump_string_comments(
                 rows_with_arrows += 1;
                 total_segments += arrows.len();
                 for s in arrows.iter() {
-                    if s.lane > max_lane { max_lane = s.lane; }
+                    if s.lane > max_lane {
+                        max_lane = s.lane;
+                    }
                     match s.style {
                         glass_ui::ArrowStyle::Solid => solid += 1,
                         glass_ui::ArrowStyle::Dotted => dotted += 1,
@@ -1276,11 +1373,17 @@ fn db_inject_tab(path: PathBuf, class_jni: String) -> Result<()> {
         annotations_pane_open: false,
         window_tint: 0,
     });
-    rec.open_tabs.push(glass_db::TabState::SmaliClass { class_jni, scroll_line: 0 });
+    rec.open_tabs.push(glass_db::TabState::SmaliClass {
+        class_jni,
+        scroll_line: 0,
+    });
     rec.active_tab = Some(rec.open_tabs.len() - 1);
     db.save_bundle(id, rec);
     db.flush()?;
-    println!("injected tab; relaunch `glass gui {}` to restore", path.display());
+    println!(
+        "injected tab; relaunch `glass gui {}` to restore",
+        path.display()
+    );
     Ok(())
 }
 
@@ -1293,7 +1396,12 @@ fn run_gui(path: Option<PathBuf>, fresh: bool) -> Result<()> {
 fn dump_arm64(path: PathBuf, limit: usize) -> Result<()> {
     let binary = glass_arch_arm::Arm64Binary::open(&path)?;
     let rows = glass_arch_arm::linear_sweep(&binary.container)?;
-    println!("# {} ({} bytes) — {} rows", path.display(), binary.bytes.len(), rows.len());
+    println!(
+        "# {} ({} bytes) — {} rows",
+        path.display(),
+        binary.bytes.len(),
+        rows.len()
+    );
     for row in rows.iter().take(limit) {
         println!(
             "0x{:016x}  {:02x} {:02x} {:02x} {:02x}  {}",
@@ -1347,13 +1455,20 @@ fn dump_bundle(path: PathBuf) -> Result<()> {
             println!("  bundle id     : {:?}", ipa.info.bundle_id);
             println!("  display name  : {:?}", ipa.info.display_name);
             println!("  executable    : {:?}", ipa.info.executable);
-            println!("  version       : {:?} (build {:?})", ipa.info.short_version, ipa.info.build_version);
+            println!(
+                "  version       : {:?} (build {:?})",
+                ipa.info.short_version, ipa.info.build_version
+            );
             println!("  min iOS       : {:?}", ipa.info.min_os);
             println!("  platform      : {:?}", ipa.info.platform);
             match &ipa.main_executable {
                 Some(bin) => {
                     let sm = glass_arch_arm::SymbolMap::build(&bin.container);
-                    println!("  main exec     : loaded ({} bytes, {} symbols)", bin.bytes.len(), sm.len());
+                    println!(
+                        "  main exec     : loaded ({} bytes, {} symbols)",
+                        bin.bytes.len(),
+                        sm.len()
+                    );
                     for sym in sm.iter().take(5) {
                         println!("      {:016x}  {}", sym.address, sym.display_name);
                     }
@@ -1383,7 +1498,12 @@ fn dump_bundle(path: PathBuf) -> Result<()> {
             }
             println!("  frameworks    : {}", ipa.frameworks.len());
             for fw in &ipa.frameworks {
-                println!("      {}  ({} bytes)  {}", fw.name, fw.bytes.len(), fw.archive_path);
+                println!(
+                    "      {}  ({} bytes)  {}",
+                    fw.name,
+                    fw.bytes.len(),
+                    fw.archive_path
+                );
             }
         }
     }

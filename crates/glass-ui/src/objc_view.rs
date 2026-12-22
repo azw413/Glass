@@ -10,9 +10,7 @@
 
 use std::sync::Arc;
 
-use gpui::{
-    div, list, prelude::*, px, rgb, App, Context, ListAlignment, ListState, SharedString,
-};
+use gpui::{div, list, prelude::*, px, rgb, App, Context, ListAlignment, ListState, SharedString};
 
 use crate::listing_render::LISTING_ROW_MIN_WIDTH;
 use crate::palette::{chunk_colour, COLOUR_PLAIN, COLOUR_ROW_SELECTED};
@@ -34,7 +32,10 @@ pub(crate) fn render_objc_tab(
         .and_then(|i| shell.tabs.get(i))
         .map(|t| t.kind.clone())
     {
-        Some(TabKind::ObjCClass { artifact, class_name }) => (artifact, class_name),
+        Some(TabKind::ObjCClass {
+            artifact,
+            class_name,
+        }) => (artifact, class_name),
         _ => return div().flex_1().into_any_element(),
     };
 
@@ -44,10 +45,7 @@ pub(crate) fn render_objc_tab(
         .cloned()
         .unwrap_or_else(|| Arc::new(Vec::new()));
 
-    let (scroll, h_offset, selected_row) = match shell
-        .active_tab
-        .and_then(|i| shell.tabs.get(i))
-    {
+    let (scroll, h_offset, selected_row) = match shell.active_tab.and_then(|i| shell.tabs.get(i)) {
         Some(tab) => (tab.scroll.clone(), tab.h_offset, tab.selected_row),
         None => (
             ListState::new(rows.len(), ListAlignment::Top, px(2000.)),
@@ -57,8 +55,7 @@ pub(crate) fn render_objc_tab(
     };
 
     let v_scrollbar = list_scrollbar(&scroll, border, dim);
-    let h_scrollbar =
-        horizontal_scrollbar_offset(h_offset, px(LISTING_ROW_MIN_WIDTH), border, dim);
+    let h_scrollbar = horizontal_scrollbar_offset(h_offset, px(LISTING_ROW_MIN_WIDTH), border, dim);
     let max_h = px(LISTING_ROW_MIN_WIDTH);
     let weak = cx.entity().downgrade();
     let weak_for_scroll = weak.clone();
@@ -73,14 +70,12 @@ pub(crate) fn render_objc_tab(
                 .flex_1()
                 .relative()
                 .overflow_hidden()
-                .on_scroll(cx.listener(
-                    move |this, ev: &gpui::ScrollEvent, _w, cx| {
-                        let dx = ev.delta.pixel_delta(px(ROW_H)).x;
-                        if dx != px(0.) {
-                            this.scroll_h_by(-dx, max_h, cx);
-                        }
-                    },
-                ))
+                .on_scroll(cx.listener(move |this, ev: &gpui::ScrollEvent, _w, cx| {
+                    let dx = ev.delta.pixel_delta(px(ROW_H)).x;
+                    if dx != px(0.) {
+                        this.scroll_h_by(-dx, max_h, cx);
+                    }
+                }))
                 .child(
                     list(scroll, {
                         let rows = rows.clone();
@@ -155,8 +150,7 @@ fn render_row(
                 if let Some(section_name) = section {
                     let weak = weak.clone();
                     let artifact = artifact.clone();
-                    let tooltip_label =
-                        format!("Follow {}  (⇧+click = new tab)", tok.text);
+                    let tooltip_label = format!("Follow {}  (⇧+click = new tab)", tok.text);
                     let chip = base
                         .id(("objc-addr", index * 1024 + i))
                         .cursor_pointer()
@@ -177,12 +171,7 @@ fn render_row(
                                             cx,
                                         );
                                     } else {
-                                        shell.open_listing_at(
-                                            artifact,
-                                            section_name,
-                                            target,
-                                            cx,
-                                        );
+                                        shell.open_listing_at(artifact, section_name, target, cx);
                                     }
                                 });
                                 cx.stop_propagation();
@@ -204,11 +193,7 @@ fn render_row(
 
     let _ = COLOUR_ROW_SELECTED;
     let weak_row = weak.clone();
-    let mut shell_row = div()
-        .h(px(ROW_H))
-        .w_full()
-        .overflow_hidden()
-        .relative();
+    let mut shell_row = div().h(px(ROW_H)).w_full().overflow_hidden().relative();
     if is_selected {
         shell_row = shell_row.bg(accent);
     }

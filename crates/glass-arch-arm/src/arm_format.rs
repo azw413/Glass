@@ -33,10 +33,7 @@ pub fn format_thumb(insn: &ThumbDecodedInstruction) -> String {
 /// absolute address, the rendered operand is the symbol name
 /// instead of the hex address. Otherwise the behaviour is identical
 /// to [`format_arm`].
-pub fn format_arm_with_symbols<F>(
-    insn: &ArmDecodedInstruction,
-    symbol_for_address: F,
-) -> String
+pub fn format_arm_with_symbols<F>(insn: &ArmDecodedInstruction, symbol_for_address: F) -> String
 where
     F: Fn(u64) -> Option<String>,
 {
@@ -51,10 +48,7 @@ where
 
 /// Symbol-aware variant of [`format_thumb`]. See
 /// [`format_arm_with_symbols`].
-pub fn format_thumb_with_symbols<F>(
-    insn: &ThumbDecodedInstruction,
-    symbol_for_address: F,
-) -> String
+pub fn format_thumb_with_symbols<F>(insn: &ThumbDecodedInstruction, symbol_for_address: F) -> String
 where
     F: Fn(u64) -> Option<String>,
 {
@@ -73,7 +67,9 @@ where
 {
     let mut parts: Vec<String> = Vec::new();
     for op in ops {
-        let Some(rendered) = render_operand(op, symbol_for_address) else { continue };
+        let Some(rendered) = render_operand(op, symbol_for_address) else {
+            continue;
+        };
         parts.push(rendered);
     }
     parts.join(", ")

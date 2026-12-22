@@ -37,12 +37,18 @@ pub fn thin_slice_macho(bytes: &[u8]) -> Result<Vec<u8>> {
 fn slice_fat(bytes: &[u8], is_64: bool) -> Result<Vec<u8>> {
     // Fat headers are always big-endian.
     let read_be_u32 = |off: usize| -> Result<u32> {
-        let s = bytes.get(off..off + 4).ok_or_else(|| anyhow!("fat: short read at {off}"))?;
+        let s = bytes
+            .get(off..off + 4)
+            .ok_or_else(|| anyhow!("fat: short read at {off}"))?;
         Ok(u32::from_be_bytes([s[0], s[1], s[2], s[3]]))
     };
     let read_be_u64 = |off: usize| -> Result<u64> {
-        let s = bytes.get(off..off + 8).ok_or_else(|| anyhow!("fat: short read at {off}"))?;
-        Ok(u64::from_be_bytes([s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]]))
+        let s = bytes
+            .get(off..off + 8)
+            .ok_or_else(|| anyhow!("fat: short read at {off}"))?;
+        Ok(u64::from_be_bytes([
+            s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7],
+        ]))
     };
     let nfat = read_be_u32(4)?;
     let arch_size = if is_64 { 32 } else { 20 };
@@ -62,7 +68,10 @@ fn slice_fat(bytes: &[u8], is_64: bool) -> Result<Vec<u8>> {
         let (offset, size) = if is_64 {
             (read_be_u64(base + 8)?, read_be_u64(base + 16)?)
         } else {
-            (read_be_u32(base + 8)? as u64, read_be_u32(base + 12)? as u64)
+            (
+                read_be_u32(base + 8)? as u64,
+                read_be_u32(base + 12)? as u64,
+            )
         };
         let is_arm64e = (cpusubtype & 0x00FF_FFFF) == CPU_SUBTYPE_ARM64E;
         if chosen.is_none() || (is_arm64e && !chosen_is_arm64e) {
@@ -70,8 +79,7 @@ fn slice_fat(bytes: &[u8], is_64: bool) -> Result<Vec<u8>> {
             chosen_is_arm64e = is_arm64e;
         }
     }
-    let (offset, size) = chosen
-        .ok_or_else(|| anyhow!("fat Mach-O contains no arm64 slice"))?;
+    let (offset, size) = chosen.ok_or_else(|| anyhow!("fat Mach-O contains no arm64 slice"))?;
     let off = offset as usize;
     let end = off
         .checked_add(size as usize)

@@ -22,21 +22,17 @@ use gpui::SharedString;
 pub enum RowScope {
     Untouched,
     ClassDecl,
-    Field {
-        name: String,
-        signature: String,
-    },
-    Method {
-        name: String,
-        signature: String,
-    },
+    Field { name: String, signature: String },
+    Method { name: String, signature: String },
 }
 
 /// Build the per-row scope mask for `lines`. Length equals
 /// `lines.len()`.
 pub fn compute(lines: &[SharedString]) -> Vec<RowScope> {
     let mut out = vec![RowScope::Untouched; lines.len()];
-    let mut state = State::ClassDecl { in_annotation: false };
+    let mut state = State::ClassDecl {
+        in_annotation: false,
+    };
     for (i, raw) in lines.iter().enumerate() {
         let t = raw.trim_start();
         state = step(state, t, &mut out, i);
@@ -66,32 +62,53 @@ fn step(state: State, t: &str, out: &mut [RowScope], i: usize) -> State {
             // Field header — switch to a Field scope. The line
             // itself counts as the field, not the class.
             if let Some((name, sig)) = parse_field_decl(t) {
-                out[i] = RowScope::Field { name: name.clone(), signature: sig.clone() };
-                return State::Field { name, signature: sig, in_annotation: false };
+                out[i] = RowScope::Field {
+                    name: name.clone(),
+                    signature: sig.clone(),
+                };
+                return State::Field {
+                    name,
+                    signature: sig,
+                    in_annotation: false,
+                };
             }
             // Method header — switch to a Method scope. The line
             // itself counts as the method.
             if let Some((name, sig)) = parse_method_decl(t) {
-                out[i] = RowScope::Method { name: name.clone(), signature: sig.clone() };
-                return State::Method { name, signature: sig };
+                out[i] = RowScope::Method {
+                    name: name.clone(),
+                    signature: sig.clone(),
+                };
+                return State::Method {
+                    name,
+                    signature: sig,
+                };
             }
             // Still in class scope — annotation block or
             // declaration line, both tag as ClassDecl.
             if in_annotation {
                 out[i] = RowScope::ClassDecl;
                 if t.starts_with(".end annotation") {
-                    return State::ClassDecl { in_annotation: false };
+                    return State::ClassDecl {
+                        in_annotation: false,
+                    };
                 }
-                return State::ClassDecl { in_annotation: true };
+                return State::ClassDecl {
+                    in_annotation: true,
+                };
             }
             if t.starts_with(".annotation ") {
                 out[i] = RowScope::ClassDecl;
-                return State::ClassDecl { in_annotation: true };
+                return State::ClassDecl {
+                    in_annotation: true,
+                };
             }
             if line_is_class_decl(t) {
                 out[i] = RowScope::ClassDecl;
             }
-            State::ClassDecl { in_annotation: false }
+            State::ClassDecl {
+                in_annotation: false,
+            }
         }
         State::Field {
             name,
@@ -116,7 +133,10 @@ fn step(state: State, t: &str, out: &mut [RowScope], i: usize) -> State {
                     name: next_name.clone(),
                     signature: next_sig.clone(),
                 };
-                return State::Method { name: next_name, signature: next_sig };
+                return State::Method {
+                    name: next_name,
+                    signature: next_sig,
+                };
             }
             // Otherwise: any inner row (`.annotation` block,
             // `.end field`, etc.) is still part of this field.
@@ -125,7 +145,9 @@ fn step(state: State, t: &str, out: &mut [RowScope], i: usize) -> State {
                 signature: signature.clone(),
             };
             if t.starts_with(".end field") {
-                return State::ClassDecl { in_annotation: false };
+                return State::ClassDecl {
+                    in_annotation: false,
+                };
             }
             if in_annotation {
                 if t.starts_with(".end annotation") {
@@ -135,10 +157,18 @@ fn step(state: State, t: &str, out: &mut [RowScope], i: usize) -> State {
                         in_annotation: false,
                     };
                 }
-                return State::Field { name, signature, in_annotation: true };
+                return State::Field {
+                    name,
+                    signature,
+                    in_annotation: true,
+                };
             }
             if t.starts_with(".annotation ") {
-                return State::Field { name, signature, in_annotation: true };
+                return State::Field {
+                    name,
+                    signature,
+                    in_annotation: true,
+                };
             }
             // Inline `.field` form has no body — but blank lines
             // or unrelated content following stop the scope.
@@ -146,9 +176,15 @@ fn step(state: State, t: &str, out: &mut [RowScope], i: usize) -> State {
             // the writer emits a separator).
             if t.is_empty() {
                 out[i] = RowScope::Untouched;
-                return State::ClassDecl { in_annotation: false };
+                return State::ClassDecl {
+                    in_annotation: false,
+                };
             }
-            State::Field { name, signature, in_annotation }
+            State::Field {
+                name,
+                signature,
+                in_annotation,
+            }
         }
         State::Method { name, signature } => {
             out[i] = RowScope::Method {
@@ -156,7 +192,9 @@ fn step(state: State, t: &str, out: &mut [RowScope], i: usize) -> State {
                 signature: signature.clone(),
             };
             if t.starts_with(".end method") {
-                return State::ClassDecl { in_annotation: false };
+                return State::ClassDecl {
+                    in_annotation: false,
+                };
             }
             State::Method { name, signature }
         }
@@ -233,7 +271,10 @@ mod tests {
         assert_eq!(scopes[4], RowScope::Untouched);
         assert_eq!(
             scopes[5],
-            RowScope::Field { name: "count".into(), signature: "I".into() }
+            RowScope::Field {
+                name: "count".into(),
+                signature: "I".into()
+            }
         );
         assert!(matches!(scopes[7], RowScope::Method { ref name, .. } if name == "foo"));
         assert!(matches!(scopes[8], RowScope::Method { ref name, .. } if name == "foo"));

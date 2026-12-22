@@ -23,10 +23,7 @@ pub const CFG_BLOCK_BORDER: u32 = 0x6b6b78;
 /// `entry_addr` and delegate to mcforge's bytes-based CFG
 /// builder.
 pub fn build_cfg_from_text_sections(
-    text_sections: &std::collections::HashMap<
-        (glass_db::ArtifactId, String),
-        TextSectionBytes,
-    >,
+    text_sections: &std::collections::HashMap<(glass_db::ArtifactId, String), TextSectionBytes>,
     symbols: &glass_arch_arm::SymbolMap,
     artifact: &glass_db::ArtifactId,
     entry_addr: u64,
@@ -49,11 +46,7 @@ pub fn build_cfg_from_text_sections(
         // pass. AArch64 leaves it `None` and goes through the
         // fixed-4-byte decoder.
         if let Some(precomputed) = section.precomputed.as_ref() {
-            return build_cfg_armv7_from_precomputed(
-                precomputed,
-                symbols,
-                entry_addr,
-            );
+            return build_cfg_armv7_from_precomputed(precomputed, symbols, entry_addr);
         }
         return glass_arch_arm::build_function_cfg_from_bytes(
             section.base,
@@ -79,9 +72,7 @@ fn build_cfg_armv7_from_precomputed(
     use mcforge::mc::InstructionInfo;
     let real_entry = entry_addr & !1u64;
     // First instruction at or after the real entry.
-    let start = precomputed
-        .iter()
-        .position(|i| i.address() >= real_entry)?;
+    let start = precomputed.iter().position(|i| i.address() >= real_entry)?;
     // Function end: the next symbol's address after `real_entry`,
     // or the precomputed vector's end. Symbols stored with the
     // Thumb mode-bit set need that bit cleared before comparing.
@@ -100,10 +91,7 @@ fn build_cfg_armv7_from_precomputed(
     if end <= start {
         return None;
     }
-    glass_arch_arm::build_function_cfg_armv7_from_insns(
-        &precomputed[start..end],
-        entry_addr,
-    )
+    glass_arch_arm::build_function_cfg_armv7_from_insns(&precomputed[start..end], entry_addr)
 }
 
 /// Background fill for a normal block. Exits (`ret` / outside-fn
@@ -113,10 +101,7 @@ fn build_cfg_armv7_from_precomputed(
 /// function as a whole — if Some, it overrides the default with
 /// a heavy alpha-dimmed version so the block reads as "in this
 /// function" rather than the default neutral grey.
-pub fn cfg_block_bg(
-    block: &glass_arch_arm::BasicBlock,
-    function_tint: Option<u32>,
-) -> gpui::Rgba {
+pub fn cfg_block_bg(block: &glass_arch_arm::BasicBlock, function_tint: Option<u32>) -> gpui::Rgba {
     if let Some(rgba) = function_tint {
         // ~12% alpha for the whole-block tint — even gentler than
         // the listing's per-row alpha because the CFG block is a
@@ -225,47 +210,41 @@ pub fn render_cfg_block_content(
         let c = ctx?;
         c.annotations.as_ref()?.at_address(addr).cloned()
     };
-    let render_insn = |insn: &glass_arch_arm::InstructionEntry,
-                       insn_idx: usize|
-     -> gpui::AnyElement {
-        let annotation = annotation_at(insn.address);
-        let mut row = div().flex().flex_row().gap_2().whitespace_nowrap();
-        // Per-row tint: same dim-alpha treatment as the listing.
-        if let Some(rgba) = annotation.as_ref().and_then(|a| a.colour) {
-            let dimmed = (rgba & 0xffffff00) | 0x3c;
-            row = row.bg(gpui::rgba(dimmed)).rounded_sm();
-        }
-        row = row.child(
-            div()
-                .text_color(rgb(COLOUR_ADDR()))
-                .child(SharedString::from(format!("{:016x}", insn.address))),
-        );
-        row = row.child(
-            div()
-                .text_color(rgb(COLOUR_MNEMONIC()))
-                .child(SharedString::from(insn.mnemonic.clone())),
-        );
-        let call = summary.calls.get(&insn.address);
-        if let Some((entry_addr, name)) = call {
-            let entry_addr = *entry_addr;
-            let name = name.clone();
-            let label = name;
-            let elem: gpui::AnyElement = match ctx {
-                Some(c) => {
-                    let weak = c.shell.clone();
-                    let artifact = c.artifact.clone();
-                    div()
-                        .id((
-                            "cfg-call",
-                            c.block_idx * 1024 + insn_idx,
-                        ))
-                        .text_color(rgb(COLOUR_ADDRESS_OP()))
-                        .cursor_pointer()
-                        .hover(|s| s.bg(gpui::rgba(0xffffff20)))
-                        .child(label)
-                        .on_mouse_down(
-                            gpui::MouseButton::Left,
-                            move |_ev, _w, cx: &mut App| {
+    let render_insn =
+        |insn: &glass_arch_arm::InstructionEntry, insn_idx: usize| -> gpui::AnyElement {
+            let annotation = annotation_at(insn.address);
+            let mut row = div().flex().flex_row().gap_2().whitespace_nowrap();
+            // Per-row tint: same dim-alpha treatment as the listing.
+            if let Some(rgba) = annotation.as_ref().and_then(|a| a.colour) {
+                let dimmed = (rgba & 0xffffff00) | 0x3c;
+                row = row.bg(gpui::rgba(dimmed)).rounded_sm();
+            }
+            row = row.child(
+                div()
+                    .text_color(rgb(COLOUR_ADDR()))
+                    .child(SharedString::from(format!("{:016x}", insn.address))),
+            );
+            row = row.child(
+                div()
+                    .text_color(rgb(COLOUR_MNEMONIC()))
+                    .child(SharedString::from(insn.mnemonic.clone())),
+            );
+            let call = summary.calls.get(&insn.address);
+            if let Some((entry_addr, name)) = call {
+                let entry_addr = *entry_addr;
+                let name = name.clone();
+                let label = name;
+                let elem: gpui::AnyElement = match ctx {
+                    Some(c) => {
+                        let weak = c.shell.clone();
+                        let artifact = c.artifact.clone();
+                        div()
+                            .id(("cfg-call", c.block_idx * 1024 + insn_idx))
+                            .text_color(rgb(COLOUR_ADDRESS_OP()))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(gpui::rgba(0xffffff20)))
+                            .child(label)
+                            .on_mouse_down(gpui::MouseButton::Left, move |_ev, _w, cx: &mut App| {
                                 cx.stop_propagation();
                                 if let Some(entity) = weak.upgrade() {
                                     let artifact = artifact.clone();
@@ -278,39 +257,37 @@ pub fn render_cfg_block_content(
                                         );
                                     });
                                 }
-                            },
-                        )
-                        .into_any_element()
-                }
-                None => div()
-                    .text_color(rgb(COLOUR_ADDRESS_OP()))
-                    .child(label)
-                    .into_any_element(),
-            };
-            row = row.child(elem);
-        } else if !insn.operands.is_empty() {
-            row = row.child(
-                div()
-                    .text_color(rgb(COLOUR_REGISTER()))
-                    .child(SharedString::from(insn.operands.clone())),
-            );
-        }
-        if let Some(comment) = annotation.as_ref().and_then(|a| a.comment.as_deref()) {
-            row = row.child(
-                div()
-                    .text_color(rgb(crate::palette::COLOUR_COMMENT()))
-                    .child(SharedString::from(format!("; {comment}"))),
-            );
-        }
-        row.into_any_element()
-    };
+                            })
+                            .into_any_element()
+                    }
+                    None => div()
+                        .text_color(rgb(COLOUR_ADDRESS_OP()))
+                        .child(label)
+                        .into_any_element(),
+                };
+                row = row.child(elem);
+            } else if !insn.operands.is_empty() {
+                row = row.child(
+                    div()
+                        .text_color(rgb(COLOUR_REGISTER()))
+                        .child(SharedString::from(insn.operands.clone())),
+                );
+            }
+            if let Some(comment) = annotation.as_ref().and_then(|a| a.comment.as_deref()) {
+                row = row.child(
+                    div()
+                        .text_color(rgb(crate::palette::COLOUR_COMMENT()))
+                        .child(SharedString::from(format!("; {comment}"))),
+                );
+            }
+            row.into_any_element()
+        };
     for (i, insn) in block.instructions.iter().take(plan.preview).enumerate() {
         body = body.child(render_insn(insn, i));
     }
     if plan.show_ellipsis {
         let first_skipped = plan.preview;
-        let last_skipped =
-            total.saturating_sub(if plan.show_last { 1 } else { 0 });
+        let last_skipped = total.saturating_sub(if plan.show_last { 1 } else { 0 });
         let skipped = last_skipped.saturating_sub(first_skipped);
         // Scan the skipped instructions for any address that has
         // an annotation. If we find one, tint the ellipsis row

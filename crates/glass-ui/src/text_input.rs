@@ -374,12 +374,7 @@ impl TextInput {
         let sel_bg: Rgba = t.hex.field_selection.rgba();
         let (sel_a, sel_b) = self.selection_range();
         let caret_idx = self.cursor;
-        let mut col = div()
-            .flex()
-            .flex_col()
-            .px_2()
-            .py_1()
-            .bg(field_bg);
+        let mut col = div().flex().flex_col().px_2().py_1().bg(field_bg);
         if self.text.is_empty() {
             col = col.child(
                 div()
@@ -478,8 +473,7 @@ impl TextInput {
             // cursor=0. Otherwise clicks would land below the caret
             // and do nothing.
             let on_click = on_pos_click.clone();
-            let id: &'static str =
-                Box::leak(format!("{id_prefix}-empty").into_boxed_str());
+            let id: &'static str = Box::leak(format!("{id_prefix}-empty").into_boxed_str());
             row = row.child(caret(text_colour)).child(
                 gpui::div()
                     .id(id)
@@ -508,8 +502,7 @@ impl TextInput {
                 row = row.child(caret(text_colour));
             }
             let on_click = on_pos_click.clone();
-            let char_id: &'static str =
-                Box::leak(format!("{id_prefix}-c{byte}").into_boxed_str());
+            let char_id: &'static str = Box::leak(format!("{id_prefix}-c{byte}").into_boxed_str());
             let mut cell = gpui::div()
                 .id(char_id)
                 .font_family(font)
@@ -534,20 +527,13 @@ impl TextInput {
             row = row.child(caret(text_colour));
         }
         let on_click_tail = on_pos_click;
-        let tail_id: &'static str =
-            Box::leak(format!("{id_prefix}-tail").into_boxed_str());
-        row = row.child(
-            gpui::div()
-                .id(tail_id)
-                .flex_1()
-                .h(px(22.))
-                .on_mouse_down(
-                    gpui::MouseButton::Left,
-                    move |ev: &gpui::MouseDownEvent, _w, cx: &mut gpui::App| {
-                        on_click_tail(end_byte, ev.modifiers.shift, cx);
-                    },
-                ),
-        );
+        let tail_id: &'static str = Box::leak(format!("{id_prefix}-tail").into_boxed_str());
+        row = row.child(gpui::div().id(tail_id).flex_1().h(px(22.)).on_mouse_down(
+            gpui::MouseButton::Left,
+            move |ev: &gpui::MouseDownEvent, _w, cx: &mut gpui::App| {
+                on_click_tail(end_byte, ev.modifiers.shift, cx);
+            },
+        ));
         row
     }
 

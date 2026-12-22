@@ -8,9 +8,7 @@
 
 use std::sync::Arc;
 
-use gpui::{
-    div, list, prelude::*, px, rgb, App, Context, SharedString,
-};
+use gpui::{div, list, prelude::*, px, rgb, App, Context, SharedString};
 
 use crate::scrollbar::list_scrollbar;
 use crate::{LoadedBundle, NativeSectionKind, SectionInfo, Shell};
@@ -60,8 +58,7 @@ pub fn render_section_map(
     cx: &mut Context<Shell>,
 ) -> impl IntoElement {
     let empty = Vec::new();
-    let sections_ref: &Vec<SectionInfo> =
-        bundle.native_sections.get(artifact).unwrap_or(&empty);
+    let sections_ref: &Vec<SectionInfo> = bundle.native_sections.get(artifact).unwrap_or(&empty);
     let sections: Arc<Vec<SectionInfo>> = Arc::new(sections_ref.clone());
     shell.ensure_section_table_state(sections.len());
     let hovered = shell.hovered_section;
@@ -121,9 +118,7 @@ pub fn render_section_map(
         let bar_origin = shell.section_bar_bounds.origin.x;
         let bar_width = shell.section_bar_bounds.size.width;
         let cursor_left_frac = match shell.bar_cursor_x {
-            Some(x) if bar_width > px(0.) => {
-                ((x - bar_origin) / bar_width).clamp(0., 1.)
-            }
+            Some(x) if bar_width > px(0.) => ((x - bar_origin) / bar_width).clamp(0., 1.),
             _ => {
                 let mut acc_before = 0.0_f32;
                 let mut width = 0.0_f32;
@@ -178,7 +173,9 @@ pub fn render_section_map(
                 let sections = sections_for_move.clone();
                 let artifact = artifact.clone();
                 move |this, ev: &gpui::MouseDownEvent, _window, cx| {
-                    let Some(idx) = this.hovered_section else { return };
+                    let Some(idx) = this.hovered_section else {
+                        return;
+                    };
                     let Some(sec) = sections.get(idx) else { return };
                     let cursor_addr = this.bar_cursor_addr;
                     let new_tab = ev.modifiers.shift;
@@ -241,7 +238,9 @@ pub fn render_section_map(
                 let sections = sections_for_move.clone();
                 let artifact = artifact.clone();
                 move |this, ev: &gpui::MouseDownEvent, _window, cx| {
-                    let Some(idx) = this.hovered_section else { return };
+                    let Some(idx) = this.hovered_section else {
+                        return;
+                    };
                     let Some(sec) = sections.get(idx) else { return };
                     let pos = ev.position;
                     let display = sec.name.to_string();
@@ -347,15 +346,18 @@ pub fn render_section_map(
         move |index, _window, _cx| {
             let sec = sections[index].clone();
             let is_hot = hovered == Some(index);
-            let bg = if is_hot { crate::theme::current().hovers.standard.rgba() } else { gpui::rgba(0x00000000) };
+            let bg = if is_hot {
+                crate::theme::current().hovers.standard.rgba()
+            } else {
+                gpui::rgba(0x00000000)
+            };
             let hover_handle = row_handle.clone();
             let click_handle = row_handle.clone();
             let click_artifact = row_artifact.clone();
             let click_section_name = sec.name.to_string();
             let click_section_addr = sec.address;
             let is_text = matches!(sec.kind, NativeSectionKind::Text);
-            let is_hex_eligible =
-                !is_text && !matches!(sec.kind, NativeSectionKind::Bss);
+            let is_hex_eligible = !is_text && !matches!(sec.kind, NativeSectionKind::Bss);
             let is_clickable = is_text || is_hex_eligible;
             div()
                 .h(px(26.))
@@ -462,12 +464,7 @@ pub fn render_section_map(
             .gap_3()
             .child(table)
             .child(t),
-        None => div()
-            .flex_1()
-            .min_h_0()
-            .flex()
-            .flex_row()
-            .child(table),
+        None => div().flex_1().min_h_0().flex().flex_row().child(table),
     };
 
     div()
@@ -497,8 +494,7 @@ fn build_section_tooltip(
     let end = sec.address + sec.size;
     let empty = glass_arch_arm::SymbolMap::default();
     let symbol_map = bundle.symbol_maps.get(artifact).unwrap_or(&empty);
-    let in_section: Vec<&glass_arch_arm::Symbol> =
-        symbol_map.in_range(sec.address, end).collect();
+    let in_section: Vec<&glass_arch_arm::Symbol> = symbol_map.in_range(sec.address, end).collect();
     let covering = shell
         .bar_cursor_addr
         .and_then(|addr| symbol_map.covering(addr));
@@ -509,7 +505,12 @@ fn build_section_tooltip(
         .p_3()
         .bg({
             let p = crate::theme::current().shell.bg.rgba();
-            gpui::Rgba { r: p.r * 0.8, g: p.g * 0.8, b: p.b * 0.8, a: 1.0 }
+            gpui::Rgba {
+                r: p.r * 0.8,
+                g: p.g * 0.8,
+                b: p.b * 0.8,
+                a: 1.0,
+            }
         })
         .border_1()
         .border_color(border)
@@ -539,12 +540,10 @@ fn build_section_tooltip(
                     .child(SharedString::from(sec.kind.label())),
             ),
     );
-    body = body.child(
-        div().text_color(dim).child(format!(
-            "0x{:x} – 0x{:x}   ({} bytes)",
-            sec.address, end, sec.size,
-        )),
-    );
+    body = body.child(div().text_color(dim).child(format!(
+        "0x{:x} – 0x{:x}   ({} bytes)",
+        sec.address, end, sec.size,
+    )));
 
     if let Some(addr) = shell.bar_cursor_addr {
         let line = match covering {
@@ -558,7 +557,11 @@ fn build_section_tooltip(
             }
             None => format!("@ 0x{:x}", addr),
         };
-        body = body.child(div().text_color(crate::theme::current().shell.text_bright.rgba()).child(line));
+        body = body.child(
+            div()
+                .text_color(crate::theme::current().shell.text_bright.rgba())
+                .child(line),
+        );
     }
 
     body = body.child(

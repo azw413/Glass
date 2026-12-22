@@ -50,7 +50,7 @@ jobs:
             ${{ runner.os }}-cargo-
 
       - name: Build release
-        run: cargo build --release -p glass-cli
+        run: cargo build --locked --release -p glass-cli
 
       # Stage the naked .exe under a self-identifying name. On MSVC
       # the debug info lives in a separate .pdb, so the release .exe

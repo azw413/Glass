@@ -38,10 +38,7 @@ impl Bundle {
         let art = self
             .artifacts
             .iter()
-            .find(|a| {
-                a.label == artifact_ref
-                    || a.id.to_string().starts_with(artifact_ref)
-            })
+            .find(|a| a.label == artifact_ref || a.id.to_string().starts_with(artifact_ref))
             .with_context(|| format!("no artifact matches {artifact_ref:?}"))?;
         let min = min_len.unwrap_or(4);
         let cap = limit.unwrap_or(usize::MAX);

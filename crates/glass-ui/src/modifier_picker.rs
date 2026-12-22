@@ -113,7 +113,10 @@ pub fn set_visibility(mods: &[Modifier], vis: Visibility) -> Vec<Modifier> {
     let mut out: Vec<Modifier> = mods
         .iter()
         .filter(|m| {
-            !matches!(m, Modifier::Public | Modifier::Protected | Modifier::Private)
+            !matches!(
+                m,
+                Modifier::Public | Modifier::Protected | Modifier::Private
+            )
         })
         .cloned()
         .collect();
@@ -224,27 +227,14 @@ where
     FT: Fn(Modifier, &mut App) + Clone + 'static,
 {
     let current_vis = Visibility::from_modifiers(mods);
-    let radio_row = render_visibility_radio(
-        id_prefix,
-        current_vis,
-        fg,
-        dim,
-        accent,
-        on_visibility,
-    );
+    let radio_row = render_visibility_radio(id_prefix, current_vis, fg, dim, accent, on_visibility);
 
-    let mut check_row = div()
-        .flex()
-        .flex_row()
-        .flex_wrap()
-        .gap_x_4()
-        .gap_y_1();
+    let mut check_row = div().flex().flex_row().flex_wrap().gap_x_4().gap_y_1();
     for (i, m_ref) in site.allowed_checkboxes().iter().enumerate() {
         let m = m_ref.clone();
         let checked = mods.iter().any(|x| x == &m);
         let forbidden = forbidden_reason(mods, &m, site);
-        let id: &'static str =
-            Box::leak(format!("{id_prefix}-cb-{i}").into_boxed_str());
+        let id: &'static str = Box::leak(format!("{id_prefix}-cb-{i}").into_boxed_str());
         // Modifier::to_str() borrows the variant, so own an owned
         // copy for the closure / disabled renderer.
         let label = SharedString::from(m.to_str().to_string());
@@ -252,22 +242,13 @@ where
             // Greyed-out variant: render label + box but no click
             // handler. Hover would show the reason as a tooltip
             // (wiring deferred — see render_disabled_checkbox).
-            check_row =
-                check_row.child(render_disabled_checkbox(id, label, checked, dim, reason));
+            check_row = check_row.child(render_disabled_checkbox(id, label, checked, dim, reason));
         } else {
             let on_toggle = on_toggle.clone();
             let m_for_cb = m.clone();
-            check_row = check_row.child(checkbox(
-                id,
-                label,
-                checked,
-                fg,
-                dim,
-                accent,
-                move |cx| {
-                    on_toggle(m_for_cb.clone(), cx);
-                },
-            ));
+            check_row = check_row.child(checkbox(id, label, checked, fg, dim, accent, move |cx| {
+                on_toggle(m_for_cb.clone(), cx);
+            }));
         }
     }
 
@@ -299,13 +280,9 @@ where
         ("private", Visibility::Private),
         ("package", Visibility::Package),
     ];
-    let mut row = div()
-        .flex()
-        .flex_row()
-        .gap_2();
+    let mut row = div().flex().flex_row().gap_2();
     for (i, (label, vis)) in opts.iter().copied().enumerate() {
-        let id: &'static str =
-            Box::leak(format!("{id_prefix}-vis-{i}").into_boxed_str());
+        let id: &'static str = Box::leak(format!("{id_prefix}-vis-{i}").into_boxed_str());
         let selected = current == vis;
         let on_visibility = on_visibility.clone();
         row = row.child(
@@ -316,17 +293,18 @@ where
                 .rounded_sm()
                 .border_1()
                 .border_color(if selected { accent } else { dim })
-                .bg(if selected { accent } else { gpui::rgba(0x00000000) })
+                .bg(if selected {
+                    accent
+                } else {
+                    gpui::rgba(0x00000000)
+                })
                 .text_xs()
                 .text_color(if selected { fg } else { dim })
                 .cursor_pointer()
                 .child(SharedString::from(label))
-                .on_mouse_down(
-                    gpui::MouseButton::Left,
-                    move |_ev, _w, cx: &mut App| {
-                        on_visibility(vis, cx);
-                    },
-                ),
+                .on_mouse_down(gpui::MouseButton::Left, move |_ev, _w, cx: &mut App| {
+                    on_visibility(vis, cx);
+                }),
         );
     }
     row
@@ -366,12 +344,7 @@ fn render_disabled_checkbox(
                 .text_color(dim)
                 .child(SharedString::from(tick)),
         )
-        .child(
-            div()
-                .text_xs()
-                .text_color(dim)
-                .child(label),
-        )
+        .child(div().text_xs().text_color(dim).child(label))
 }
 
 #[cfg(test)]
@@ -403,7 +376,10 @@ mod tests {
         let vis_count = updated
             .iter()
             .filter(|m| {
-                matches!(m, Modifier::Public | Modifier::Protected | Modifier::Private)
+                matches!(
+                    m,
+                    Modifier::Public | Modifier::Protected | Modifier::Private
+                )
             })
             .count();
         assert_eq!(vis_count, 1);
@@ -416,7 +392,10 @@ mod tests {
         let vis_count = updated
             .iter()
             .filter(|m| {
-                matches!(m, Modifier::Public | Modifier::Protected | Modifier::Private)
+                matches!(
+                    m,
+                    Modifier::Public | Modifier::Protected | Modifier::Private
+                )
             })
             .count();
         assert_eq!(vis_count, 0);
@@ -455,7 +434,11 @@ mod tests {
     #[test]
     fn forbidden_combos_are_caught() {
         // final + abstract — at every site.
-        for site in [ModifierSite::Class, ModifierSite::Field, ModifierSite::Method] {
+        for site in [
+            ModifierSite::Class,
+            ModifierSite::Field,
+            ModifierSite::Method,
+        ] {
             let with_final = vec![Modifier::Final];
             assert!(
                 forbidden_reason(&with_final, &Modifier::Abstract, site).is_some(),
@@ -469,12 +452,10 @@ mod tests {
         }
 
         // Field-only: final + volatile.
-        assert!(forbidden_reason(
-            &[Modifier::Final],
-            &Modifier::Volatile,
-            ModifierSite::Field,
-        )
-        .is_some());
+        assert!(
+            forbidden_reason(&[Modifier::Final], &Modifier::Volatile, ModifierSite::Field,)
+                .is_some()
+        );
 
         // Method-only: abstract + static.
         assert!(forbidden_reason(

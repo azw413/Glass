@@ -59,8 +59,7 @@ struct RawInfo {
 
 impl InfoPlist {
     pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
-        let raw: RawInfo = plist::from_bytes(bytes)
-            .context("parsing Info.plist")?;
+        let raw: RawInfo = plist::from_bytes(bytes).context("parsing Info.plist")?;
         let extras = plist::Value::from_reader(std::io::Cursor::new(bytes)).ok();
         Ok(InfoPlist {
             bundle_id: raw.bundle_id,
@@ -74,4 +73,3 @@ impl InfoPlist {
         })
     }
 }
-

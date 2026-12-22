@@ -29,8 +29,7 @@ const ANNOTATIONS: TableDefinition<&[u8], &[u8]> = TableDefinition::new("annotat
 const SCRIPT_META: TableDefinition<&[u8], &[u8]> = TableDefinition::new("script_meta");
 // Per-bundle enabled flag. Composite key = bundle_id (32 bytes) ||
 // script name. Value is the byte `1`. Absence ⇒ disabled.
-const SCRIPT_ENABLED: TableDefinition<&[u8], &[u8]> =
-    TableDefinition::new("script_enabled");
+const SCRIPT_ENABLED: TableDefinition<&[u8], &[u8]> = TableDefinition::new("script_enabled");
 
 pub(crate) struct Store {
     db: RedbDb,
@@ -38,8 +37,8 @@ pub(crate) struct Store {
 
 impl Store {
     pub fn open(path: &Path) -> Result<Self> {
-        let db = RedbDb::create(path)
-            .with_context(|| format!("redb create at {}", path.display()))?;
+        let db =
+            RedbDb::create(path).with_context(|| format!("redb create at {}", path.display()))?;
         // Touch each table once so they exist for read-only sessions.
         let tx = db.begin_write()?;
         {
@@ -90,10 +89,7 @@ impl Store {
         Ok(decode_versioned(blob.value()))
     }
 
-    pub fn read_annotations(
-        &self,
-        id: &ArtifactId,
-    ) -> Result<Vec<(AnnotationKey, Annotation)>> {
+    pub fn read_annotations(&self, id: &ArtifactId) -> Result<Vec<(AnnotationKey, Annotation)>> {
         let tx = self.db.begin_read()?;
         let table = tx.open_table(ANNOTATIONS)?;
         let prefix = id.as_bytes().as_slice();
@@ -144,7 +140,9 @@ impl Store {
         let mut out = HashMap::new();
         for entry in table.iter()? {
             let (k, v) = entry?;
-            let Ok(name) = std::str::from_utf8(k.value()) else { continue };
+            let Ok(name) = std::str::from_utf8(k.value()) else {
+                continue;
+            };
             if let Some(meta) = decode_versioned::<ScriptMeta>(v.value()) {
                 out.insert(name.to_string(), meta);
             }
@@ -205,10 +203,7 @@ impl Store {
     }
 
     /// Names enabled for the given bundle, sorted.
-    pub fn read_enabled_scripts(
-        &self,
-        bundle: &BundleId,
-    ) -> Result<Vec<String>> {
+    pub fn read_enabled_scripts(&self, bundle: &BundleId) -> Result<Vec<String>> {
         let tx = self.db.begin_read()?;
         let table = tx.open_table(SCRIPT_ENABLED)?;
         let prefix = bundle.as_bytes().as_slice();
@@ -235,12 +230,7 @@ impl Store {
         Ok(out)
     }
 
-    pub fn set_script_enabled(
-        &self,
-        bundle: &BundleId,
-        name: &str,
-        enabled: bool,
-    ) -> Result<()> {
+    pub fn set_script_enabled(&self, bundle: &BundleId, name: &str, enabled: bool) -> Result<()> {
         let mut key = bundle.as_bytes().to_vec();
         key.extend_from_slice(name.as_bytes());
         let tx = self.db.begin_write()?;

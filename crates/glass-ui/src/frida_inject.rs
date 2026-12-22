@@ -24,10 +24,7 @@ impl Shell {
     ///   * The bundle's manifest failed to decode.
     /// In each case we log a hint and leave the picker dropdown
     /// open so the user can see why nothing happened.
-    pub(crate) fn open_injection_dialog(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) -> bool {
+    pub(crate) fn open_injection_dialog(&mut self, cx: &mut Context<Self>) -> bool {
         let Some(bundle) = self.bundle() else {
             tracing::info!("open_injection_dialog: no bundle loaded");
             return false;
@@ -52,8 +49,7 @@ impl Shell {
         // We read this from the existing `origins` field where
         // each native-lib leaf records its `lib/<abi>/<name>`
         // string.
-        let mut native_abis: std::collections::BTreeSet<String> =
-            std::collections::BTreeSet::new();
+        let mut native_abis: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
         let mut abis_with_gadget: std::collections::BTreeSet<String> =
             std::collections::BTreeSet::new();
         for (i, origin) in bundle.origins.iter().enumerate() {
@@ -93,9 +89,7 @@ impl Shell {
         let target_device = self
             .selected_device
             .as_ref()
-            .and_then(|id| {
-                self.device_snapshot.iter().find(|d| &d.id == id).cloned()
-            });
+            .and_then(|id| self.device_snapshot.iter().find(|d| &d.id == id).cloned());
         self.injection_dialog = Some(crate::InjectionDialogState {
             plan,
             target_device,
@@ -123,20 +117,16 @@ impl Shell {
     /// "Export N changes…" button to write the patched APK.
     /// Sign + install are M3.2d/e.
     pub(crate) fn execute_injection(&mut self, cx: &mut Context<Self>) {
-        let Some(state) = self.injection_dialog.as_ref() else { return };
+        let Some(state) = self.injection_dialog.as_ref() else {
+            return;
+        };
         // Pluck the JNI of the patch-target class so we can
         // locate it in the bundle.
         let target_jni = match &state.plan.patch_target {
-            glass_frida::PatchTarget::ExistingApplication { class_jni, .. } => {
-                class_jni.clone()
-            }
-            glass_frida::PatchTarget::LauncherActivity { class_jni, .. } => {
-                class_jni.clone()
-            }
+            glass_frida::PatchTarget::ExistingApplication { class_jni, .. } => class_jni.clone(),
+            glass_frida::PatchTarget::LauncherActivity { class_jni, .. } => class_jni.clone(),
             glass_frida::PatchTarget::SynthesiseRequired => {
-                tracing::warn!(
-                    "execute_injection: plan needs class synthesis (not implemented)"
-                );
+                tracing::warn!("execute_injection: plan needs class synthesis (not implemented)");
                 self.close_injection_dialog(cx);
                 return;
             }
@@ -258,13 +248,12 @@ impl Shell {
     /// and `adb install -r`s it on the target device. Progress
     /// is reported on `Shell.injection_progress` so the GUI
     /// can show a streaming status overlay.
-    pub(crate) fn execute_injection_and_install(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn execute_injection_and_install(&mut self, cx: &mut Context<Self>) {
         // First stage the changes via the existing path so the
         // Changes dialog still shows what got patched.
-        let Some(state) = self.injection_dialog.clone() else { return };
+        let Some(state) = self.injection_dialog.clone() else {
+            return;
+        };
         let Some(target) = state.target_device.clone() else {
             tracing::warn!("execute_injection_and_install: no device selected");
             return;
@@ -352,8 +341,7 @@ impl Shell {
                     new_bytes: e.new_bytes.clone(),
                 });
         }
-        let mut smali_edit_map: glass_api::SmaliEditMap =
-            std::collections::HashMap::new();
+        let mut smali_edit_map: glass_api::SmaliEditMap = std::collections::HashMap::new();
         for e in bundle.smali_edits.entries() {
             smali_edit_map
                 .entry(e.key.artifact.clone())
@@ -409,10 +397,8 @@ impl Shell {
             let _ = this.update(cx, |shell, cx| {
                 if let Some(p) = shell.injection_progress.as_mut() {
                     p.phase = crate::InjectionPhase::Signing;
-                    p.log.push(format!(
-                        "Signing with {}",
-                        signer.keystore_path.display()
-                    ));
+                    p.log
+                        .push(format!("Signing with {}", signer.keystore_path.display()));
                 }
                 cx.notify();
             });
@@ -468,46 +454,45 @@ impl Shell {
                     // We need a fresh AdbBackend here — backend_status
                     // returned info, but the install verb lives on
                     // the backend itself. Re-discover the binary.
-                    let backend = glass_device::adb::AdbBackend::with_override(
-                        Some(adb.binary_path),
-                    )
-                    .map_err(|e| glass_device::DeviceError::Backend(format!("{e}")))?;
+                    let backend =
+                        glass_device::adb::AdbBackend::with_override(Some(adb.binary_path))
+                            .map_err(|e| glass_device::DeviceError::Backend(format!("{e}")))?;
                     backend.install(&serial_for_task, &out_for_task)
                 })
                 .await;
-            let _ = this.update(cx, |shell, cx| {
-                let mut p = shell
-                    .injection_progress
-                    .take()
-                    .unwrap_or_else(|| crate::InjectionProgress {
-                        phase: crate::InjectionPhase::Done,
-                        log: Vec::new(),
-                        result: None,
-                    });
-                p.phase = crate::InjectionPhase::Done;
-                match install_result {
-                    Ok(stdout) => {
-                        if !stdout.trim().is_empty() {
-                            p.log.push(stdout.trim().to_string());
+            let _ =
+                this.update(cx, |shell, cx| {
+                    let mut p = shell.injection_progress.take().unwrap_or_else(|| {
+                        crate::InjectionProgress {
+                            phase: crate::InjectionPhase::Done,
+                            log: Vec::new(),
+                            result: None,
                         }
-                        p.result = Some(Ok(out_path.clone()));
+                    });
+                    p.phase = crate::InjectionPhase::Done;
+                    match install_result {
+                        Ok(stdout) => {
+                            if !stdout.trim().is_empty() {
+                                p.log.push(stdout.trim().to_string());
+                            }
+                            p.result = Some(Ok(out_path.clone()));
+                        }
+                        Err(e) => {
+                            p.log.push(format!("Install failed: {e}"));
+                            p.result = Some(Err(format!("{e}")));
+                        }
                     }
-                    Err(e) => {
-                        p.log.push(format!("Install failed: {e}"));
-                        p.result = Some(Err(format!("{e}")));
+                    shell.injection_progress = Some(p);
+                    // We just changed the device's state — the
+                    // newly-installed app probably hasn't launched
+                    // yet so the chip should re-probe and reflect
+                    // current reality, not the cached "yes Frida"
+                    // from before we ran.
+                    if let Some(id) = shell.selected_device.as_ref() {
+                        shell.frida_probes.remove(id);
                     }
-                }
-                shell.injection_progress = Some(p);
-                // We just changed the device's state — the
-                // newly-installed app probably hasn't launched
-                // yet so the chip should re-probe and reflect
-                // current reality, not the cached "yes Frida"
-                // from before we ran.
-                if let Some(id) = shell.selected_device.as_ref() {
-                    shell.frida_probes.remove(id);
-                }
-                cx.notify();
-            });
+                    cx.notify();
+                });
         })
         .detach();
     }
@@ -517,7 +502,9 @@ impl Shell {
     /// in the dock — the user can now grab full error
     /// messages instead of squinting.
     pub(crate) fn copy_debug_dock_log(&mut self, cx: &mut Context<Self>) {
-        let Some(dock) = self.debug_dock.as_ref() else { return };
+        let Some(dock) = self.debug_dock.as_ref() else {
+            return;
+        };
         let joined = dock.log.join("\n");
         cx.write_to_clipboard(gpui::ClipboardItem::new_string(joined));
         // Tiny confirmation so the user knows it landed —

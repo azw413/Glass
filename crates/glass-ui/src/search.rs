@@ -8,14 +8,29 @@ use crate::{LeafKind, LoadedBundle, NativeSectionKind};
 
 #[derive(Clone, Debug)]
 pub enum SearchJump {
-    Listing { artifact: glass_db::ArtifactId, section: String, addr: u64 },
-    Hex { artifact: glass_db::ArtifactId, section: String, addr: u64 },
-    SmaliClass { class_jni: String },
+    Listing {
+        artifact: glass_db::ArtifactId,
+        section: String,
+        addr: u64,
+    },
+    Hex {
+        artifact: glass_db::ArtifactId,
+        section: String,
+        addr: u64,
+    },
+    SmaliClass {
+        class_jni: String,
+    },
     /// Jump to a specific line within a SmaliClass leaf — used by
     /// the line-precise DEX xref entries. The line is absolute
     /// (0-indexed within the leaf body), not method-relative.
-    SmaliMethodLine { class_jni: String, line: usize },
-    SectionMap { artifact: glass_db::ArtifactId },
+    SmaliMethodLine {
+        class_jni: String,
+        line: usize,
+    },
+    SectionMap {
+        artifact: glass_db::ArtifactId,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -43,8 +58,7 @@ impl SearchIndex {
             return Vec::new();
         }
         let q = query.to_lowercase();
-        let tokens: Vec<&str> =
-            q.split_whitespace().filter(|t| !t.is_empty()).collect();
+        let tokens: Vec<&str> = q.split_whitespace().filter(|t| !t.is_empty()).collect();
         let mut scored: Vec<(u8, usize, &SearchEntry)> = Vec::new();
         for e in &self.entries {
             let hay = e.display.to_lowercase();
@@ -75,7 +89,11 @@ impl SearchIndex {
                 // Promote results where the *full* phrase appears
                 // contiguously to the top.
                 if hay.contains(&q) {
-                    if hay.starts_with(&q) { 0 } else { 1 }
+                    if hay.starts_with(&q) {
+                        0
+                    } else {
+                        1
+                    }
                 } else {
                     2
                 }
@@ -118,7 +136,7 @@ pub fn build_search_index(bundle: &LoadedBundle) -> SearchIndex {
     let mut artifact_label: std::collections::HashMap<glass_db::ArtifactId, String> =
         std::collections::HashMap::new();
 
-    for ((aid, _name), _) in bundle.text_sections.iter() {
+    for (aid, _name) in bundle.text_sections.keys() {
         artifact_label
             .entry(aid.clone())
             .or_insert_with(|| short_artifact_label(bundle, aid));
@@ -137,7 +155,9 @@ pub fn build_search_index(bundle: &LoadedBundle) -> SearchIndex {
                 .map(|s| s.to_string())
                 .unwrap_or_default();
             let jump = if !section.is_empty()
-                && bundle.text_sections.contains_key(&(aid.clone(), section.clone()))
+                && bundle
+                    .text_sections
+                    .contains_key(&(aid.clone(), section.clone()))
             {
                 SearchJump::Listing {
                     artifact: aid.clone(),
@@ -151,7 +171,9 @@ pub fn build_search_index(bundle: &LoadedBundle) -> SearchIndex {
                     addr: sym.address,
                 }
             } else {
-                SearchJump::SectionMap { artifact: aid.clone() }
+                SearchJump::SectionMap {
+                    artifact: aid.clone(),
+                }
             };
             entries.push(SearchEntry {
                 display: sym.display_name.clone(),
@@ -224,7 +246,9 @@ pub fn build_search_index(bundle: &LoadedBundle) -> SearchIndex {
                 display: sec.name.to_string(),
                 chip: format!("section · {alabel}"),
                 kind_glyph: "▤",
-                jump: SearchJump::SectionMap { artifact: aid.clone() },
+                jump: SearchJump::SectionMap {
+                    artifact: aid.clone(),
+                },
             });
         }
     }
@@ -233,9 +257,7 @@ pub fn build_search_index(bundle: &LoadedBundle) -> SearchIndex {
     let mut string_count: usize = 0;
     const MAX_STRINGS: usize = 20_000;
     for ((aid, name), ds) in bundle.data_sections.iter() {
-        if ds.kind == NativeSectionKind::Bss
-            || ds.kind == NativeSectionKind::Debug
-            || ds.base == 0
+        if ds.kind == NativeSectionKind::Bss || ds.kind == NativeSectionKind::Debug || ds.base == 0
         {
             continue;
         }

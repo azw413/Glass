@@ -2,8 +2,8 @@
 //!
 //! Uses the upstream's libtool-checker.so fixture (an ARMv7 ELF
 //! shared object with both ARM-mode and Thumb-mode functions). The
-//! fixture is vendored at `tests/libtool-checker.so` so the test
-//! doesn't depend on the cargo cache location.
+//! fixture lives in the shared workspace corpus so every crate
+//! exercises the same binary.
 
 use mcforge::container::{Architecture, Container};
 use mcforge::mc::InstructionInfo;
@@ -11,7 +11,13 @@ use std::path::PathBuf;
 
 fn fixture_bytes() -> Vec<u8> {
     let manifest = env!("CARGO_MANIFEST_DIR");
-    let path = PathBuf::from(manifest).join("tests").join("libtool-checker.so");
+    let path = PathBuf::from(manifest)
+        .join("..")
+        .join("..")
+        .join("tests")
+        .join("corpus")
+        .join("armv7")
+        .join("libtool-checker.so");
     std::fs::read(&path).expect("read libtool-checker.so")
 }
 
@@ -26,8 +32,7 @@ fn disassemble_function_at_arm_plt_stub_returns_instructions() {
     let c = Container::from_bytes(&fixture_bytes()).expect("parse");
     // The .plt entry at 0xf84 is ARM-mode (covered by the upstream
     // tests).
-    let insns = glass_arch_arm::disassemble_function_at(&c, 0xf84)
-        .expect("disassemble plt entry");
+    let insns = glass_arch_arm::disassemble_function_at(&c, 0xf84).expect("disassemble plt entry");
     assert!(!insns.is_empty(), "expected at least one decoded insn");
     // Every insn should be an ARM variant since the entry was
     // low-bit-clear.
@@ -71,10 +76,7 @@ fn precompute_section_insns_returns_nonempty_for_text() {
         .sections
         .iter()
         .enumerate()
-        .find(|(_, s)| {
-            matches!(s.kind, mcforge::container::SectionKind::Text)
-                && s.name == ".text"
-        })
+        .find(|(_, s)| matches!(s.kind, mcforge::container::SectionKind::Text) && s.name == ".text")
         .expect(".text section");
     let entries: Vec<u64> = c
         .symbols
@@ -93,8 +95,7 @@ fn build_function_cfg_on_armv7_returns_blocks() {
     let symbols = glass_arch_arm::SymbolMap::build(&c);
     // The ARM-mode PLT stub at 0xf84 is small but should still
     // yield at least one block (the stub itself).
-    let cfg = glass_arch_arm::build_function_cfg(&c, &symbols, 0xf84)
-        .expect("cfg for plt stub");
+    let cfg = glass_arch_arm::build_function_cfg(&c, &symbols, 0xf84).expect("cfg for plt stub");
     assert!(!cfg.blocks.is_empty(), "expected ≥1 block");
     // And the entry should be inside the first block.
     let entry = &cfg.blocks[0];

@@ -36,12 +36,18 @@ impl Shell {
     /// previous row; going right off the end lands on the
     /// first byte of the next row.
     pub(crate) fn hex_move_byte(&mut self, delta: i32, cx: &mut Context<Self>) {
-        let Some(active) = self.active_tab else { return };
-        let Some(tab) = self.tabs.get_mut(active) else { return };
+        let Some(active) = self.active_tab else {
+            return;
+        };
+        let Some(tab) = self.tabs.get_mut(active) else {
+            return;
+        };
         if !matches!(tab.kind, crate::TabKind::Hex { .. }) {
             return;
         }
-        let Some(paged) = tab.hex_paged.as_ref().cloned() else { return };
+        let Some(paged) = tab.hex_paged.as_ref().cloned() else {
+            return;
+        };
         // Find the (row_index, byte_addr) of the currently
         // selected byte. If there's no selection, start at
         // the first byte of the first Bytes row.
@@ -51,7 +57,9 @@ impl Shell {
                 None => return,
             },
             None => {
-                let Some(i) = paged.next_byte_row_at_or_after(0) else { return };
+                let Some(i) = paged.next_byte_row_at_or_after(0) else {
+                    return;
+                };
                 let Some(a) = paged.addr_at(i) else { return };
                 (i, a)
             }
@@ -74,7 +82,9 @@ impl Shell {
                 paged.prev_byte_row_at_or_before(row_idx - 1)
             };
             let Some(ni) = next_row_idx else { return };
-            let Some(ni_addr) = paged.addr_at(ni) else { return };
+            let Some(ni_addr) = paged.addr_at(ni) else {
+                return;
+            };
             row_idx = ni;
             addr = if step > 0 { ni_addr } else { ni_addr + 15 };
         }
@@ -90,13 +100,19 @@ impl Shell {
     /// the active tab — caller can chain further fallbacks if
     /// false.
     pub(crate) fn hex_open_edit_at_selection(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(active) = self.active_tab else { return false };
-        let Some(tab) = self.tabs.get(active) else { return false };
+        let Some(active) = self.active_tab else {
+            return false;
+        };
+        let Some(tab) = self.tabs.get(active) else {
+            return false;
+        };
         let artifact = match &tab.kind {
             crate::TabKind::Hex { artifact, .. } => artifact.clone(),
             _ => return false,
         };
-        let Some(addr) = tab.selected_byte_addr else { return false };
+        let Some(addr) = tab.selected_byte_addr else {
+            return false;
+        };
         // Prefer string edit when the click lands inside a
         // recognised string item, same heuristic the
         // double-click handler uses.
@@ -126,8 +142,12 @@ impl Shell {
     /// (listing, hex, smali). Selection cursor stays in place.
     /// Tick at 60 fps over ~150 ms (≈9 frames).
     pub(crate) fn listing_page_scroll(&mut self, direction: i32, cx: &mut Context<Self>) {
-        let Some(active) = self.active_tab else { return };
-        let Some(tab) = self.tabs.get(active) else { return };
+        let Some(active) = self.active_tab else {
+            return;
+        };
+        let Some(tab) = self.tabs.get(active) else {
+            return;
+        };
         let viewport_h = tab.scroll.viewport_bounds().size.height;
         if viewport_h <= gpui::px(0.) {
             return;
@@ -158,8 +178,12 @@ impl Shell {
     /// Listing tabs skip past non-Instruction rows (separators,
     /// symbol headers); hex / smali tabs just clamp to row count.
     pub(crate) fn move_listing_selection(&mut self, delta: i32, cx: &mut Context<Self>) {
-        let Some(active) = self.active_tab else { return };
-        let Some(tab) = self.tabs.get_mut(active) else { return };
+        let Some(active) = self.active_tab else {
+            return;
+        };
+        let Some(tab) = self.tabs.get_mut(active) else {
+            return;
+        };
         let step: i32 = if delta >= 0 { 1 } else { -1 };
         // Dispatch by tab kind: each one owns a different row
         // collection.
@@ -188,7 +212,9 @@ impl Shell {
             // headers, BB separators) using the paged cache. The
             // helpers materialise a page if it isn't cached;
             // typical key-by-key navigation stays in one page.
-            let Some(paged) = tab.listing_paged.as_ref().cloned() else { return };
+            let Some(paged) = tab.listing_paged.as_ref().cloned() else {
+                return;
+            };
             let candidate = (pos + step).clamp(0, max) as u32;
             let next_pos = if step > 0 {
                 paged.next_instruction_at_or_after(candidate)
@@ -222,7 +248,11 @@ impl Shell {
                         // byte cursor under the same column.
                         let column = tab
                             .selected_byte_addr
-                            .and_then(|a| paged.row_for_addr(a).and_then(|i| paged.addr_at(i).map(|base| a - base)))
+                            .and_then(|a| {
+                                paged
+                                    .row_for_addr(a)
+                                    .and_then(|i| paged.addr_at(i).map(|base| a - base))
+                            })
                             .unwrap_or(0);
                         tab.selected_byte_addr = Some(new_addr + column);
                     }
@@ -237,11 +267,21 @@ impl Shell {
     /// open it for editing. Bound to Enter when no other context
     /// (palette / dialog / in-flight edit) is consuming Enter.
     pub(crate) fn edit_selected_listing_row(&mut self, cx: &mut Context<Self>) {
-        let Some(active) = self.active_tab else { return };
-        let Some(tab) = self.tabs.get(active) else { return };
-        let Some(selected) = tab.selected_row else { return };
-        let Some(paged) = tab.listing_paged.as_ref().cloned() else { return };
-        let Some(address) = paged.addr_at(selected as u32) else { return };
+        let Some(active) = self.active_tab else {
+            return;
+        };
+        let Some(tab) = self.tabs.get(active) else {
+            return;
+        };
+        let Some(selected) = tab.selected_row else {
+            return;
+        };
+        let Some(paged) = tab.listing_paged.as_ref().cloned() else {
+            return;
+        };
+        let Some(address) = paged.addr_at(selected as u32) else {
+            return;
+        };
         let artifact = match &tab.kind {
             crate::TabKind::Listing { artifact, .. } => artifact.clone(),
             _ => return,
@@ -250,8 +290,12 @@ impl Shell {
     }
 
     pub(crate) fn select_active_row(&mut self, row: usize, cx: &mut Context<Self>) {
-        let Some(active) = self.active_tab else { return };
-        let Some(tab) = self.tabs.get_mut(active) else { return };
+        let Some(active) = self.active_tab else {
+            return;
+        };
+        let Some(tab) = self.tabs.get_mut(active) else {
+            return;
+        };
         let mut changed = false;
         if tab.selected_row != Some(row) {
             tab.selected_row = Some(row);
@@ -270,8 +314,12 @@ impl Shell {
     /// responsible for having set the matching row via
     /// `select_active_row` first.
     pub(crate) fn select_byte(&mut self, addr: u64, cx: &mut Context<Self>) {
-        let Some(active) = self.active_tab else { return };
-        let Some(tab) = self.tabs.get_mut(active) else { return };
+        let Some(active) = self.active_tab else {
+            return;
+        };
+        let Some(tab) = self.tabs.get_mut(active) else {
+            return;
+        };
         if tab.selected_byte_addr != Some(addr) {
             tab.selected_byte_addr = Some(addr);
             cx.notify();
@@ -281,8 +329,12 @@ impl Shell {
     /// Add `dx` (positive scrolls right) to the active tab's horizontal
     /// offset, clamped to [0, max].
     pub(crate) fn scroll_h_by(&mut self, dx: Pixels, max: Pixels, cx: &mut Context<Self>) {
-        let Some(active) = self.active_tab else { return };
-        let Some(tab) = self.tabs.get_mut(active) else { return };
+        let Some(active) = self.active_tab else {
+            return;
+        };
+        let Some(tab) = self.tabs.get_mut(active) else {
+            return;
+        };
         let new_offset = (tab.h_offset + dx).clamp(px(0.), max);
         if (new_offset - tab.h_offset).abs() > px(0.1) {
             tab.h_offset = new_offset;
@@ -308,11 +360,10 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let Some(bundle) = self.bundle() else { return };
-        let leaf = bundle
-            .resolve(&glass_db::TabState::SmaliClass {
-                class_jni: class_jni.clone(),
-                scroll_line: 0,
-            });
+        let leaf = bundle.resolve(&glass_db::TabState::SmaliClass {
+            class_jni: class_jni.clone(),
+            scroll_line: 0,
+        });
         let Some(leaf) = leaf else { return };
         self.open_leaf(leaf, cx);
         if let Some(active) = self.active_tab {
@@ -341,14 +392,20 @@ impl Shell {
         // Reuse the existing open path to ensure the tab exists
         // and tab.lines is populated.
         self.navigate_to_smali_class(artifact, class_jni, cx);
-        let Some(active) = self.active_tab else { return };
+        let Some(active) = self.active_tab else {
+            return;
+        };
         // Find the matching `.field` or `.method` row in the
         // freshly-rendered line cache. If lines aren't built yet
         // (first paint), `ensure_active_tab_lines` will fill
         // them shortly — leaving row 0 selected is fine for
         // that frame.
-        let Some(tab) = self.tabs.get(active) else { return };
-        let Some(lines) = tab.lines.as_ref() else { return };
+        let Some(tab) = self.tabs.get(active) else {
+            return;
+        };
+        let Some(lines) = tab.lines.as_ref() else {
+            return;
+        };
         let target_row = lines.iter().position(|line| {
             let t = line.trim_start();
             match &kind {
@@ -362,9 +419,9 @@ impl Shell {
                         Some(eq) => &t[..eq],
                         None => t,
                     };
-                    head.split_whitespace().last().is_some_and(|tok| {
-                        tok == format!("{name}:{signature}").as_str()
-                    })
+                    head.split_whitespace()
+                        .last()
+                        .is_some_and(|tok| tok == format!("{name}:{signature}").as_str())
                 }
                 SmaliMemberKind::Method { name, signature } => {
                     if !t.starts_with(".method ") {
@@ -580,7 +637,9 @@ impl Shell {
         // for them and we route through the editor opener.
         let kind = {
             let Some(bundle) = self.bundle() else { return };
-            let Some(kind_src) = bundle.kinds.get(leaf.0) else { return };
+            let Some(kind_src) = bundle.kinds.get(leaf.0) else {
+                return;
+            };
             if let LeafKind::SmaliClass { class_jni } = kind_src {
                 let class_jni = class_jni.clone();
                 let _ = bundle;
@@ -606,7 +665,9 @@ impl Shell {
                 self.open_manifest_editor_for_artifact(&artifact, cx);
                 return;
             }
-            let Some(kind) = TabKind::from_kind(kind_src) else { return };
+            let Some(kind) = TabKind::from_kind(kind_src) else {
+                return;
+            };
             kind
         };
         // Listing leaves want a fresh tab on every click.

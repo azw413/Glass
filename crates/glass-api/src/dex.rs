@@ -99,7 +99,11 @@ impl Bundle {
             .collect();
         out.sort_by(|a, b| a.jni.cmp(&b.jni));
         let shown = out.len();
-        ClassListing { total, shown, classes: out }
+        ClassListing {
+            total,
+            shown,
+            classes: out,
+        }
     }
 
     /// Full smali source for one class.
@@ -117,16 +121,17 @@ impl Bundle {
     /// `(dex_artifact_id, class_jni)` pair that owns it. Used by
     /// `smali-set` to populate a `SmaliPatchEntry` without making
     /// the caller learn the DEX layout.
-    pub fn resolve_smali_class(
-        &self,
-        class_ref: &str,
-    ) -> Result<(glass_db::ArtifactId, String)> {
+    pub fn resolve_smali_class(&self, class_ref: &str) -> Result<(glass_db::ArtifactId, String)> {
         let target = self
             .resolve_class(class_ref)
             .with_context(|| format!("no class matches {class_ref:?}"))?;
         let target_jni = target.name.as_jni_type();
         for group in &self.dex_groups {
-            if group.classes.iter().any(|c| c.name.as_jni_type() == target_jni) {
+            if group
+                .classes
+                .iter()
+                .any(|c| c.name.as_jni_type() == target_jni)
+            {
                 return Ok((group.artifact_id.clone(), target_jni));
             }
         }
@@ -178,11 +183,7 @@ impl Bundle {
     /// Every `invoke-*` call site inside a method. `method_ref` is
     /// `name` (matches first method with that name) or
     /// `name(descriptor)` for unambiguous lookup.
-    pub fn method_calls(
-        &self,
-        class_ref: &str,
-        method_ref: &str,
-    ) -> Result<MethodCallsResult> {
+    pub fn method_calls(&self, class_ref: &str, method_ref: &str) -> Result<MethodCallsResult> {
         let class = self
             .resolve_class(class_ref)
             .with_context(|| format!("no class matches {class_ref:?}"))?;
@@ -223,10 +224,7 @@ fn class_info(c: &SmaliClass) -> ClassInfo {
     }
 }
 
-fn resolve_method<'a>(
-    class: &'a SmaliClass,
-    needle: &str,
-) -> Option<&'a SmaliMethod> {
+fn resolve_method<'a>(class: &'a SmaliClass, needle: &str) -> Option<&'a SmaliMethod> {
     // `name(descriptor)` form?
     if let Some((name, rest)) = needle.split_once('(') {
         let desc = format!("({rest}");

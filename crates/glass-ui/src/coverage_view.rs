@@ -31,9 +31,7 @@
 
 use std::sync::Arc;
 
-use gpui::{
-    div, prelude::*, px, rgb, App, Bounds, Context, Pixels, Point, SharedString,
-};
+use gpui::{div, prelude::*, px, rgb, App, Bounds, Context, Pixels, Point, SharedString};
 
 use crate::{LoadedBundle, Shell};
 
@@ -48,7 +46,6 @@ pub struct WorldTile {
     pub artifact: glass_db::ArtifactId,
     pub section: String,
     pub symbol_addr: u64,
-    pub symbol_size: u64,
     pub display_name: SharedString,
     pub wx: f32,
     pub wy: f32,
@@ -422,10 +419,7 @@ pub struct CoverageRecording {
     /// start address is the symbol's `address` (ARM symbols
     /// use bit 0 as a Thumb marker — Stalker rows report the
     /// plain address, so the lookup masks bit 0 internally).
-    pub fn_hits: std::collections::HashMap<
-        (glass_db::ArtifactId, u64),
-        u32,
-    >,
+    pub fn_hits: std::collections::HashMap<(glass_db::ArtifactId, u64), u32>,
     /// `max(fn_hits.values())` — used as the top of the
     /// log-scaled heat ramp.
     pub max_hits: u32,
@@ -442,11 +436,7 @@ impl CoverageRecording {
     /// rows the JS script `send`s back. `bundle.symbol_maps`
     /// provides the address→function lookup, keyed by the
     /// artifact whose basename matches the row's module.
-    pub fn from_rows(
-        duration_ms: u64,
-        rows: &[serde_json::Value],
-        bundle: &LoadedBundle,
-    ) -> Self {
+    pub fn from_rows(duration_ms: u64, rows: &[serde_json::Value], bundle: &LoadedBundle) -> Self {
         // Index artifacts by basename so we can match Frida's
         // module names ("libsqliteX.so") back to bundle
         // artifact ids regardless of bundle-internal path.
@@ -457,10 +447,8 @@ impl CoverageRecording {
             by_basename.insert(basename, aid.clone());
         }
 
-        let mut fn_hits: std::collections::HashMap<
-            (glass_db::ArtifactId, u64),
-            u32,
-        > = std::collections::HashMap::new();
+        let mut fn_hits: std::collections::HashMap<(glass_db::ArtifactId, u64), u32> =
+            std::collections::HashMap::new();
         let mut unresolved = 0_u32;
 
         for row in rows {
@@ -474,11 +462,8 @@ impl CoverageRecording {
                 continue;
             };
             let hits = hits as u32;
-            let Some(addr) = u64::from_str_radix(
-                offset_str.trim_start_matches("0x"),
-                16,
-            )
-            .ok() else {
+            let Some(addr) = u64::from_str_radix(offset_str.trim_start_matches("0x"), 16).ok()
+            else {
                 continue;
             };
             let basename = module.rsplit('/').next().unwrap_or(module);
@@ -526,12 +511,7 @@ impl CoverageRecording {
 /// Empty bundle (no native code *and* no DEX) → empty layout.
 pub fn build_mosaic_global(bundle: &LoadedBundle) -> MosaicLayout {
     // ---- Native candidates --------------------------------
-    let mut all_native: Vec<(
-        glass_db::ArtifactId,
-        u64,
-        SharedString,
-        IslandKind,
-    )> = Vec::new();
+    let mut all_native: Vec<(glass_db::ArtifactId, u64, SharedString, IslandKind)> = Vec::new();
     for (aid, sm) in bundle.symbol_maps.iter() {
         let total_bytes: u64 = sm
             .iter()
@@ -564,22 +544,21 @@ pub fn build_mosaic_global(bundle: &LoadedBundle) -> MosaicLayout {
         IslandKind::NativeX86,
         IslandKind::NativeOther,
     ];
-    let chosen_abi = priority
-        .iter()
-        .copied()
-        .find(|k| all_native.iter().any(|(_, _, _, candidate_kind)| candidate_kind == k));
+    let chosen_abi = priority.iter().copied().find(|k| {
+        all_native
+            .iter()
+            .any(|(_, _, _, candidate_kind)| candidate_kind == k)
+    });
     let native_total_count = all_native.len();
-    let native_candidates: Vec<(glass_db::ArtifactId, u64, SharedString)> =
-        match chosen_abi {
-            Some(chosen) => all_native
-                .into_iter()
-                .filter(|(_, _, _, k)| *k == chosen)
-                .map(|(a, b, l, _)| (a, b, l))
-                .collect(),
-            None => Vec::new(),
-        };
-    let hidden_artifact_count =
-        native_total_count.saturating_sub(native_candidates.len());
+    let native_candidates: Vec<(glass_db::ArtifactId, u64, SharedString)> = match chosen_abi {
+        Some(chosen) => all_native
+            .into_iter()
+            .filter(|(_, _, _, k)| *k == chosen)
+            .map(|(a, b, l, _)| (a, b, l))
+            .collect(),
+        None => Vec::new(),
+    };
+    let hidden_artifact_count = native_total_count.saturating_sub(native_candidates.len());
 
     // ---- DEX candidates -----------------------------------
     // Group classes by artifact id; each artifact becomes one
@@ -602,8 +581,7 @@ pub fn build_mosaic_global(bundle: &LoadedBundle) -> MosaicLayout {
 
     // DEX-artifact size = sum of class sizes. Used by the
     // outer treemap to scale the island vs the native ones.
-    let mut dex_candidates: Vec<(glass_db::ArtifactId, u64, SharedString)> =
-        Vec::new();
+    let mut dex_candidates: Vec<(glass_db::ArtifactId, u64, SharedString)> = Vec::new();
     for (aid, classes) in &dex_classes_by_artifact {
         let total: u64 = classes.iter().map(|(_, s)| s).sum();
         if total == 0 {
@@ -612,7 +590,10 @@ pub fn build_mosaic_global(bundle: &LoadedBundle) -> MosaicLayout {
         // Label: prefer a friendlier "classes.dex" derived
         // from the bundle tree if available; fall back to the
         // artifact id prefix.
-        let label = SharedString::from(format!("dex {}…", &aid.to_string()[..8.min(aid.to_string().len())]));
+        let label = SharedString::from(format!(
+            "dex {}…",
+            &aid.to_string()[..8.min(aid.to_string().len())]
+        ));
         dex_candidates.push((aid.clone(), total, label));
     }
 
@@ -633,7 +614,11 @@ pub fn build_mosaic_global(bundle: &LoadedBundle) -> MosaicLayout {
     // simplest sane heuristic: scale DEX bytes so the largest
     // DEX island isn't bigger than the largest native island.
     // When there's no native code, DEX uses its raw totals.
-    let max_native = native_candidates.iter().map(|(_, b, _)| *b).max().unwrap_or(0);
+    let max_native = native_candidates
+        .iter()
+        .map(|(_, b, _)| *b)
+        .max()
+        .unwrap_or(0);
     let max_dex = dex_candidates.iter().map(|(_, b, _)| *b).max().unwrap_or(0);
     let dex_scale: f64 = if max_native == 0 || max_dex == 0 {
         1.0
@@ -724,8 +709,7 @@ pub fn build_mosaic_global(bundle: &LoadedBundle) -> MosaicLayout {
         // it up — making the strip layout overflow into the
         // next island — or bailed out entirely, leaving the
         // island empty.
-        let header_h_isl =
-            (header_h_world).min(isl_h * 0.3).max(0.0);
+        let header_h_isl = (header_h_world).min(isl_h * 0.3).max(0.0);
         let inner_x = isl_x + margin_world;
         let inner_y = isl_y + header_h_isl + margin_world;
         let inner_w = (isl_w - 2.0 * margin_world).max(0.0);
@@ -733,8 +717,7 @@ pub fn build_mosaic_global(bundle: &LoadedBundle) -> MosaicLayout {
 
         match &all_outer[*orig_idx].0 {
             OuterCandidate::Native(aid, label, kind) => {
-                let inner_tiles =
-                    build_artifact_tiles(bundle, aid, inner_w, inner_h);
+                let inner_tiles = build_artifact_tiles(bundle, aid, inner_w, inner_h);
                 let start = all_tiles.len() as u32;
                 for mut t in inner_tiles {
                     t.wx += inner_x as f32;
@@ -756,15 +739,11 @@ pub fn build_mosaic_global(bundle: &LoadedBundle) -> MosaicLayout {
                 native_tile_ranges.push(Some((start, end)));
             }
             OuterCandidate::Dex(aid, label) => {
-                let classes =
-                    dex_classes_by_artifact.get(aid).cloned().unwrap_or_default();
-                let packages = build_dex_packages(
-                    &classes,
-                    inner_x,
-                    inner_y,
-                    inner_w,
-                    inner_h,
-                );
+                let classes = dex_classes_by_artifact
+                    .get(aid)
+                    .cloned()
+                    .unwrap_or_default();
+                let packages = build_dex_packages(&classes, inner_x, inner_y, inner_w, inner_h);
                 islands.push(Island {
                     artifact: aid.clone(),
                     label: label.clone(),
@@ -868,14 +847,9 @@ fn build_dex_packages(
                 .collect();
             // Sort desc so squarified is well-behaved; we
             // don't care about class order within a package.
-            let mut indexed: Vec<(usize, f64)> =
-                class_areas.iter().copied().enumerate().collect();
+            let mut indexed: Vec<(usize, f64)> = class_areas.iter().copied().enumerate().collect();
             indexed.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
-            let rects = squarified_in_box(
-                indexed.iter().map(|(_, a)| *a).collect(),
-                pr.w,
-                pr.h,
-            );
+            let rects = squarified_in_box(indexed.iter().map(|(_, a)| *a).collect(), pr.w, pr.h);
             let mut out_classes = Vec::with_capacity(rects.len());
             for (k, (orig_class_idx, _a)) in indexed.iter().enumerate() {
                 let cr = &rects[k];
@@ -1145,7 +1119,6 @@ fn strip_layout(
                 artifact: inputs[idx].artifact.clone(),
                 section: inputs[idx].section.clone(),
                 symbol_addr: inputs[idx].addr,
-                symbol_size: inputs[idx].size,
                 display_name: inputs[idx].name.clone(),
                 wx: cursor_x as f32,
                 wy: cursor_y as f32,
@@ -1181,8 +1154,10 @@ fn best_strip_height(areas_remaining: &[f64], canvas_w: f64) -> f64 {
         if h <= 0.0 {
             continue;
         }
-        let smallest_area =
-            areas_remaining[..=k].iter().copied().fold(f64::INFINITY, f64::min);
+        let smallest_area = areas_remaining[..=k]
+            .iter()
+            .copied()
+            .fold(f64::INFINITY, f64::min);
         let smallest_w = smallest_area / h;
         let aspect = (h / smallest_w).max(smallest_w / h);
         if aspect < best_score {
@@ -1258,13 +1233,7 @@ fn lerp_rgb(a: u32, b: u32, t: f32) -> u32 {
 /// `None` if the rect is fully outside the viewport. Used for
 /// islands; tiles project through `project_tile` which carries
 /// extra per-tile fields.
-fn project_rect(
-    wx: f32,
-    wy: f32,
-    ww: f32,
-    wh: f32,
-    camera: &CoverageCamera,
-) -> Option<ScreenRect> {
+fn project_rect(wx: f32, wy: f32, ww: f32, wh: f32, camera: &CoverageCamera) -> Option<ScreenRect> {
     let bounds = camera.viewport_bounds;
     let vw = bounds.size.width.as_f32();
     let vh = bounds.size.height.as_f32();
@@ -1281,7 +1250,12 @@ fn project_rect(
     if sx + sw < 0. || sx > vw || sy + sh < 0. || sy > vh {
         return None;
     }
-    Some(ScreenRect { x: sx, y: sy, w: sw, h: sh })
+    Some(ScreenRect {
+        x: sx,
+        y: sy,
+        w: sw,
+        h: sh,
+    })
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -1345,11 +1319,24 @@ pub fn render_coverage_tab(
     let header_text = if !any_code {
         "Coverage Map — no native or DEX code".to_string()
     } else {
-        let abi_summary = shell
-            .coverage_layout
-            .as_ref()
-            .and_then(|(_, l)| l.chosen_abi)
-            .map(|k| format!("ABI {}", k.short_label()));
+        let abi_summary = shell.coverage_layout.as_ref().and_then(|(_, l)| {
+            l.chosen_abi.map(|k| {
+                if l.hidden_artifact_count == 0 {
+                    format!("ABI {}", k.short_label())
+                } else {
+                    format!(
+                        "ABI {} ({} artifact{} hidden)",
+                        k.short_label(),
+                        l.hidden_artifact_count,
+                        if l.hidden_artifact_count == 1 {
+                            ""
+                        } else {
+                            "s"
+                        },
+                    )
+                }
+            })
+        });
         match abi_summary {
             Some(s) => format!("Coverage Map — {s}"),
             None => "Coverage Map".to_string(),
@@ -1365,13 +1352,12 @@ pub fn render_coverage_tab(
         .is_some();
     let (record_state_text, button_disabled, button_label, button_active) =
         match &shell.coverage_recording {
-            CoverageRecordingState::Idle => (
-                String::new(),
-                !session_attached,
-                "Record",
-                false,
-            ),
-            CoverageRecordingState::Recording { duration_ms, started_at, .. } => {
+            CoverageRecordingState::Idle => (String::new(), !session_attached, "Record", false),
+            CoverageRecordingState::Recording {
+                duration_ms,
+                started_at,
+                ..
+            } => {
                 let elapsed = started_at.elapsed().as_millis() as u64;
                 let remaining = duration_ms.saturating_sub(elapsed);
                 (
@@ -1383,11 +1369,16 @@ pub fn render_coverage_tab(
             }
             CoverageRecordingState::Loaded(r) => (
                 format!(
-                    "{} function{} touched, peak {} hits ({}ms)",
+                    "{} function{} touched, peak {} hits ({}ms){}",
                     r.fn_hits.len(),
                     if r.fn_hits.len() == 1 { "" } else { "s" },
                     r.max_hits,
                     r.duration_ms,
+                    if r.unresolved == 0 {
+                        String::new()
+                    } else {
+                        format!(", {} unresolved hits", r.unresolved)
+                    },
                 ),
                 !session_attached,
                 "Re-record",
@@ -1453,15 +1444,10 @@ pub fn render_coverage_tab(
                     .cursor_pointer()
                     .on_mouse_down(
                         gpui::MouseButton::Left,
-                        cx.listener(
-                            move |this,
-                                  _ev: &gpui::MouseDownEvent,
-                                  _w,
-                                  cx| {
-                                this.coverage_duration_ms = preset;
-                                cx.notify();
-                            },
-                        ),
+                        cx.listener(move |this, _ev: &gpui::MouseDownEvent, _w, cx| {
+                            this.coverage_duration_ms = preset;
+                            cx.notify();
+                        }),
                     )
                     .child(SharedString::from(format!("{}ms", preset)))
             }),
@@ -1486,12 +1472,10 @@ pub fn render_coverage_tab(
             if !button_disabled {
                 btn = btn.cursor_pointer().on_mouse_down(
                     gpui::MouseButton::Left,
-                    cx.listener(
-                        move |this, _ev: &gpui::MouseDownEvent, _w, cx| {
-                            let d = this.coverage_duration_ms;
-                            this.start_coverage_recording(d, cx);
-                        },
-                    ),
+                    cx.listener(move |this, _ev: &gpui::MouseDownEvent, _w, cx| {
+                        let d = this.coverage_duration_ms;
+                        this.start_coverage_recording(d, cx);
+                    }),
                 );
             }
             btn
@@ -1565,19 +1549,14 @@ fn render_canvas(
             cx.spawn(async move |this, cx| {
                 let layout = cx
                     .background_executor()
-                    .spawn(async move {
-                        build_mosaic_global(&bundle_for_build)
-                    })
+                    .spawn(async move { build_mosaic_global(&bundle_for_build) })
                     .await;
                 let _ = this.update(cx, |shell, cx| {
                     // Only commit the result if the key still
                     // matches — guards against a bundle swap
                     // mid-build.
-                    if shell.coverage_layout_building.as_deref()
-                        == Some(key_for_build.as_str())
-                    {
-                        shell.coverage_layout =
-                            Some((key_for_build.clone(), Arc::new(layout)));
+                    if shell.coverage_layout_building.as_deref() == Some(key_for_build.as_str()) {
+                        shell.coverage_layout = Some((key_for_build.clone(), Arc::new(layout)));
                         shell.coverage_layout_building = None;
                         cx.notify();
                     }
@@ -1642,9 +1621,7 @@ fn render_canvas(
         && layout.world_w > 0.
         && layout.world_h > 0.
     {
-        shell
-            .coverage_camera
-            .fit_to(layout.world_w, layout.world_h);
+        shell.coverage_camera.fit_to(layout.world_w, layout.world_h);
     }
 
     let camera = shell.coverage_camera.clone();
@@ -1653,11 +1630,10 @@ fn render_canvas(
     // tint for the hot/cold ramp keyed by (artifact, addr).
     // DEX tiles can't be coloured this way (Stalker doesn't
     // see DEX), so they keep their kind tint regardless.
-    let recording: Option<Arc<CoverageRecording>> =
-        match &shell.coverage_recording {
-            CoverageRecordingState::Loaded(r) => Some(r.clone()),
-            _ => None,
-        };
+    let recording: Option<Arc<CoverageRecording>> = match &shell.coverage_recording {
+        CoverageRecordingState::Loaded(r) => Some(r.clone()),
+        _ => None,
+    };
 
     // Project tiles. Empty layout → placeholder text.
     if layout.tiles.is_empty() {
@@ -1680,12 +1656,8 @@ fn render_canvas(
             if let Some(entity) = measure_weak.upgrade() {
                 cx.update_entity(&entity, |shell, cx| {
                     let cur = shell.coverage_camera.viewport_bounds;
-                    let changed = (cur.size.width.as_f32()
-                        - bounds.size.width.as_f32())
-                    .abs()
-                        + (cur.size.height.as_f32()
-                            - bounds.size.height.as_f32())
-                        .abs();
+                    let changed = (cur.size.width.as_f32() - bounds.size.width.as_f32()).abs()
+                        + (cur.size.height.as_f32() - bounds.size.height.as_f32()).abs();
                     shell.coverage_camera.viewport_bounds = bounds;
                     if changed > 0.5 {
                         cx.notify();
@@ -1705,13 +1677,7 @@ fn render_canvas(
     // header tint.
     let mut island_layer = div().absolute().top_0().left_0().size_full();
     for isl in &layout.islands {
-        let Some(rect) = project_rect(
-            isl.wx,
-            isl.wy,
-            isl.ww,
-            isl.wh,
-            &camera,
-        ) else {
+        let Some(rect) = project_rect(isl.wx, isl.wy, isl.ww, isl.wh, &camera) else {
             continue;
         };
         if rect.w < 4. || rect.h < 4. {
@@ -1738,11 +1704,8 @@ fn render_canvas(
         if header_screen_h >= 10. && rect.w >= 40. {
             let hdr_h = header_screen_h.min(rect.h * 0.4);
             let label_visible = rect.w >= 80. && hdr_h >= 12.;
-            let label_text = SharedString::from(format!(
-                "{}  ·  {}",
-                isl.kind.short_label(),
-                isl.label,
-            ));
+            let label_text =
+                SharedString::from(format!("{}  ·  {}", isl.kind.short_label(), isl.label,));
             let mut hdr = div()
                 .absolute()
                 .left(px(rect.x))
@@ -1789,16 +1752,16 @@ fn render_canvas(
     const TILE_CHROME_MIN_PX: f32 = 6.0;
     let mut tile_layer = div().absolute().top_0().left_0().size_full();
     for (idx, range_opt) in layout.native_tile_ranges.iter().enumerate() {
-        let Some(&(start, end)) = range_opt.as_ref() else { continue };
-        let Some(isl) = layout.islands.get(idx) else { continue };
-        let Some(isl_screen) =
-            project_rect(isl.wx, isl.wy, isl.ww, isl.wh, &camera)
-        else {
+        let Some(&(start, end)) = range_opt.as_ref() else {
             continue;
         };
-        if isl_screen.w < ISLAND_TILE_LOD_PX
-            || isl_screen.h < ISLAND_TILE_LOD_PX
-        {
+        let Some(isl) = layout.islands.get(idx) else {
+            continue;
+        };
+        let Some(isl_screen) = project_rect(isl.wx, isl.wy, isl.ww, isl.wh, &camera) else {
+            continue;
+        };
+        if isl_screen.w < ISLAND_TILE_LOD_PX || isl_screen.h < ISLAND_TILE_LOD_PX {
             // Island too small to show per-symbol detail — the
             // island background + header already drawn above is
             // the LoD-out summary.
@@ -1813,16 +1776,12 @@ fn render_canvas(
             }
             let bg = match &recording {
                 Some(r) => {
-                    let hits = r
-                        .fn_hits
-                        .get(&(s.artifact.clone(), s.symbol_addr))
-                        .copied();
+                    let hits = r.fn_hits.get(&(s.artifact.clone(), s.symbol_addr)).copied();
                     tile_colour(hits, r.max_hits)
                 }
                 None => ISLAND_BG_NATIVE,
             };
-            let want_chrome =
-                s.w >= TILE_CHROME_MIN_PX && s.h >= TILE_CHROME_MIN_PX;
+            let want_chrome = s.w >= TILE_CHROME_MIN_PX && s.h >= TILE_CHROME_MIN_PX;
             let label = if s.w >= 60. && s.h >= 14. {
                 Some(s.display_name.clone())
             } else {
@@ -1845,30 +1804,25 @@ fn render_canvas(
                     .cursor_pointer()
                     .on_mouse_down(
                         gpui::MouseButton::Left,
-                        cx.listener(
-                            move |this,
-                                  ev: &gpui::MouseDownEvent,
-                                  _w,
-                                  cx| {
-                                let new_tab = ev.modifiers.shift;
-                                if new_tab {
-                                    this.open_listing_force_new_tab(
-                                        artifact_click.clone(),
-                                        section_click.clone(),
-                                        addr_click,
-                                        cx,
-                                    );
-                                } else {
-                                    this.open_listing_at(
-                                        artifact_click.clone(),
-                                        section_click.clone(),
-                                        addr_click,
-                                        cx,
-                                    );
-                                }
-                                cx.stop_propagation();
-                            },
-                        ),
+                        cx.listener(move |this, ev: &gpui::MouseDownEvent, _w, cx| {
+                            let new_tab = ev.modifiers.shift;
+                            if new_tab {
+                                this.open_listing_force_new_tab(
+                                    artifact_click.clone(),
+                                    section_click.clone(),
+                                    addr_click,
+                                    cx,
+                                );
+                            } else {
+                                this.open_listing_at(
+                                    artifact_click.clone(),
+                                    section_click.clone(),
+                                    addr_click,
+                                    cx,
+                                );
+                            }
+                            cx.stop_propagation();
+                        }),
                     );
             }
             if let Some(text) = label {
@@ -1908,36 +1862,34 @@ fn render_canvas(
     const CLASS_LOD_PX: f32 = 60.0;
     const PKG_TILE_MIN_PX: f32 = 6.0;
     for (idx, content_opt) in layout.dex_content.iter().enumerate() {
-        let Some(content) = content_opt.as_ref() else { continue };
-        let Some(isl) = layout.islands.get(idx) else { continue };
+        let Some(content) = content_opt.as_ref() else {
+            continue;
+        };
+        let Some(isl) = layout.islands.get(idx) else {
+            continue;
+        };
         // Per-island culling — if the island isn't on screen
         // at all, or is too small for per-package detail, skip
         // its content entirely.
-        let Some(isl_screen) =
-            project_rect(isl.wx, isl.wy, isl.ww, isl.wh, &camera)
-        else {
+        let Some(isl_screen) = project_rect(isl.wx, isl.wy, isl.ww, isl.wh, &camera) else {
             continue;
         };
         if isl_screen.w < DEX_ISLAND_LOD_PX || isl_screen.h < DEX_ISLAND_LOD_PX {
             continue;
         }
         for pkg in &content.packages {
-            let Some(pkg_screen) =
-                project_rect(pkg.wx, pkg.wy, pkg.ww, pkg.wh, &camera)
-            else {
+            let Some(pkg_screen) = project_rect(pkg.wx, pkg.wy, pkg.ww, pkg.wh, &camera) else {
                 continue;
             };
             if pkg_screen.w < PKG_TILE_MIN_PX || pkg_screen.h < PKG_TILE_MIN_PX {
                 continue;
             }
-            let render_classes = pkg_screen.w >= CLASS_LOD_PX
-                && pkg_screen.h >= CLASS_LOD_PX;
+            let render_classes = pkg_screen.w >= CLASS_LOD_PX && pkg_screen.h >= CLASS_LOD_PX;
             if render_classes {
                 // Zoomed-in branch: render every class.
                 for class in &pkg.classes {
-                    let Some(cs) = project_rect(
-                        class.wx, class.wy, class.ww, class.wh, &camera,
-                    ) else {
+                    let Some(cs) = project_rect(class.wx, class.wy, class.ww, class.wh, &camera)
+                    else {
                         continue;
                     };
                     if cs.w < 0.5 || cs.h < 0.5 {
@@ -1962,18 +1914,10 @@ fn render_canvas(
                         .cursor_pointer()
                         .on_mouse_down(
                             gpui::MouseButton::Left,
-                            cx.listener(
-                                move |this,
-                                      _ev: &gpui::MouseDownEvent,
-                                      _w,
-                                      cx| {
-                                    this.open_smali_editor_for_class(
-                                        &jni_for_click,
-                                        cx,
-                                    );
-                                    cx.stop_propagation();
-                                },
-                            ),
+                            cx.listener(move |this, _ev: &gpui::MouseDownEvent, _w, cx| {
+                                this.open_smali_editor_for_class(&jni_for_click, cx);
+                                cx.stop_propagation();
+                            }),
                         );
                     if let Some(text) = label {
                         t = t.child(
@@ -2031,8 +1975,8 @@ fn render_canvas(
                 // the native side.
                 const PKG_CHROME_MIN_PX: f32 = 12.0;
                 let bg = ISLAND_BG_DEX;
-                let want_chrome = pkg_screen.w >= PKG_CHROME_MIN_PX
-                    && pkg_screen.h >= PKG_CHROME_MIN_PX;
+                let want_chrome =
+                    pkg_screen.w >= PKG_CHROME_MIN_PX && pkg_screen.h >= PKG_CHROME_MIN_PX;
                 let label = if pkg_screen.w >= 60. && pkg_screen.h >= 14. {
                     let pkg_label = if pkg.name.is_empty() {
                         SharedString::from("(default)")
@@ -2085,12 +2029,12 @@ fn render_canvas(
         .child(island_layer)
         .child(tile_layer)
         .on_scroll(move |ev: &gpui::ScrollEvent, _w, cx: &mut App| {
-            let Some(entity) = wheel_weak.upgrade() else { return };
+            let Some(entity) = wheel_weak.upgrade() else {
+                return;
+            };
             let pos = ev.position;
             let delta = ev.delta.pixel_delta(px(20.));
-            let zoom = ev.modifiers.shift
-                || ev.modifiers.platform
-                || ev.modifiers.control;
+            let zoom = ev.modifiers.shift || ev.modifiers.platform || ev.modifiers.control;
             cx.update_entity(&entity, |shell, cx| {
                 if zoom {
                     let raw = if delta.y.as_f32().abs() > 0. {
@@ -2113,7 +2057,9 @@ fn render_canvas(
                 // Background drag: only fires when the tile's
                 // own handler did NOT stop_propagation, so a
                 // click on a tile won't start a drag here.
-                let Some(entity) = down_weak.upgrade() else { return };
+                let Some(entity) = down_weak.upgrade() else {
+                    return;
+                };
                 let pos = ev.position;
                 cx.update_entity(&entity, |shell, _cx| {
                     shell.coverage_camera.drag_start(pos);
@@ -2123,7 +2069,9 @@ fn render_canvas(
         .on_mouse_down(
             gpui::MouseButton::Middle,
             move |ev: &gpui::MouseDownEvent, _w, cx: &mut App| {
-                let Some(entity) = mid_down_weak.upgrade() else { return };
+                let Some(entity) = mid_down_weak.upgrade() else {
+                    return;
+                };
                 let pos = ev.position;
                 cx.update_entity(&entity, |shell, _cx| {
                     shell.coverage_camera.drag_start(pos);
@@ -2131,7 +2079,9 @@ fn render_canvas(
             },
         )
         .on_mouse_move(move |ev: &gpui::MouseMoveEvent, _w, cx: &mut App| {
-            let Some(entity) = move_weak.upgrade() else { return };
+            let Some(entity) = move_weak.upgrade() else {
+                return;
+            };
             let pos = ev.position;
             cx.update_entity(&entity, |shell, cx| {
                 if shell.coverage_camera.drag_start.is_some() {
@@ -2140,22 +2090,23 @@ fn render_canvas(
                 }
             });
         })
-        .on_mouse_up(
-            gpui::MouseButton::Left,
-            {
-                let up_weak = up_weak.clone();
-                move |_ev: &gpui::MouseUpEvent, _w, cx: &mut App| {
-                    let Some(entity) = up_weak.upgrade() else { return };
-                    cx.update_entity(&entity, |shell, _cx| {
-                        shell.coverage_camera.drag_end();
-                    });
-                }
-            },
-        )
+        .on_mouse_up(gpui::MouseButton::Left, {
+            let up_weak = up_weak.clone();
+            move |_ev: &gpui::MouseUpEvent, _w, cx: &mut App| {
+                let Some(entity) = up_weak.upgrade() else {
+                    return;
+                };
+                cx.update_entity(&entity, |shell, _cx| {
+                    shell.coverage_camera.drag_end();
+                });
+            }
+        })
         .on_mouse_up(
             gpui::MouseButton::Middle,
             move |_ev: &gpui::MouseUpEvent, _w, cx: &mut App| {
-                let Some(entity) = up_weak.upgrade() else { return };
+                let Some(entity) = up_weak.upgrade() else {
+                    return;
+                };
                 cx.update_entity(&entity, |shell, _cx| {
                     shell.coverage_camera.drag_end();
                 });

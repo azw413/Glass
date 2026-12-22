@@ -66,9 +66,7 @@ impl Bundle {
             let total = sm.len();
             let mut symbols: Vec<SymbolInfo> = sm
                 .iter()
-                .filter(|s| {
-                    query.kind.is_none_or(|k| symbol_kind_name(s.kind) == k)
-                })
+                .filter(|s| query.kind.is_none_or(|k| symbol_kind_name(s.kind) == k))
                 .filter(|s| {
                     query.filter.is_none_or(|needle| {
                         let needle = needle.to_ascii_lowercase();
@@ -100,14 +98,11 @@ impl Bundle {
     /// or hex-prefix). Returns the covering symbol if there is one,
     /// the at-address symbol if there's one starting exactly at
     /// `addr`, or None.
-    pub fn symbol_at(
-        &self,
-        artifact_ref: &str,
-        addr: u64,
-    ) -> Option<SymbolInfo> {
-        let a = self.artifacts.iter().find(|a| {
-            a.label == artifact_ref || a.id.to_string().starts_with(artifact_ref)
-        })?;
+    pub fn symbol_at(&self, artifact_ref: &str, addr: u64) -> Option<SymbolInfo> {
+        let a = self
+            .artifacts
+            .iter()
+            .find(|a| a.label == artifact_ref || a.id.to_string().starts_with(artifact_ref))?;
         let sm = self.ensure_symbol_map(a);
         sm.at(addr)
             .cloned()

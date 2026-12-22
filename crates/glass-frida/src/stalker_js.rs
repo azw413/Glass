@@ -30,11 +30,7 @@ use std::fmt::Write as _;
 /// `offset` is the byte offset from the module's runtime base
 /// — which equals the file vaddr for ET_DYN binaries (every
 /// .so), so it can be fed straight into `bundle.symbol_at`.
-pub fn render_coverage_script(
-    tids: &[u32],
-    modules: &[String],
-    duration_ms: u64,
-) -> String {
+pub fn render_coverage_script(tids: &[u32], modules: &[String], duration_ms: u64) -> String {
     let modules_js = render_string_array(modules);
     let tids_js = render_u32_array(tids);
     let mut s = String::with_capacity(2048);

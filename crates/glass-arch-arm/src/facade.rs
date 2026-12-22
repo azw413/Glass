@@ -119,8 +119,7 @@ impl DecodedInsn {
         use mcforge::isa::armv7::table_generated::ThumbMnemonicGenerated;
         match self {
             DecodedInsn::Thumb(i) => {
-                matches!(i.width, ThumbWidth::Halfword)
-                    && i.mnemonic == ThumbMnemonicGenerated::Nop
+                matches!(i.width, ThumbWidth::Halfword) && i.mnemonic == ThumbMnemonicGenerated::Nop
             }
             _ => false,
         }
@@ -196,12 +195,14 @@ impl DecodedInsn {
                 for op in &i.operands {
                     if let a64::DecodedOperand::Register(r) = op {
                         match r.class {
-                            a64::RegisterClass::X | a64::RegisterClass::XOrSp => {
-                                out.push(RegRef { kind: RegKind::AArch64Gpr64, index: r.index })
-                            }
-                            a64::RegisterClass::W | a64::RegisterClass::WOrSp => {
-                                out.push(RegRef { kind: RegKind::AArch64Gpr32, index: r.index })
-                            }
+                            a64::RegisterClass::X | a64::RegisterClass::XOrSp => out.push(RegRef {
+                                kind: RegKind::AArch64Gpr64,
+                                index: r.index,
+                            }),
+                            a64::RegisterClass::W | a64::RegisterClass::WOrSp => out.push(RegRef {
+                                kind: RegKind::AArch64Gpr32,
+                                index: r.index,
+                            }),
                             _ => {}
                         }
                     }
@@ -211,7 +212,10 @@ impl DecodedInsn {
                 for op in &i.operands {
                     if let a7::DecodedOperand::Register(r) = op {
                         if matches!(r.class, a7::RegisterClass::R | a7::RegisterClass::Low) {
-                            out.push(RegRef { kind: RegKind::ArmGpr, index: r.index });
+                            out.push(RegRef {
+                                kind: RegKind::ArmGpr,
+                                index: r.index,
+                            });
                         }
                     }
                 }
@@ -220,7 +224,10 @@ impl DecodedInsn {
                 for op in &i.operands {
                     if let a7::DecodedOperand::Register(r) = op {
                         if matches!(r.class, a7::RegisterClass::R | a7::RegisterClass::Low) {
-                            out.push(RegRef { kind: RegKind::ArmGpr, index: r.index });
+                            out.push(RegRef {
+                                kind: RegKind::ArmGpr,
+                                index: r.index,
+                            });
                         }
                     }
                 }
@@ -235,7 +242,10 @@ impl DecodedInsn {
                     if matches!(use_.role, ExplicitRegisterRole::Operand)
                         && matches!(use_.register.class, MachineRegisterClass::GeneralPurpose)
                     {
-                        out.push(RegRef { kind: RegKind::X86Gpr, index: use_.register.index });
+                        out.push(RegRef {
+                            kind: RegKind::X86Gpr,
+                            index: use_.register.index,
+                        });
                     }
                 }
             }
@@ -414,12 +424,8 @@ impl DecodedInsn {
         use mcforge::isa::armv7::arm::table_generated::ArmMnemonicGenerated as ArmM;
         use mcforge::isa::armv7::table_generated::ThumbMnemonicGenerated as ThumbM;
         match self {
-            DecodedInsn::Arm(i) if i.mnemonic == ArmM::Movw => {
-                armv7_movw_movt_operands(self)
-            }
-            DecodedInsn::Thumb(i) if i.mnemonic == ThumbM::Movw => {
-                armv7_movw_movt_operands(self)
-            }
+            DecodedInsn::Arm(i) if i.mnemonic == ArmM::Movw => armv7_movw_movt_operands(self),
+            DecodedInsn::Thumb(i) if i.mnemonic == ThumbM::Movw => armv7_movw_movt_operands(self),
             _ => None,
         }
     }
@@ -431,12 +437,8 @@ impl DecodedInsn {
         use mcforge::isa::armv7::arm::table_generated::ArmMnemonicGenerated as ArmM;
         use mcforge::isa::armv7::table_generated::ThumbMnemonicGenerated as ThumbM;
         match self {
-            DecodedInsn::Arm(i) if i.mnemonic == ArmM::Movt => {
-                armv7_movw_movt_operands(self)
-            }
-            DecodedInsn::Thumb(i) if i.mnemonic == ThumbM::Movt => {
-                armv7_movw_movt_operands(self)
-            }
+            DecodedInsn::Arm(i) if i.mnemonic == ArmM::Movt => armv7_movw_movt_operands(self),
+            DecodedInsn::Thumb(i) if i.mnemonic == ThumbM::Movt => armv7_movw_movt_operands(self),
             _ => None,
         }
     }
@@ -714,8 +716,7 @@ impl PageBaseTracker {
                         // this pattern. Default to +4.
                         _ => add_pc_addr.wrapping_add(4),
                     };
-                    let target = (pc_at_add as i64)
-                        .wrapping_add(off as i64) as u64;
+                    let target = (pc_at_add as i64).wrapping_add(off as i64) as u64;
                     return Some(FusionTarget {
                         target,
                         source_register: rd,
@@ -725,7 +726,7 @@ impl PageBaseTracker {
             return None;
         }
         let _ = insn.address(); // keep InstructionInfo in use for the trait
-        // Any other write to an ARM GPR invalidates the slot(s).
+                                // Any other write to an ARM GPR invalidates the slot(s).
         if let Some(dest) = insn.dest_register() {
             if dest.kind == RegKind::ArmGpr {
                 if (dest.index as usize) < self.armv7_movw_lo.len() {
@@ -763,8 +764,7 @@ fn armv7_add_pc_form(insn: &DecodedInsn) -> Option<(u8, u64, usize)> {
     let first_gpr = |ops: &[DecodedOperand]| -> Option<u8> {
         ops.iter().find_map(|op| match op {
             DecodedOperand::Register(r) => {
-                if matches!(r.class, RegisterClass::R | RegisterClass::Low) && r.index < 15
-                {
+                if matches!(r.class, RegisterClass::R | RegisterClass::Low) && r.index < 15 {
                     Some(r.index)
                 } else {
                     None
@@ -787,14 +787,22 @@ fn armv7_add_pc_form(insn: &DecodedInsn) -> Option<(u8, u64, usize)> {
 }
 
 impl From<Aarch64Insn> for DecodedInsn {
-    fn from(i: Aarch64Insn) -> Self { DecodedInsn::Aarch64(i) }
+    fn from(i: Aarch64Insn) -> Self {
+        DecodedInsn::Aarch64(i)
+    }
 }
 impl From<ArmDecodedInstruction> for DecodedInsn {
-    fn from(i: ArmDecodedInstruction) -> Self { DecodedInsn::Arm(i) }
+    fn from(i: ArmDecodedInstruction) -> Self {
+        DecodedInsn::Arm(i)
+    }
 }
 impl From<ThumbDecodedInstruction> for DecodedInsn {
-    fn from(i: ThumbDecodedInstruction) -> Self { DecodedInsn::Thumb(i) }
+    fn from(i: ThumbDecodedInstruction) -> Self {
+        DecodedInsn::Thumb(i)
+    }
 }
 impl From<X86DecodedInstruction> for DecodedInsn {
-    fn from(i: X86DecodedInstruction) -> Self { DecodedInsn::X86(i) }
+    fn from(i: X86DecodedInstruction) -> Self {
+        DecodedInsn::X86(i)
+    }
 }

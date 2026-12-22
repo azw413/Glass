@@ -77,7 +77,10 @@ pub fn pretty_swift_type_name(raw: &str) -> String {
     // plain ASCII it's safe to show as-is (might be an `@objc`
     // bridged name); otherwise return empty so the caller
     // omits the type rather than render garbage.
-    if trimmed.chars().all(|c| c.is_ascii_graphic() || c == ' ' || c == '.') {
+    if trimmed
+        .chars()
+        .all(|c| c.is_ascii_graphic() || c == ' ' || c == '.')
+    {
         trimmed
     } else {
         String::new()
@@ -148,10 +151,7 @@ pub fn render_type(t: &SwiftType) -> Vec<SwiftRow> {
         rows.push(section_heading("Fields"));
         for f in &t.fields {
             let type_pretty = pretty_swift_type_name(&f.mangled_type);
-            let mut chunks = vec![
-                plain("  "),
-                chunk(ChunkKind::Plain, &f.name),
-            ];
+            let mut chunks = vec![plain("  "), chunk(ChunkKind::Plain, &f.name)];
             if !type_pretty.is_empty() {
                 chunks.push(plain(": "));
                 chunks.push(chunk(ChunkKind::Type, &type_pretty));
@@ -235,8 +235,14 @@ mod tests {
             ],
             metadata_accessor_vaddr: Some(0x12345),
             vtable: vec![
-                SwiftVTableEntry { impl_vaddr: 0x12abc, flags: 0 },
-                SwiftVTableEntry { impl_vaddr: 0x12def, flags: 0 },
+                SwiftVTableEntry {
+                    impl_vaddr: 0x12abc,
+                    flags: 0,
+                },
+                SwiftVTableEntry {
+                    impl_vaddr: 0x12def,
+                    flags: 0,
+                },
             ],
         }
     }
@@ -298,7 +304,7 @@ mod tests {
         // Field-record type strings sometimes start with a kind
         // byte (0x01..=0x1F). When the rest demangles, prefer
         // the demangled name.
-        let s = format!("\u{01}$s7SwiftUI4TextV");
+        let s = "\u{01}$s7SwiftUI4TextV".to_string();
         // Either the demangler returns a non-empty pretty form
         // or we return empty — but never the raw control byte.
         let out = pretty_swift_type_name(&s);

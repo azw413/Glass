@@ -25,16 +25,19 @@ impl Shell {
     /// `.method` header itself — that's the method-header
     /// popover's territory). Returns `true` to short-circuit
     /// the normal Enter chain.
-    pub(crate) fn smali_open_op_edit_at_selection(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let Some(active) = self.active_tab else { return false };
-        let Some(tab) = self.tabs.get(active) else { return false };
+    pub(crate) fn smali_open_op_edit_at_selection(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(active) = self.active_tab else {
+            return false;
+        };
+        let Some(tab) = self.tabs.get(active) else {
+            return false;
+        };
         if !matches!(tab.kind, TabKind::SmaliEditor { .. }) {
             return false;
         }
-        let Some(row) = tab.selected_row else { return false };
+        let Some(row) = tab.selected_row else {
+            return false;
+        };
         self.open_op_edit_for_row(row, cx)
     }
 
@@ -51,16 +54,24 @@ impl Shell {
             // Already editing — don't stack edits.
             return false;
         }
-        let Some(active) = self.active_tab else { return false };
+        let Some(active) = self.active_tab else {
+            return false;
+        };
         let Some(class_jni) = self.tabs.get(active).and_then(|t| match &t.kind {
             TabKind::SmaliEditor { class_jni, .. } => Some(class_jni.clone()),
             _ => None,
         }) else {
             return false;
         };
-        let Some(tab) = self.tabs.get(active) else { return false };
-        let Some(lines) = tab.lines.as_ref() else { return false };
-        let Some(line_text) = lines.get(row_index).cloned() else { return false };
+        let Some(tab) = self.tabs.get(active) else {
+            return false;
+        };
+        let Some(lines) = tab.lines.as_ref() else {
+            return false;
+        };
+        let Some(line_text) = lines.get(row_index).cloned() else {
+            return false;
+        };
         // Find the enclosing `.method` row. If the user clicked
         // the header itself, defer to the method-header popover
         // by returning false.
@@ -77,7 +88,9 @@ impl Shell {
                 return false;
             }
         }
-        let Some(header_row) = header_row else { return false };
+        let Some(header_row) = header_row else {
+            return false;
+        };
         if row_index == header_row {
             return false;
         }
@@ -100,9 +113,15 @@ impl Shell {
         let method_name = name.clone();
         let method_signature_jni = signature.clone();
         // Recover the artifact id from `smali_classes`.
-        let Some(bundle) = self.bundle() else { return false };
+        let Some(bundle) = self.bundle() else {
+            return false;
+        };
         let Some(artifact) = bundle.smali_classes.keys().find_map(|(aid, jni)| {
-            if jni == &class_jni { Some(aid.clone()) } else { None }
+            if jni == &class_jni {
+                Some(aid.clone())
+            } else {
+                None
+            }
         }) else {
             return false;
         };
@@ -150,7 +169,9 @@ impl Shell {
         _cx: &mut Context<Self>,
     ) {
         let Some(db) = self.db_ref() else { return };
-        let Ok(entries) = db.load_annotations(artifact) else { return };
+        let Ok(entries) = db.load_annotations(artifact) else {
+            return;
+        };
         for (key, ann) in entries {
             if let glass_db::AnnotationKey::OpIndex {
                 class_jni: ck,
@@ -190,7 +211,9 @@ impl Shell {
     }
 
     fn finish_op_edit(&mut self, insert_after: bool, cx: &mut Context<Self>) {
-        let Some(state) = self.op_edit.as_ref() else { return };
+        let Some(state) = self.op_edit.as_ref() else {
+            return;
+        };
         let artifact = state.artifact.clone();
         let class_jni = state.class_jni.clone();
         let method_name = state.method_name.clone();
@@ -206,10 +229,11 @@ impl Shell {
             Some(c) => c,
             None => return,
         };
-        let method_idx = match staged.methods.iter().position(|m| {
-            m.name == method_name
-                && m.signature.to_jni() == method_signature_jni
-        }) {
+        let method_idx = match staged
+            .methods
+            .iter()
+            .position(|m| m.name == method_name && m.signature.to_jni() == method_signature_jni)
+        {
             Some(i) => i,
             None => return,
         };
@@ -246,11 +270,8 @@ impl Shell {
         // `original` into the assignment below — we need its
         // unchanged shape to map the user's line offset back
         // to an op index.
-        let edited_op_index = crate::annotations::line_offset_to_op_index(
-            &original,
-            line_offset as u32,
-        )
-        .unwrap_or(0);
+        let edited_op_index =
+            crate::annotations::line_offset_to_op_index(&original, line_offset as u32).unwrap_or(0);
         staged.methods[method_idx] = smali::types::SmaliMethod {
             name: original.name,
             modifiers: original.modifiers,
@@ -326,11 +347,10 @@ impl Shell {
     /// largest source (per-bundle class list) is filtered by
     /// prefix and capped at 12 entries.
     pub(crate) fn refresh_op_edit_suggestions(&mut self, cx: &mut Context<Self>) {
-        let Some(state) = self.op_edit.as_ref() else { return };
-        let ctx = crate::op_editor::classify_cursor(
-            state.input.text(),
-            state.input.cursor(),
-        );
+        let Some(state) = self.op_edit.as_ref() else {
+            return;
+        };
+        let ctx = crate::op_editor::classify_cursor(state.input.text(), state.input.cursor());
         let suggestions = self.build_op_suggestions(ctx, &state.class_jni);
         if let Some(state) = self.op_edit.as_mut() {
             state.suggestions = suggestions;
@@ -354,21 +374,25 @@ impl Shell {
         const MAX: usize = 50;
         match ctx {
             OpCursorContext::None => Vec::new(),
-            OpCursorContext::Opcode { partial, replace_range } => {
-                crate::op_editor::OPCODE_LIST
-                    .iter()
-                    .filter(|m| m.starts_with(&partial))
-                    .take(MAX)
-                    .map(|m| OpSuggestion {
-                        label: SharedString::from(m.to_string()),
-                        detail: SharedString::from("opcode"),
-                        commit_text: m.to_string(),
-                        replace_range,
-                        kind: OpSuggestionKind::Opcode,
-                    })
-                    .collect()
-            }
-            OpCursorContext::Register { partial, replace_range } => {
+            OpCursorContext::Opcode {
+                partial,
+                replace_range,
+            } => crate::op_editor::OPCODE_LIST
+                .iter()
+                .filter(|m| m.starts_with(&partial))
+                .take(MAX)
+                .map(|m| OpSuggestion {
+                    label: SharedString::from(m.to_string()),
+                    detail: SharedString::from("opcode"),
+                    commit_text: m.to_string(),
+                    replace_range,
+                    kind: OpSuggestionKind::Opcode,
+                })
+                .collect(),
+            OpCursorContext::Register {
+                partial,
+                replace_range,
+            } => {
                 let mut out = Vec::new();
                 for i in 0..=15u8 {
                     let name = format!("v{i}");
@@ -396,8 +420,13 @@ impl Shell {
                 }
                 out
             }
-            OpCursorContext::Type { partial, replace_range } => {
-                let Some(bundle) = self.bundle() else { return Vec::new() };
+            OpCursorContext::Type {
+                partial,
+                replace_range,
+            } => {
+                let Some(bundle) = self.bundle() else {
+                    return Vec::new();
+                };
                 let mut out: Vec<OpSuggestion> = bundle
                     .smali_classes
                     .keys()
@@ -419,9 +448,7 @@ impl Shell {
                 // aren't in the loaded DEX but typed-by-hand
                 // refs to them are very common.
                 for stock in COMMON_EXTERNAL_TYPES {
-                    if stock.starts_with(&partial)
-                        && !out.iter().any(|s| s.commit_text == *stock)
-                    {
+                    if stock.starts_with(&partial) && !out.iter().any(|s| s.commit_text == *stock) {
                         out.push(OpSuggestion {
                             label: SharedString::from(*stock),
                             detail: SharedString::from("stdlib"),
@@ -440,9 +467,7 @@ impl Shell {
                 partial,
                 replace_range,
             } => {
-                let class = class_jni
-                    .as_deref()
-                    .unwrap_or(active_class_jni);
+                let class = class_jni.as_deref().unwrap_or(active_class_jni);
                 self.suggestions_for_method_ref(class, &partial, replace_range, MAX)
             }
             OpCursorContext::FieldRef {
@@ -450,9 +475,7 @@ impl Shell {
                 partial,
                 replace_range,
             } => {
-                let class = class_jni
-                    .as_deref()
-                    .unwrap_or(active_class_jni);
+                let class = class_jni.as_deref().unwrap_or(active_class_jni);
                 self.suggestions_for_field_ref(class, &partial, replace_range, MAX)
             }
         }
@@ -466,7 +489,9 @@ impl Shell {
         max: usize,
     ) -> Vec<crate::op_editor::OpSuggestion> {
         use crate::op_editor::{OpSuggestion, OpSuggestionKind};
-        let Some(bundle) = self.bundle() else { return Vec::new() };
+        let Some(bundle) = self.bundle() else {
+            return Vec::new();
+        };
         // Find the class — prefer the staged version so newly
         // added methods show up immediately.
         let class = bundle.smali_classes.iter().find_map(|((aid, jni), c)| {
@@ -477,7 +502,9 @@ impl Shell {
                 None
             }
         });
-        let Some(class) = class else { return Vec::new() };
+        let Some(class) = class else {
+            return Vec::new();
+        };
         class
             .methods
             .iter()
@@ -507,7 +534,9 @@ impl Shell {
         max: usize,
     ) -> Vec<crate::op_editor::OpSuggestion> {
         use crate::op_editor::{OpSuggestion, OpSuggestionKind};
-        let Some(bundle) = self.bundle() else { return Vec::new() };
+        let Some(bundle) = self.bundle() else {
+            return Vec::new();
+        };
         let class = bundle.smali_classes.iter().find_map(|((aid, jni), c)| {
             if jni == class_jni {
                 let staged = bundle.smali_edits.get(aid, jni).map(|e| e.modified.clone());
@@ -516,7 +545,9 @@ impl Shell {
                 None
             }
         });
-        let Some(class) = class else { return Vec::new() };
+        let Some(class) = class else {
+            return Vec::new();
+        };
         class
             .fields
             .iter()
@@ -542,18 +573,18 @@ impl Shell {
     /// `commit_text` into the input over the suggestion's
     /// `replace_range`. No-op if there's no suggestion list.
     pub(crate) fn accept_op_edit_suggestion(&mut self, cx: &mut Context<Self>) {
-        let Some(state) = self.op_edit.as_mut() else { return };
-        let Some(sugg) = state.suggestions.get(state.suggestion_selected).cloned()
-        else {
+        let Some(state) = self.op_edit.as_mut() else {
+            return;
+        };
+        let Some(sugg) = state.suggestions.get(state.suggestion_selected).cloned() else {
             return;
         };
         let text = state.input.text().to_string();
         let (start, end) = sugg.replace_range;
         let start = start.min(text.len());
         let end = end.min(text.len()).max(start);
-        let mut new_text = String::with_capacity(
-            text.len() - (end - start) + sugg.commit_text.len(),
-        );
+        let mut new_text =
+            String::with_capacity(text.len() - (end - start) + sugg.commit_text.len());
         new_text.push_str(&text[..start]);
         new_text.push_str(&sugg.commit_text);
         new_text.push_str(&text[end..]);
@@ -570,11 +601,7 @@ impl Shell {
 
     /// Click handler for the dropdown rows — selects the row
     /// and accepts it in one shot.
-    pub(crate) fn click_op_edit_suggestion(
-        &mut self,
-        index: usize,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn click_op_edit_suggestion(&mut self, index: usize, cx: &mut Context<Self>) {
         if let Some(state) = self.op_edit.as_mut() {
             if index < state.suggestions.len() {
                 state.suggestion_selected = index;

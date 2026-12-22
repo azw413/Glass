@@ -42,11 +42,7 @@ impl Shell {
     /// Switch the hooks dialog into editor mode for one key.
     /// Pre-fills the buffer with the entry's existing JS body
     /// (or a sensible default) so the user can iterate.
-    pub(crate) fn open_hook_editor(
-        &mut self,
-        key: crate::hooks::HookKey,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn open_hook_editor(&mut self, key: crate::hooks::HookKey, cx: &mut Context<Self>) {
         let initial = self
             .bundle()
             .and_then(|b| b.hooks.get(&key))
@@ -87,7 +83,9 @@ impl Shell {
     /// the existing script is unloaded and a new one created
     /// with the new body.
     pub(crate) fn save_hook_editor(&mut self, cx: &mut Context<Self>) {
-        let Some(key) = self.hook_editor_target.clone() else { return };
+        let Some(key) = self.hook_editor_target.clone() else {
+            return;
+        };
         let body = self.hook_editor_buffer.clone();
         // Stop the running hook (if any), then start a fresh
         // one with the new body. This is the simplest "edit"
@@ -120,11 +118,7 @@ impl Shell {
     #[allow(dead_code)]
     /// Track the editor's buffer. Called by the multi-line
     /// text input on every keystroke.
-    pub(crate) fn set_hook_editor_buffer(
-        &mut self,
-        text: String,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn set_hook_editor_buffer(&mut self, text: String, cx: &mut Context<Self>) {
         self.hook_editor_buffer = text;
         cx.notify();
     }
@@ -155,13 +149,9 @@ impl Shell {
             if let Some(existing) = bundle.hooks.get(&key) {
                 if matches!(
                     existing.status,
-                    crate::hooks::HookStatus::Pending
-                        | crate::hooks::HookStatus::Active
+                    crate::hooks::HookStatus::Pending | crate::hooks::HookStatus::Active
                 ) {
-                    self.push_dock_log(
-                        format!("• already hooking {class_jni}.{method_name}"),
-                        cx,
-                    );
+                    self.push_dock_log(format!("• already hooking {class_jni}.{method_name}"), cx);
                     return;
                 }
             }
@@ -174,9 +164,7 @@ impl Shell {
             crate::hooks::HookAction::ReturnLiteral(lit) => {
                 glass_frida::HookBody::ReturnLiteral(lit.clone())
             }
-            crate::hooks::HookAction::CustomJs(body) => {
-                glass_frida::HookBody::Custom(body.clone())
-            }
+            crate::hooks::HookAction::CustomJs(body) => glass_frida::HookBody::Custom(body.clone()),
         };
         let js = match glass_frida::render_hook_script(
             &class_jni,
@@ -206,36 +194,24 @@ impl Shell {
             cx,
         );
         cx.notify();
-        let name = format!(
-            "hook-{}-{}",
-            class_jni.replace('/', "."),
-            method_name
-        );
+        let name = format!("hook-{}-{}", class_jni.replace('/', "."), method_name);
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_executor()
-                .spawn(async move {
-                    session.create_script(script_id, name, js)
-                })
+                .spawn(async move { session.create_script(script_id, name, js) })
                 .await;
             let _ = this.update(cx, |shell, cx| match result {
                 Ok(()) => {
                     if let Some(bundle) = shell.bundle_mut() {
                         bundle.hooks.mark_active(&key, script_id);
                     }
-                    shell.push_dock_log(
-                        format!("• hook {script_id} active"),
-                        cx,
-                    );
+                    shell.push_dock_log(format!("• hook {script_id} active"), cx);
                 }
                 Err(e) => {
                     if let Some(bundle) = shell.bundle_mut() {
                         bundle.hooks.mark_failed(&key, e.clone());
                     }
-                    shell.push_dock_log(
-                        format!("• hook {script_id} failed: {e}"),
-                        cx,
-                    );
+                    shell.push_dock_log(format!("• hook {script_id} failed: {e}"), cx);
                 }
             });
         })
@@ -263,15 +239,8 @@ impl Shell {
         if let Some(bundle) = self.bundle_mut() {
             bundle.hooks.remove(&key);
         }
-        self.push_dock_log(
-            format!("◼ stop hook {class_jni}.{method_name}"),
-            cx,
-        );
-        let Some(session) = self
-            .debug_dock
-            .as_ref()
-            .and_then(|d| d.session.clone())
-        else {
+        self.push_dock_log(format!("◼ stop hook {class_jni}.{method_name}"), cx);
+        let Some(session) = self.debug_dock.as_ref().and_then(|d| d.session.clone()) else {
             return;
         };
         let Some(id) = script_id else { return };
@@ -308,7 +277,9 @@ impl Shell {
     /// `[script <id>] 2` within a tick or two. Used to verify
     /// the M3.4 plumbing without any feature code on top.
     pub(crate) fn debug_smoke_test(&mut self, cx: &mut Context<Self>) {
-        let Some(dock) = self.debug_dock.as_ref() else { return };
+        let Some(dock) = self.debug_dock.as_ref() else {
+            return;
+        };
         let Some(session) = dock.session.clone() else {
             self.push_dock_log("not connected — try Connect first", cx);
             return;
@@ -396,13 +367,9 @@ impl Shell {
             if let Some(existing) = bundle.traces.get(&key) {
                 if matches!(
                     existing.status,
-                    crate::traces::TraceStatus::Pending
-                        | crate::traces::TraceStatus::Active
+                    crate::traces::TraceStatus::Pending | crate::traces::TraceStatus::Active
                 ) {
-                    self.push_dock_log(
-                        format!("• already tracing {class_jni}.{method_name}"),
-                        cx,
-                    );
+                    self.push_dock_log(format!("• already tracing {class_jni}.{method_name}"), cx);
                     return;
                 }
             }
@@ -415,17 +382,11 @@ impl Shell {
             bundle.traces.remove(&key);
         }
         // Render JS up front so we fail fast on a bad signature.
-        let js = match glass_frida::render_trace_script(
-            &class_jni,
-            &method_name,
-            &method_signature,
-        ) {
+        let js = match glass_frida::render_trace_script(&class_jni, &method_name, &method_signature)
+        {
             Ok(s) => s,
             Err(e) => {
-                self.push_dock_log(
-                    format!("• render failed: {e}"),
-                    cx,
-                );
+                self.push_dock_log(format!("• render failed: {e}"), cx);
                 return;
             }
         };
@@ -447,36 +408,24 @@ impl Shell {
         );
         cx.notify();
         // Load the script off the foreground.
-        let name = format!(
-            "trace-{}-{}",
-            class_jni.replace('/', "."),
-            method_name
-        );
+        let name = format!("trace-{}-{}", class_jni.replace('/', "."), method_name);
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_executor()
-                .spawn(async move {
-                    session.create_script(script_id, name, js)
-                })
+                .spawn(async move { session.create_script(script_id, name, js) })
                 .await;
             let _ = this.update(cx, |shell, cx| match result {
                 Ok(()) => {
                     if let Some(bundle) = shell.bundle_mut() {
                         bundle.traces.mark_active(&key, script_id);
                     }
-                    shell.push_dock_log(
-                        format!("• trace {script_id} active"),
-                        cx,
-                    );
+                    shell.push_dock_log(format!("• trace {script_id} active"), cx);
                 }
                 Err(e) => {
                     if let Some(bundle) = shell.bundle_mut() {
                         bundle.traces.mark_failed(&key, e.clone());
                     }
-                    shell.push_dock_log(
-                        format!("• trace {script_id} failed: {e}"),
-                        cx,
-                    );
+                    shell.push_dock_log(format!("• trace {script_id} failed: {e}"), cx);
                 }
             });
         })
@@ -508,15 +457,8 @@ impl Shell {
         if let Some(bundle) = self.bundle_mut() {
             bundle.traces.remove(&key);
         }
-        self.push_dock_log(
-            format!("◼ stop trace {class_jni}.{method_name}"),
-            cx,
-        );
-        let Some(session) = self
-            .debug_dock
-            .as_ref()
-            .and_then(|d| d.session.clone())
-        else {
+        self.push_dock_log(format!("◼ stop trace {class_jni}.{method_name}"), cx);
+        let Some(session) = self.debug_dock.as_ref().and_then(|d| d.session.clone()) else {
             return;
         };
         let Some(id) = script_id else { return };
@@ -545,15 +487,15 @@ impl Shell {
         // Build the EditMap up-front (cheap clone of edit
         // metadata) so the post-dialog continuation doesn't need
         // to reach back into the bundle.
-        let mut edit_map: HashMap<glass_db::ArtifactId, Vec<glass_api::EditPatch>> =
-            HashMap::new();
+        let mut edit_map: HashMap<glass_db::ArtifactId, Vec<glass_api::EditPatch>> = HashMap::new();
         for e in bundle.edits.entries() {
-            edit_map.entry(e.artifact.clone()).or_default().push(
-                glass_api::EditPatch {
+            edit_map
+                .entry(e.artifact.clone())
+                .or_default()
+                .push(glass_api::EditPatch {
                     vaddr: e.vaddr,
                     new_bytes: e.new_bytes.clone(),
-                },
-            );
+                });
         }
         // Parallel map for typed smali class edits, keyed by DEX
         // artifact id (matches the loader's hashing of raw DEX
@@ -572,24 +514,18 @@ impl Shell {
         // Plist edits: archive_path → serialised bytes
         // (already in original on-disk format). Resolved via
         // `plist_sources` so we know where to splice.
-        let mut plist_edit_map: glass_api::PlistEditMap =
-            std::collections::BTreeMap::new();
+        let mut plist_edit_map: glass_api::PlistEditMap = std::collections::BTreeMap::new();
         for e in bundle.plist_edits.entries() {
-            if let Some((archive_path, _orig)) =
-                bundle.plist_sources.get(&e.artifact)
-            {
+            if let Some((archive_path, _orig)) = bundle.plist_sources.get(&e.artifact) {
                 plist_edit_map.insert(archive_path.clone(), e.bytes.clone());
             }
         }
         // Manifest edits: same shape as plist edits — archive_path
         // → serialised binary AXML bytes — resolved through
         // `manifest_sources`.
-        let mut manifest_edit_map: glass_api::ManifestEditMap =
-            std::collections::BTreeMap::new();
+        let mut manifest_edit_map: glass_api::ManifestEditMap = std::collections::BTreeMap::new();
         for e in bundle.manifest_edits.entries() {
-            if let Some((archive_path, _orig)) =
-                bundle.manifest_sources.get(&e.artifact)
-            {
+            if let Some((archive_path, _orig)) = bundle.manifest_sources.get(&e.artifact) {
                 manifest_edit_map.insert(archive_path.clone(), e.bytes.clone());
             }
         }
@@ -611,7 +547,9 @@ impl Shell {
             app.prompt_for_new_path(&dir, Some(&suggested))
         };
         cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(out_path))) = rx.await else { return };
+            let Ok(Ok(Some(out_path))) = rx.await else {
+                return;
+            };
             // Flip the progress flag + close the dialog so the
             // overlay takes over.
             let _ = this.update(cx, |shell, cx| {
@@ -625,20 +563,18 @@ impl Shell {
             // own when `export_in_progress` flips false.
             {
                 let this_pump = this.clone();
-                cx.spawn(async move |cx| {
-                    loop {
-                        cx.background_executor()
-                            .timer(std::time::Duration::from_millis(33))
-                            .await;
-                        let still_running = this_pump
-                            .update(cx, |shell, cx| {
-                                cx.notify();
-                                shell.export_in_progress
-                            })
-                            .unwrap_or(false);
-                        if !still_running {
-                            break;
-                        }
+                cx.spawn(async move |cx| loop {
+                    cx.background_executor()
+                        .timer(std::time::Duration::from_millis(33))
+                        .await;
+                    let still_running = this_pump
+                        .update(cx, |shell, cx| {
+                            cx.notify();
+                            shell.export_in_progress
+                        })
+                        .unwrap_or(false);
+                    if !still_running {
+                        break;
                     }
                 })
                 .detach();
@@ -706,7 +642,9 @@ impl Shell {
                     .data_section_for_addr(&artifact, vaddr)
                     .map(|s| (s.to_string(), false))
             });
-        let Some((section, is_text)) = target else { return };
+        let Some((section, is_text)) = target else {
+            return;
+        };
         self.changes_dialog_open = false;
         self.changes_dialog_confirm_abandon = false;
         if is_text {

@@ -150,11 +150,8 @@ pub fn plan_injection(inputs: &PlanInputs<'_>) -> Result<InjectionPlan, PlanErro
         });
     }
 
-    let (patch_target, mut decision_warnings) = choose_patch_target(
-        manifest,
-        package_name.as_deref(),
-        &inputs.loaded_classes,
-    );
+    let (patch_target, mut decision_warnings) =
+        choose_patch_target(manifest, package_name.as_deref(), &inputs.loaded_classes);
     warnings.append(&mut decision_warnings);
 
     Ok(InjectionPlan {
@@ -270,9 +267,7 @@ fn find_launcher_activity(
     None
 }
 
-fn activity_is_launcher(
-    activity: &smali::android::binary_xml::ManifestElement,
-) -> bool {
+fn activity_is_launcher(activity: &smali::android::binary_xml::ManifestElement) -> bool {
     let mut has_main = false;
     let mut has_launcher = false;
     for child in &activity.children {
@@ -289,15 +284,11 @@ fn activity_is_launcher(
                 .or_else(|| grand.attribute_value("name"))
                 .and_then(|v| v.as_str());
             match grand.tag.as_str() {
-                "action" => {
-                    if name == Some("android.intent.action.MAIN") {
-                        has_main = true;
-                    }
+                "action" if name == Some("android.intent.action.MAIN") => {
+                    has_main = true;
                 }
-                "category" => {
-                    if name == Some("android.intent.category.LAUNCHER") {
-                        has_launcher = true;
-                    }
+                "category" if name == Some("android.intent.category.LAUNCHER") => {
+                    has_launcher = true;
                 }
                 _ => {}
             }
@@ -314,9 +305,7 @@ fn java_to_jni(dotted: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use smali::android::binary_xml::{
-        AndroidManifest, ManifestAttribute, ManifestElement, ManifestValue,
-    };
+    use smali::android::binary_xml::{AndroidManifest, ManifestAttribute, ManifestElement};
 
     fn mk_manifest(package: &str) -> AndroidManifest {
         let mut root = ManifestElement::new("manifest");

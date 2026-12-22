@@ -33,6 +33,7 @@ pub(crate) struct ScriptRowState {
     /// Empty when the user hasn't set one. Shown as the row's
     /// hover tooltip (TODO: wire when we have the standard
     /// tooltip surface).
+    #[expect(dead_code)]
     pub description: String,
     /// True when the bundle has this script enabled. Drives the
     /// "enabled dot" colour.
@@ -60,7 +61,11 @@ pub(crate) struct ScriptsPanel {
 
 impl ScriptsPanel {
     pub fn new() -> Self {
-        Self { rows: Vec::new(), expanded: true, last_refresh: None }
+        Self {
+            rows: Vec::new(),
+            expanded: true,
+            last_refresh: None,
+        }
     }
 }
 
@@ -77,17 +82,15 @@ impl Shell {
         let (meta_map, enabled_set) = match self.db.as_ref() {
             Some(db) => {
                 let meta = db.all_script_meta();
-                let enabled: std::collections::HashSet<String> =
-                    match bundle_id.as_ref() {
-                        Some(bid) => db.enabled_scripts(bid).into_iter().collect(),
-                        None => std::collections::HashSet::new(),
-                    };
+                let enabled: std::collections::HashSet<String> = match bundle_id.as_ref() {
+                    Some(bid) => db.enabled_scripts(bid).into_iter().collect(),
+                    None => std::collections::HashSet::new(),
+                };
                 (meta, enabled)
             }
             None => {
                 self.scripts_panel.rows.clear();
-                self.scripts_panel.last_refresh =
-                    Some(std::time::Instant::now());
+                self.scripts_panel.last_refresh = Some(std::time::Instant::now());
                 cx.notify();
                 return;
             }
@@ -111,7 +114,9 @@ impl Shell {
         if let Ok(rd) = std::fs::read_dir(&dir) {
             for ent in rd.flatten() {
                 let path = ent.path();
-                let Some(name) = script_name_from_path(&path) else { continue };
+                let Some(name) = script_name_from_path(&path) else {
+                    continue;
+                };
                 let meta = meta_map.get(&name).cloned().unwrap_or_default();
                 entries.insert(
                     name.clone(),

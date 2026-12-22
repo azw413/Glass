@@ -36,16 +36,17 @@ pub(crate) fn render_chip(
             // server is unreachable.
             let mut tint = info
                 .map(|i| match i.state {
-                    glass_device::AuthState::Authorised => {
-                        theme.state.committed_bg.rgba()
-                    }
+                    glass_device::AuthState::Authorised => theme.state.committed_bg.rgba(),
                     glass_device::AuthState::Unauthorised => {
                         let h = theme.errors.highlight.rgba();
-                        gpui::Rgba { r: h.r, g: h.g, b: h.b, a: 0.22 }
+                        gpui::Rgba {
+                            r: h.r,
+                            g: h.g,
+                            b: h.b,
+                            a: 0.22,
+                        }
                     }
-                    glass_device::AuthState::Offline => {
-                        theme.hovers.standard.rgba()
-                    }
+                    glass_device::AuthState::Offline => theme.hovers.standard.rgba(),
                 })
                 .unwrap_or(gpui::rgba(0x00000000));
             // Compose the secondary chip line from the Frida
@@ -70,14 +71,22 @@ pub(crate) fn render_chip(
                         // reads as "needs attention" rather
                         // than the harder Unauthorised red.
                         let h = theme.errors.highlight.rgba();
-                        tint =
-                            gpui::Rgba { r: h.r, g: h.g, b: h.b, a: 0.14 };
+                        tint = gpui::Rgba {
+                            r: h.r,
+                            g: h.g,
+                            b: h.b,
+                            a: 0.14,
+                        };
                         "no Frida — inject gadget to enable".to_string()
                     }
                     Err(glass_frida::FridaError::DeviceNotFound(_)) => {
                         let h = theme.errors.highlight.rgba();
-                        tint =
-                            gpui::Rgba { r: h.r, g: h.g, b: h.b, a: 0.14 };
+                        tint = gpui::Rgba {
+                            r: h.r,
+                            g: h.g,
+                            b: h.b,
+                            a: 0.14,
+                        };
                         "Frida can't see this device".to_string()
                     }
                     Err(e) => format!("Frida: {e}"),
@@ -105,12 +114,7 @@ pub(crate) fn render_chip(
         .cursor_pointer()
         .child(SharedString::from(label));
     if let Some(s) = secondary {
-        chip = chip.child(
-            div()
-                .text_xs()
-                .text_color(dim)
-                .child(SharedString::from(s)),
-        );
+        chip = chip.child(div().text_xs().text_color(dim).child(SharedString::from(s)));
     }
     chip.child(
         div()
@@ -146,12 +150,9 @@ pub(crate) fn render_dropdown(
         .flex()
         .flex_col()
         .occlude()
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            |_ev, _w, cx: &mut App| {
-                cx.stop_propagation();
-            },
-        );
+        .on_mouse_down(gpui::MouseButton::Left, |_ev, _w, cx: &mut App| {
+            cx.stop_propagation();
+        });
     let mut last_platform: Option<glass_device::DevicePlatform> = None;
     if shell.device_snapshot.is_empty() {
         card = card.child(
@@ -198,13 +199,7 @@ pub(crate) fn render_dropdown(
                 cx.notify();
             }),
         )
-        .child(
-            div()
-                .absolute()
-                .top(px(36.))
-                .right(px(12.))
-                .child(card),
-        )
+        .child(div().absolute().top(px(36.)).right(px(12.)).child(card))
         .into_any_element()
 }
 
@@ -240,14 +235,9 @@ fn device_row(
     } else {
         gpui::rgba(0x00000000)
     };
-    let primary = info
-        .model
-        .clone()
-        .unwrap_or_else(|| info.id.serial.clone());
+    let primary = info.model.clone().unwrap_or_else(|| info.id.serial.clone());
     let secondary = match info.state {
-        glass_device::AuthState::Authorised => {
-            info.os_version.clone().unwrap_or_default()
-        }
+        glass_device::AuthState::Authorised => info.os_version.clone().unwrap_or_default(),
         glass_device::AuthState::Unauthorised => {
             "(unauthorised — accept the prompt on the device)".into()
         }
@@ -336,9 +326,8 @@ fn push_frida_server_action(
         return None;
     }
     let version = glass_frida::FRIDA_VERSION;
-    let secondary = format!(
-        "Downloads frida-server {version}, pushes to /data/local/tmp, starts via su.",
-    );
+    let secondary =
+        format!("Downloads frida-server {version}, pushes to /data/local/tmp, starts via su.",);
     let info_for_click = info.clone();
     Some(
         div()
@@ -416,14 +405,9 @@ fn inject_gadget_action(
                     .text_color(accent)
                     .child(SharedString::from("Inject Frida gadget into this APK…")),
             )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(dim)
-                    .child(SharedString::from(
-                        "Adds libfrida-gadget.so and patches the Application class to load it.",
-                    )),
-            )
+            .child(div().text_xs().text_color(dim).child(SharedString::from(
+                "Adds libfrida-gadget.so and patches the Application class to load it.",
+            )))
             .on_mouse_down(
                 gpui::MouseButton::Left,
                 cx.listener(|shell, _ev, _w, cx| {
@@ -482,14 +466,9 @@ fn connect_action(
                     .text_color(accent)
                     .child(SharedString::from("Connect debugger…")),
             )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(dim)
-                    .child(SharedString::from(
-                        "Open the debug dock to launch / stop the app on this device.",
-                    )),
-            )
+            .child(div().text_xs().text_color(dim).child(SharedString::from(
+                "Open the debug dock to launch / stop the app on this device.",
+            )))
             .on_mouse_down(
                 gpui::MouseButton::Left,
                 cx.listener(|shell, _ev, _w, cx| {
@@ -501,11 +480,7 @@ fn connect_action(
 
 fn footer(shell: &Shell, dim: gpui::Rgba, border: gpui::Rgba) -> gpui::Div {
     let adb_line = match &shell.device_backend_status.adb {
-        Ok(info) => format!(
-            "ADB: {} ({})",
-            info.binary_path.display(),
-            info.version
-        ),
+        Ok(info) => format!("ADB: {} ({})", info.binary_path.display(), info.version),
         Err(e) => format!("ADB: {e}"),
     };
     let ios_line = match &shell.device_backend_status.ios {

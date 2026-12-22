@@ -24,7 +24,10 @@ fn decode_mov_ret_x86_64() {
     assert_eq!(mov.raw_bytes(), bytes[..3]);
     let txt = mov.format_text().to_lowercase();
     assert!(txt.starts_with("mov"), "unexpected mnemonic: {txt}");
-    assert!(txt.contains("rax") && txt.contains("rbx"), "operands: {txt}");
+    assert!(
+        txt.contains("rax") && txt.contains("rbx"),
+        "operands: {txt}"
+    );
 
     // Alias-aware GPR families: rax = 0, rbx = 3.
     let fams: Vec<u8> = mov.gp_register_uses().iter().map(|r| r.index).collect();

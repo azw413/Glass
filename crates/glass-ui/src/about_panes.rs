@@ -75,32 +75,28 @@ impl Shell {
         key: glass_db::AnnotationKey,
         cx: &mut Context<Self>,
     ) {
-        let Some(bundle) = self.bundle().cloned() else { return };
+        let Some(bundle) = self.bundle().cloned() else {
+            return;
+        };
         match key {
             glass_db::AnnotationKey::Address(addr) => {
-                if let Some(section) =
-                    bundle.text_section_for_addr(&artifact, addr)
-                {
+                if let Some(section) = bundle.text_section_for_addr(&artifact, addr) {
                     let section = section.to_string();
                     self.open_listing_at(artifact, section, addr, cx);
-                } else if let Some(section) =
-                    bundle.data_section_for_addr(&artifact, addr)
-                {
+                } else if let Some(section) = bundle.data_section_for_addr(&artifact, addr) {
                     let section = section.to_string();
                     self.open_hex_in_new_tab(artifact, section, addr, cx);
                 }
             }
             glass_db::AnnotationKey::Symbol(name) => {
-                let Some(sm) = bundle.symbol_maps.get(&artifact) else { return };
-                let Some(sym) = sm.iter().find(|s| {
-                    s.display_name == name || s.name == name
-                }) else {
+                let Some(sm) = bundle.symbol_maps.get(&artifact) else {
+                    return;
+                };
+                let Some(sym) = sm.iter().find(|s| s.display_name == name || s.name == name) else {
                     return;
                 };
                 let addr = sym.address;
-                if let Some(section) =
-                    bundle.text_section_for_addr(&artifact, addr)
-                {
+                if let Some(section) = bundle.text_section_for_addr(&artifact, addr) {
                     let section = section.to_string();
                     self.open_listing_at(artifact, section, addr, cx);
                 }
@@ -120,9 +116,7 @@ impl Shell {
                 // through the pre-built method-line index, then
                 // scroll the smali tab to header + line_offset.
                 let method_key = format!("{class_jni}->{method_decl}");
-                let Some((leaf, header_line)) =
-                    bundle.resolve_method_line(&method_key)
-                else {
+                let Some((leaf, header_line)) = bundle.resolve_method_line(&method_key) else {
                     // Fall back to opening the class — method
                     // index may not have been built (e.g. native).
                     if let Some(leaf) = bundle.resolve(&glass_db::TabState::SmaliClass {
@@ -145,9 +139,7 @@ impl Shell {
                 // then render the method and walk to find the line
                 // offset where op `op_index` lands.
                 let method_key = format!("{class_jni}->{method_decl}");
-                let Some((leaf, header_line)) =
-                    bundle.resolve_method_line(&method_key)
-                else {
+                let Some((leaf, header_line)) = bundle.resolve_method_line(&method_key) else {
                     if let Some(leaf) = bundle.resolve(&glass_db::TabState::SmaliClass {
                         class_jni: class_jni.clone(),
                         scroll_line: 0,
@@ -158,19 +150,17 @@ impl Shell {
                 };
                 // Find the SmaliMethod so we can map op index back
                 // to a line offset.
-                let target_line = bundle.smali_classes.iter().find_map(
-                    |((_aid, jni), c)| {
-                        if jni != &class_jni {
-                            return None;
-                        }
-                        let m = c.methods.iter().find(|m| {
-                            format!("{}{}", m.name, m.signature.to_jni())
-                                == method_decl
-                        })?;
-                        crate::annotations::op_index_to_line_offset(m, op_index)
-                            .map(|off| header_line + off as usize)
-                    },
-                );
+                let target_line = bundle.smali_classes.iter().find_map(|((_aid, jni), c)| {
+                    if jni != &class_jni {
+                        return None;
+                    }
+                    let m = c
+                        .methods
+                        .iter()
+                        .find(|m| format!("{}{}", m.name, m.signature.to_jni()) == method_decl)?;
+                    crate::annotations::op_index_to_line_offset(m, op_index)
+                        .map(|off| header_line + off as usize)
+                });
                 match target_line {
                     Some(line) => self.goto_smali_method(leaf, line, cx),
                     None => self.open_leaf(leaf, cx),

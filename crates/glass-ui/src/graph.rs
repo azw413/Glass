@@ -21,9 +21,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use gpui::{
-    div, prelude::*, px, Bounds, Pixels, Point, SharedString,
-};
+use gpui::{div, prelude::*, px, Bounds, Pixels, Point, SharedString};
 
 // ---- Camera & world coordinates --------------------------------------------
 
@@ -166,7 +164,11 @@ pub struct NodeHints {
 
 impl Default for NodeHints {
     fn default() -> Self {
-        Self { size_px: (180., 60.), rank: None, x_hint: None }
+        Self {
+            size_px: (180., 60.),
+            rank: None,
+            x_hint: None,
+        }
     }
 }
 
@@ -218,15 +220,30 @@ pub struct GraphScene {
 impl GraphScene {
     /// Add a node and return its assigned id. The caller can store
     /// the id and use it in subsequent edges.
-    pub fn add_node(&mut self, label: impl Into<SharedString>, hints: NodeHints, tags: NodeTags) -> NodeId {
+    pub fn add_node(
+        &mut self,
+        label: impl Into<SharedString>,
+        hints: NodeHints,
+        tags: NodeTags,
+    ) -> NodeId {
         let id = NodeId(self.nodes.len());
-        self.nodes.push(GraphNode { id, label: label.into(), hints, tags });
+        self.nodes.push(GraphNode {
+            id,
+            label: label.into(),
+            hints,
+            tags,
+        });
         self.positions.push(None);
         id
     }
 
     pub fn add_edge(&mut self, from: NodeId, to: NodeId, style: EdgeStyle, kind: EdgeKind) {
-        self.edges.push(GraphEdge { from, to, style, kind });
+        self.edges.push(GraphEdge {
+            from,
+            to,
+            style,
+            kind,
+        });
     }
 }
 
@@ -342,16 +359,27 @@ pub fn render_edge_arrowhead(
     const HEAD_LEN: f32 = 7.;
     let colour = edge_colour(EdgeStyle::Solid, kind);
     let (left, top, w, h) = match dir {
-        ArrowHeadDir::Down => {
-            (tip_x - HEAD_HALF, tip_y - HEAD_LEN, HEAD_HALF * 2., HEAD_LEN)
-        }
+        ArrowHeadDir::Down => (
+            tip_x - HEAD_HALF,
+            tip_y - HEAD_LEN,
+            HEAD_HALF * 2.,
+            HEAD_LEN,
+        ),
         ArrowHeadDir::Up => (tip_x - HEAD_HALF, tip_y, HEAD_HALF * 2., HEAD_LEN),
         ArrowHeadDir::Left => (tip_x, tip_y - HEAD_HALF, HEAD_LEN, HEAD_HALF * 2.),
-        ArrowHeadDir::Right => {
-            (tip_x - HEAD_LEN, tip_y - HEAD_HALF, HEAD_LEN, HEAD_HALF * 2.)
-        }
+        ArrowHeadDir::Right => (
+            tip_x - HEAD_LEN,
+            tip_y - HEAD_HALF,
+            HEAD_LEN,
+            HEAD_HALF * 2.,
+        ),
     };
-    let mut head = div().absolute().left(px(left)).top(px(top)).w(px(w)).h(px(h));
+    let mut head = div()
+        .absolute()
+        .left(px(left))
+        .top(px(top))
+        .w(px(w))
+        .h(px(h));
     let half = HEAD_HALF as i32;
     for k in -half..=half {
         let abs_k = k.unsigned_abs() as f32;
@@ -451,8 +479,7 @@ pub fn layout_scene(scene: &mut GraphScene) {
     if rank[0].is_none() {
         rank[0] = Some(0);
     }
-    let mut queue: std::collections::VecDeque<usize> =
-        std::collections::VecDeque::from([0]);
+    let mut queue: std::collections::VecDeque<usize> = std::collections::VecDeque::from([0]);
     while let Some(i) = queue.pop_front() {
         let r = rank[i].unwrap_or(0);
         for &NodeId(j) in &succs[i] {
@@ -505,7 +532,7 @@ pub fn layout_scene(scene: &mut GraphScene) {
                 keyed.sort_by(|a, b| {
                     a.0.partial_cmp(&b.0)
                         .unwrap_or(std::cmp::Ordering::Equal)
-                        .then_with(|| a.1.0.cmp(&b.1.0))
+                        .then_with(|| a.1 .0.cmp(&b.1 .0))
                 });
                 let new_ids: Vec<NodeId> = keyed.iter().map(|(_, nid)| *nid).collect();
                 if &new_ids != ids {
@@ -526,7 +553,7 @@ pub fn layout_scene(scene: &mut GraphScene) {
                 keyed.sort_by(|a, b| {
                     a.0.partial_cmp(&b.0)
                         .unwrap_or(std::cmp::Ordering::Equal)
-                        .then_with(|| a.1.0.cmp(&b.1.0))
+                        .then_with(|| a.1 .0.cmp(&b.1 .0))
                 });
                 let new_ids: Vec<NodeId> = keyed.iter().map(|(_, nid)| *nid).collect();
                 if &new_ids != ids {
@@ -569,14 +596,8 @@ pub fn layout_scene(scene: &mut GraphScene) {
         // position. Stable tie-break by id.
         let mut ordered: Vec<NodeId> = ids.clone();
         ordered.sort_by(|&a, &b| {
-            let ka = scene.nodes[a.0]
-                .hints
-                .x_hint
-                .unwrap_or(pos[a.0] as f32);
-            let kb = scene.nodes[b.0]
-                .hints
-                .x_hint
-                .unwrap_or(pos[b.0] as f32);
+            let ka = scene.nodes[a.0].hints.x_hint.unwrap_or(pos[a.0] as f32);
+            let kb = scene.nodes[b.0].hints.x_hint.unwrap_or(pos[b.0] as f32);
             ka.partial_cmp(&kb)
                 .unwrap_or(std::cmp::Ordering::Equal)
                 .then_with(|| a.0.cmp(&b.0))
@@ -599,10 +620,7 @@ pub fn layout_scene(scene: &mut GraphScene) {
                 // Use the x_hint as a multiplier on `scale`; when the
                 // hint is `None`, fall back to the sweep-position
                 // index so we get a deterministic spread.
-                let hint = scene.nodes[nid.0]
-                    .hints
-                    .x_hint
-                    .unwrap_or(idx as f32);
+                let hint = scene.nodes[nid.0].hints.x_hint.unwrap_or(idx as f32);
                 let left = hint * scale - w / 2.;
                 (left, w, nid)
             })
@@ -756,8 +774,14 @@ pub fn route_edges(scene: &GraphScene, rects: &[NodeRect]) -> Vec<RoutedEdge> {
     }
     for eids in in_edges.iter_mut() {
         eids.sort_by(|&a, &b| {
-            let xa = rects.get(scene.edges[a].from.0).map(|r| r.cx()).unwrap_or(0.);
-            let xb = rects.get(scene.edges[b].from.0).map(|r| r.cx()).unwrap_or(0.);
+            let xa = rects
+                .get(scene.edges[a].from.0)
+                .map(|r| r.cx())
+                .unwrap_or(0.);
+            let xb = rects
+                .get(scene.edges[b].from.0)
+                .map(|r| r.cx())
+                .unwrap_or(0.);
             xa.partial_cmp(&xb).unwrap_or(std::cmp::Ordering::Equal)
         });
         for (slot, &ei) in eids.iter().enumerate() {
@@ -786,9 +810,7 @@ pub fn route_edges(scene: &GraphScene, rects: &[NodeRect]) -> Vec<RoutedEdge> {
             .iter()
             .map(|&i| (rects[i].x, rects[i].x + rects[i].w))
             .collect();
-        intervals.sort_by(|a, b| {
-            a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal)
-        });
+        intervals.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
         rank_geom.insert(
             *rank,
             RankGeom {
@@ -814,11 +836,7 @@ pub fn route_edges(scene: &GraphScene, rects: &[NodeRect]) -> Vec<RoutedEdge> {
     // Scene bounds — fallback side-highway columns when no internal
     // vertical channel is clear of every intermediate block.
     let scene_left = rects.iter().map(|r| r.x).fold(f32::MAX, f32::min) - 24.;
-    let scene_right = rects
-        .iter()
-        .map(|r| r.x + r.w)
-        .fold(f32::MIN, f32::max)
-        + 24.;
+    let scene_right = rects.iter().map(|r| r.x + r.w).fold(f32::MIN, f32::max) + 24.;
 
     let mut h_lanes: BTreeMap<usize, Vec<f32>> = BTreeMap::new();
     let mut v_lane_count: HashMap<i32, usize> = HashMap::new();
@@ -885,8 +903,12 @@ pub fn route_edges(scene: &GraphScene, rects: &[NodeRect]) -> Vec<RoutedEdge> {
 
     let mut routed = Vec::with_capacity(scene.edges.len());
     for (ei, e) in scene.edges.iter().enumerate() {
-        let Some(src) = rects.get(e.from.0).copied() else { continue };
-        let Some(dst) = rects.get(e.to.0).copied() else { continue };
+        let Some(src) = rects.get(e.from.0).copied() else {
+            continue;
+        };
+        let Some(dst) = rects.get(e.to.0).copied() else {
+            continue;
+        };
         let from_rank = node_rank[e.from.0];
         let to_rank = node_rank[e.to.0];
 
@@ -901,10 +923,7 @@ pub fn route_edges(scene: &GraphScene, rects: &[NodeRect]) -> Vec<RoutedEdge> {
 
         // Allocate this edge a horizontal lane within the source's
         // rank-gap. Stack lanes around the gap midline.
-        let gap_top = rank_geom
-            .get(&from_rank)
-            .map(|g| g.bottom_y)
-            .unwrap_or(sy);
+        let gap_top = rank_geom.get(&from_rank).map(|g| g.bottom_y).unwrap_or(sy);
         let gap_bottom = rank_geom
             .get(&from_rank)
             .map(|g| g.next_top_y)
@@ -913,9 +932,10 @@ pub fn route_edges(scene: &GraphScene, rects: &[NodeRect]) -> Vec<RoutedEdge> {
         let lanes = h_lanes.entry(from_rank).or_default();
         let lane_idx = lanes.len();
         let lane_step = 5.;
-        let lane_y = gap_mid + (lane_idx as f32 / 2.).ceil()
-            * lane_step
-            * if lane_idx % 2 == 0 { 1. } else { -1. };
+        let lane_y = gap_mid
+            + (lane_idx as f32 / 2.).ceil()
+                * lane_step
+                * if lane_idx.is_multiple_of(2) { 1. } else { -1. };
         let half = ((gap_bottom - gap_top).abs() / 2. - 4.).max(0.);
         let lane_y = lane_y.clamp(gap_mid - half, gap_mid + half);
         lanes.push(lane_y);
@@ -973,19 +993,16 @@ pub fn route_edges(scene: &GraphScene, rects: &[NodeRect]) -> Vec<RoutedEdge> {
                 scene_left,
                 scene_right,
             );
-            let right_cost = (right_lane - (src.x + src.w)).abs()
-                + (right_lane - (dst.x + dst.w)).abs();
-            let left_cost =
-                (left_lane - src.x).abs() + (left_lane - dst.x).abs();
+            let right_cost =
+                (right_lane - (src.x + src.w)).abs() + (right_lane - (dst.x + dst.w)).abs();
+            let left_cost = (left_lane - src.x).abs() + (left_lane - dst.x).abs();
             let use_right = right_cost <= left_cost;
             let v_lane_x = if use_right { right_lane } else { left_lane };
             let exit_side_x = if use_right { src.x + src.w } else { src.x };
             let entry_side_x = if use_right { dst.x + dst.w } else { dst.x };
             let key = (v_lane_x / 6.).round() as i32;
             let cnt = v_lane_count.entry(key).or_insert(0);
-            let v_offset = (*cnt as f32)
-                * 4.
-                * if use_right { 1. } else { -1. };
+            let v_offset = (*cnt as f32) * 4. * if use_right { 1. } else { -1. };
             *cnt += 1;
             let v_x = v_lane_x + v_offset;
 

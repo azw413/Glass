@@ -98,12 +98,9 @@ pub fn render_injection_dialog(
         .child(gadget_row)
         .child(warnings_section)
         .child(footer)
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            |_ev, _w, cx: &mut App| {
-                cx.stop_propagation();
-            },
-        );
+        .on_mouse_down(gpui::MouseButton::Left, |_ev, _w, cx: &mut App| {
+            cx.stop_propagation();
+        });
 
     div()
         .absolute()
@@ -158,14 +155,18 @@ fn patch_target_row(
 ) -> gpui::Div {
     let (class, method, kind): (String, &str, &str) = match &plan.patch_target {
         glass_frida::PatchTarget::ExistingApplication {
-            class_display, method, ..
+            class_display,
+            method,
+            ..
         } => (
             class_display.clone(),
             method_label(*method),
             "Application class",
         ),
         glass_frida::PatchTarget::LauncherActivity {
-            class_display, method, ..
+            class_display,
+            method,
+            ..
         } => (
             class_display.clone(),
             method_label(*method),
@@ -218,7 +219,12 @@ fn warnings_section(plan: &glass_frida::InjectionPlan, dim: gpui::Rgba) -> gpui:
     let theme = crate::theme::current();
     let amber = {
         let h = theme.errors.highlight.rgba();
-        gpui::Rgba { r: h.r, g: h.g, b: h.b, a: 1.0 }
+        gpui::Rgba {
+            r: h.r,
+            g: h.g,
+            b: h.b,
+            a: 1.0,
+        }
     };
     col = col.child(
         div()
@@ -243,10 +249,9 @@ fn format_warning(w: &glass_frida::PlanWarning) -> String {
         W::NoNativeLibsDir => {
             "APK has no native-libs directory — Glass will create one at lib/arm64-v8a/.".into()
         }
-        W::NoEntryPoint => {
-            "Manifest has no Application class and no MAIN activity — \
-             Glass would need to synthesise one (not implemented yet).".into()
-        }
+        W::NoEntryPoint => "Manifest has no Application class and no MAIN activity — \
+             Glass would need to synthesise one (not implemented yet)."
+            .into(),
         W::PatchClassNotLifted { class_jni } => {
             format!(
                 "Manifest references {class_jni} but Glass didn't lift it. \
@@ -338,10 +343,7 @@ fn footer_row(
             .as_ref()
             .map(|d| {
                 matches!(d.state, glass_device::AuthState::Authorised)
-                    && matches!(
-                        d.id.platform,
-                        glass_device::DevicePlatform::Android
-                    )
+                    && matches!(d.id.platform, glass_device::DevicePlatform::Android)
             })
             .unwrap_or(false);
     let install_label = match state.target_device.as_ref() {
@@ -442,12 +444,9 @@ pub fn render_injection_progress(
                 .child(SharedString::from(progress.phase.label())),
         )
         .child(log_col)
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            |_ev, _w, cx: &mut App| {
-                cx.stop_propagation();
-            },
-        );
+        .on_mouse_down(gpui::MouseButton::Left, |_ev, _w, cx: &mut App| {
+            cx.stop_propagation();
+        });
     if !running {
         let dismiss = div()
             .id("injection-progress-dismiss")
@@ -466,13 +465,7 @@ pub fn render_injection_progress(
                     shell.dismiss_injection_progress(cx);
                 }),
             );
-        card = card.child(
-            div()
-                .flex()
-                .flex_row()
-                .justify_end()
-                .child(dismiss),
-        );
+        card = card.child(div().flex().flex_row().justify_end().child(dismiss));
     }
 
     div()
@@ -483,16 +476,13 @@ pub fn render_injection_progress(
         .flex()
         .items_start()
         .justify_center()
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            |_ev, _w, cx: &mut App| {
-                // Backdrop clicks don't dismiss — the user
-                // sees the result via the explicit Dismiss
-                // button. Avoids losing important error info
-                // to a stray click.
-                cx.stop_propagation();
-            },
-        )
+        .on_mouse_down(gpui::MouseButton::Left, |_ev, _w, cx: &mut App| {
+            // Backdrop clicks don't dismiss — the user
+            // sees the result via the explicit Dismiss
+            // button. Avoids losing important error info
+            // to a stray click.
+            cx.stop_propagation();
+        })
         .child(div().mt(px(80.)).child(card))
         .into_any_element()
 }

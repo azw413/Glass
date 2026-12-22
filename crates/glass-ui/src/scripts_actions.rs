@@ -63,16 +63,12 @@ pub(crate) fn smali_link_target_at_col(
             match tok.kind {
                 glass_arch_arm::ChunkKind::MethodName => {
                     if let Some(t) = tok.target_text {
-                        return Some(SmaliLinkTarget::Method {
-                            target_text: t,
-                        });
+                        return Some(SmaliLinkTarget::Method { target_text: t });
                     }
                 }
                 glass_arch_arm::ChunkKind::FieldName => {
                     if let Some(t) = tok.target_text {
-                        return Some(SmaliLinkTarget::Field {
-                            field_ref: t,
-                        });
+                        return Some(SmaliLinkTarget::Field { field_ref: t });
                     }
                 }
                 glass_arch_arm::ChunkKind::Type => {
@@ -106,10 +102,7 @@ impl Shell {
         // Touch the file. An empty body is fine — the editor
         // opens to an empty buffer and the user types into it.
         if let Err(e) = std::fs::write(&path, "") {
-            tracing::warn!(
-                "create_new_script: writing {}: {e}",
-                path.display(),
-            );
+            tracing::warn!("create_new_script: writing {}: {e}", path.display(),);
             return;
         }
         // Stamp meta with timestamps so the row sorts sanely.
@@ -167,12 +160,10 @@ impl Shell {
     /// on-disk `.js` body into a fresh `CodeEditor` if no tab
     /// for this script is open yet; otherwise just activates the
     /// existing one.
-    pub(crate) fn open_script_editor(
-        &mut self,
-        name: &str,
-        cx: &mut Context<Self>,
-    ) {
-        let kind = crate::TabKind::ScriptEditor { name: name.to_string() };
+    pub(crate) fn open_script_editor(&mut self, name: &str, cx: &mut Context<Self>) {
+        let kind = crate::TabKind::ScriptEditor {
+            name: name.to_string(),
+        };
         // Focus the existing tab if one is open. ScriptEditor is
         // PartialEq via the derived impl on TabKind, so name-equality
         // matches.
@@ -214,10 +205,7 @@ impl Shell {
             .find(|r| r.name == name)
             .map(|r| r.enabled_for_bundle)
             .unwrap_or(false);
-        let bundle_loaded = self
-            .bundle()
-            .and_then(|b| b.bundle_id.clone())
-            .is_some();
+        let bundle_loaded = self.bundle().and_then(|b| b.bundle_id.clone()).is_some();
         let label = gpui::SharedString::from(name.to_string());
 
         let mut items = Vec::new();
@@ -245,15 +233,13 @@ impl Shell {
     /// Delete a script, plus close any tab that's editing it so
     /// the user doesn't end up looking at a zombie editor for a
     /// gone file. Called from the context menu's Delete item.
-    pub(crate) fn delete_script_and_close_tab(
-        &mut self,
-        name: &str,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn delete_script_and_close_tab(&mut self, name: &str, cx: &mut Context<Self>) {
         // Close any open editor tabs for this script first. We
         // can't easily ask the user "really?" today; that's a UX
         // upgrade for later.
-        let kind = crate::TabKind::ScriptEditor { name: name.to_string() };
+        let kind = crate::TabKind::ScriptEditor {
+            name: name.to_string(),
+        };
         if let Some(idx) = self.tabs.iter().position(|t| t.kind == kind) {
             self.tabs.remove(idx);
             // Re-anchor active_tab after the removal.
@@ -300,8 +286,7 @@ impl Shell {
             .is_some_and(|t| {
                 matches!(
                     t.kind,
-                    crate::TabKind::ScriptEditor { .. }
-                        | crate::TabKind::SmaliEditor { .. }
+                    crate::TabKind::ScriptEditor { .. } | crate::TabKind::SmaliEditor { .. }
                 )
             })
     }
@@ -311,12 +296,10 @@ impl Shell {
     /// handlers for arrows so the editor sees motion keys even
     /// when something else has claimed them globally (the hex
     /// view has `left`/`right`; the palette has `up`/`down`).
-    pub(crate) fn code_editor_handle_named_key(
-        &mut self,
-        key: &str,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(editor) = self.active_code_editor_mut() else { return };
+    pub(crate) fn code_editor_handle_named_key(&mut self, key: &str, cx: &mut Context<Self>) {
+        let Some(editor) = self.active_code_editor_mut() else {
+            return;
+        };
         editor.handle_key(key, false, false, None);
         cx.notify();
     }
@@ -325,12 +308,10 @@ impl Shell {
     /// captured body bounds (height in pixels ÷ LINE_HEIGHT)
     /// minus a row of overlap so the user keeps context across
     /// the jump. PgUp = dir -1, PgDn = +1.
-    pub(crate) fn code_editor_page_scroll(
-        &mut self,
-        dir: i32,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(editor) = self.active_code_editor_mut() else { return };
+    pub(crate) fn code_editor_page_scroll(&mut self, dir: i32, cx: &mut Context<Self>) {
+        let Some(editor) = self.active_code_editor_mut() else {
+            return;
+        };
         let body_h: f32 = editor.body_bounds.size.height.into();
         // ~LINE_HEIGHT per row; leave one row of overlap so the
         // user doesn't lose their place across the jump.
@@ -348,9 +329,7 @@ impl Shell {
     /// Used by the canvas-overlay bounds capture and the mouse
     /// click/drag dispatchers — saves callers from repeating
     /// the "active tab → code_editor.as_mut()" lookup.
-    pub(crate) fn active_code_editor_mut(
-        &mut self,
-    ) -> Option<&mut crate::code_editor::CodeEditor> {
+    pub(crate) fn active_code_editor_mut(&mut self) -> Option<&mut crate::code_editor::CodeEditor> {
         let active = self.active_tab?;
         self.tabs.get_mut(active)?.code_editor.as_mut()
     }
@@ -375,8 +354,12 @@ impl Shell {
             return;
         }
 
-        let Some(editor) = self.active_code_editor_mut() else { return };
-        let Some(off) = editor.offset_for_window_point(pos) else { return };
+        let Some(editor) = self.active_code_editor_mut() else {
+            return;
+        };
+        let Some(off) = editor.offset_for_window_point(pos) else {
+            return;
+        };
         if click_count >= 2 {
             // Double-click: select the word under the cursor.
             // Single + drag is still the prior path.
@@ -397,7 +380,9 @@ impl Shell {
         pos: gpui::Point<gpui::Pixels>,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(active) = self.active_tab else { return false };
+        let Some(active) = self.active_tab else {
+            return false;
+        };
         // Only smali editors carry the right kind of tokens.
         if !matches!(
             self.tabs.get(active).map(|t| &t.kind),
@@ -409,14 +394,12 @@ impl Shell {
         // the editor; bundle lookups happen after so we don't
         // double-borrow.
         let (row, col_in_row, line_text) = {
-            let Some(editor) = self
-                .tabs
-                .get(active)
-                .and_then(|t| t.code_editor.as_ref())
-            else {
+            let Some(editor) = self.tabs.get(active).and_then(|t| t.code_editor.as_ref()) else {
                 return false;
             };
-            let Some(off) = editor.offset_for_window_point(pos) else { return false };
+            let Some(off) = editor.offset_for_window_point(pos) else {
+                return false;
+            };
             let snap = editor.buffer.snapshot();
             let pt = snap.offset_to_point(off);
             let row = pt.row;
@@ -450,17 +433,19 @@ impl Shell {
     ) -> bool {
         match target {
             SmaliLinkTarget::Method { target_text } => {
-                let Some(bundle) = self.bundle() else { return false };
-                let Some((leaf, line_no)) =
-                    bundle.resolve_method_line(&target_text)
-                else {
+                let Some(bundle) = self.bundle() else {
+                    return false;
+                };
+                let Some((leaf, line_no)) = bundle.resolve_method_line(&target_text) else {
                     return false;
                 };
                 self.goto_smali_method(leaf, line_no, cx);
                 true
             }
             SmaliLinkTarget::Class { class_jni } => {
-                let Some(bundle) = self.bundle() else { return false };
+                let Some(bundle) = self.bundle() else {
+                    return false;
+                };
                 let Some(leaf) = bundle.resolve(&glass_db::TabState::SmaliClass {
                     class_jni,
                     scroll_line: 0,
@@ -497,11 +482,15 @@ impl Shell {
         pos: gpui::Point<gpui::Pixels>,
         cx: &mut Context<Self>,
     ) {
-        let Some(editor) = self.active_code_editor_mut() else { return };
+        let Some(editor) = self.active_code_editor_mut() else {
+            return;
+        };
         if !editor.dragging {
             return;
         }
-        let Some(off) = editor.offset_for_window_point(pos) else { return };
+        let Some(off) = editor.offset_for_window_point(pos) else {
+            return;
+        };
         editor.move_cursor_to_offset(off, true);
         cx.notify();
     }
@@ -509,7 +498,9 @@ impl Shell {
     /// Mouse-up — end the drag. Selection (if any) stays put;
     /// further keystrokes extend it via shift-arrows as usual.
     pub(crate) fn code_editor_mouse_up(&mut self, cx: &mut Context<Self>) {
-        let Some(editor) = self.active_code_editor_mut() else { return };
+        let Some(editor) = self.active_code_editor_mut() else {
+            return;
+        };
         if editor.dragging {
             editor.end_click_drag();
             cx.notify();
@@ -529,14 +520,12 @@ impl Shell {
     ) {
         // Pull editor state + tab kind up-front so we don't
         // re-borrow self across menu construction.
-        let Some(active) = self.active_tab else { return };
+        let Some(active) = self.active_tab else {
+            return;
+        };
         let tab_kind = self.tabs.get(active).map(|t| t.kind.clone());
         let (selected, click_row, buffer_text, changed_at_row) = {
-            let Some(editor) = self
-                .tabs
-                .get(active)
-                .and_then(|t| t.code_editor.as_ref())
-            else {
+            let Some(editor) = self.tabs.get(active).and_then(|t| t.code_editor.as_ref()) else {
                 return;
             };
             let row = editor
@@ -545,12 +534,7 @@ impl Shell {
             let changed = row
                 .map(|r| editor.changed_rows.contains(&r))
                 .unwrap_or(false);
-            (
-                editor.selected_text(),
-                row,
-                editor.text(),
-                changed,
-            )
+            (editor.selected_text(), row, editor.text(), changed)
         };
         let clipboard_has_text = cx
             .read_from_clipboard()
@@ -574,8 +558,10 @@ impl Shell {
         // editor. The rich items (navigation, annotations,
         // revert) are gathered by a dedicated helper so this
         // function stays readable.
-        if let Some(crate::TabKind::SmaliEditor { artifact, class_jni }) =
-            tab_kind.as_ref()
+        if let Some(crate::TabKind::SmaliEditor {
+            artifact,
+            class_jni,
+        }) = tab_kind.as_ref()
         {
             // Try to find a follow-able link under the click —
             // method ref or class type. If found, the "Follow"
@@ -690,9 +676,7 @@ impl Shell {
             if let Some(bundle) = self.bundle() {
                 match target {
                     SmaliLinkTarget::Method { target_text } => {
-                        if let Some((leaf, line)) =
-                            bundle.resolve_method_line(&target_text)
-                        {
+                        if let Some((leaf, line)) = bundle.resolve_method_line(&target_text) {
                             let display = target_text
                                 .split('(')
                                 .next()
@@ -710,15 +694,12 @@ impl Shell {
                         }
                     }
                     SmaliLinkTarget::Class { class_jni: jni } => {
-                        if let Some(leaf) =
-                            bundle.resolve(&glass_db::TabState::SmaliClass {
-                                class_jni: jni.clone(),
-                                scroll_line: 0,
-                            })
-                        {
-                            let label = gpui::SharedString::from(
-                                crate::search::jni_to_dotted(&jni),
-                            );
+                        if let Some(leaf) = bundle.resolve(&glass_db::TabState::SmaliClass {
+                            class_jni: jni.clone(),
+                            scroll_line: 0,
+                        }) {
+                            let label =
+                                gpui::SharedString::from(crate::search::jni_to_dotted(&jni));
                             items.push(ContextMenuItem::Follow {
                                 target: FollowTarget::SmaliClass { leaf },
                                 label: label.clone(),
@@ -751,9 +732,8 @@ impl Shell {
         // rows (no enclosing .method / .field) get neither
         // navigation nor revert items but still see the class-
         // wide revert below.
-        let member_and_offset = click_row.and_then(|r| {
-            crate::code_editor::member_at_row_with_offset(buffer_text, r)
-        });
+        let member_and_offset =
+            click_row.and_then(|r| crate::code_editor::member_at_row_with_offset(buffer_text, r));
 
         // Whether the class has any staged edit at all — drives
         // the "Revert all changes to class" item.
@@ -764,12 +744,16 @@ impl Shell {
 
         // The DEX artifact for annotation lookups: first
         // artifact in the bundle's list.
-        let dex_artifact = self
-            .bundle()
-            .and_then(|b| b.artifact_ids.first().cloned());
+        let dex_artifact = self.bundle().and_then(|b| b.artifact_ids.first().cloned());
 
         match member_and_offset {
-            Some((crate::code_editor::MemberId::Method { name, signature_jni }, line_offset)) => {
+            Some((
+                crate::code_editor::MemberId::Method {
+                    name,
+                    signature_jni,
+                },
+                line_offset,
+            )) => {
                 let method_decl = format!("{name}{signature_jni}");
                 let method_key = format!("{class_jni}->{method_decl}");
                 let label = gpui::SharedString::from(name.clone());
@@ -792,14 +776,13 @@ impl Shell {
                 // via the parsed SmaliMethod — same trick the
                 // existing viewer uses.
                 if let Some(artifact_id) = dex_artifact.clone() {
-                    let (anno_key, existing) =
-                        self.resolve_method_annotation_key(
-                            class_jni,
-                            &method_decl,
-                            &method_key,
-                            line_offset,
-                            &artifact_id,
-                        );
+                    let (anno_key, existing) = self.resolve_method_annotation_key(
+                        class_jni,
+                        &method_decl,
+                        &method_key,
+                        line_offset,
+                        &artifact_id,
+                    );
                     let comment_label = if existing.comment.is_some() {
                         "Edit comment…"
                     } else {
@@ -814,17 +797,13 @@ impl Shell {
                         artifact: artifact_id.clone(),
                         key: anno_key.clone(),
                         current: existing.comment.clone().unwrap_or_default(),
-                        label: gpui::SharedString::from(format!(
-                            "{comment_label}{line_chip}"
-                        )),
+                        label: gpui::SharedString::from(format!("{comment_label}{line_chip}")),
                     });
                     items.push(ContextMenuItem::PickColour {
                         artifact: artifact_id.clone(),
                         key: anno_key.clone(),
                         current: existing.colour,
-                        label: gpui::SharedString::from(format!(
-                            "Set colour…{line_chip}"
-                        )),
+                        label: gpui::SharedString::from(format!("Set colour…{line_chip}")),
                     });
                     if !existing.is_empty() {
                         items.push(ContextMenuItem::ClearAnnotation {
@@ -841,12 +820,9 @@ impl Shell {
                 // text for the header row gives the existing
                 // `open_method_edit_for_line` what it needs.
                 if line_offset == 0 {
-                    if let Some(header_line) =
-                        nth_line_of(buffer_text, click_row.unwrap_or(0))
-                    {
-                        items.push(ContextMenuItem::EditSmaliMethodInTemplate {
-                            line: header_line,
-                        });
+                    if let Some(header_line) = nth_line_of(buffer_text, click_row.unwrap_or(0)) {
+                        items
+                            .push(ContextMenuItem::EditSmaliMethodInTemplate { line: header_line });
                     }
                 }
                 if changed_at_row {
@@ -855,13 +831,17 @@ impl Shell {
                         class_jni: class_jni.to_string(),
                         method_name: name.clone(),
                         method_signature_jni: signature_jni.clone(),
-                        label: gpui::SharedString::from(format!(
-                            "Revert {name}{signature_jni}"
-                        )),
+                        label: gpui::SharedString::from(format!("Revert {name}{signature_jni}")),
                     });
                 }
             }
-            Some((crate::code_editor::MemberId::Field { name, signature_jni }, _)) => {
+            Some((
+                crate::code_editor::MemberId::Field {
+                    name,
+                    signature_jni,
+                },
+                _,
+            )) => {
                 let field_ref = format!("{class_jni}->{name}:{signature_jni}");
                 let label = gpui::SharedString::from(name.clone());
                 items.push(ContextMenuItem::CopyText {
@@ -872,12 +852,8 @@ impl Shell {
                     field_ref,
                     label: label.clone(),
                 });
-                if let Some(field_line) =
-                    nth_line_of(buffer_text, click_row.unwrap_or(0))
-                {
-                    items.push(ContextMenuItem::EditSmaliFieldInTemplate {
-                        line: field_line,
-                    });
+                if let Some(field_line) = nth_line_of(buffer_text, click_row.unwrap_or(0)) {
+                    items.push(ContextMenuItem::EditSmaliFieldInTemplate { line: field_line });
                 }
                 if changed_at_row {
                     items.push(ContextMenuItem::RevertSmaliFieldEdit {
@@ -885,9 +861,7 @@ impl Shell {
                         class_jni: class_jni.to_string(),
                         field_name: name.clone(),
                         field_signature_jni: signature_jni.clone(),
-                        label: gpui::SharedString::from(format!(
-                            "Revert field {name}"
-                        )),
+                        label: gpui::SharedString::from(format!("Revert field {name}")),
                     });
                 }
             }
@@ -926,10 +900,7 @@ impl Shell {
         artifact: &glass_db::ArtifactId,
     ) -> (glass_db::AnnotationKey, glass_db::Annotation) {
         if line_offset == 0 {
-            let k = glass_db::AnnotationKey::Method(
-                class_jni.to_string(),
-                method_decl.to_string(),
-            );
+            let k = glass_db::AnnotationKey::Method(class_jni.to_string(), method_decl.to_string());
             let e = self
                 .bundle()
                 .and_then(|b| b.annotations.get(artifact))
@@ -939,16 +910,18 @@ impl Shell {
             return (k, e);
         }
         let op_index = self.bundle().and_then(|b| {
-            b.smali_classes.iter().find_map(|((_aid, jni), c)| {
-                if jni == class_jni {
-                    c.methods.iter().find(|m| {
-                        format!("{}{}", m.name, m.signature.to_jni()) == method_decl
-                    })
-                } else {
-                    None
-                }
-            })
-            .and_then(|m| crate::annotations::line_offset_to_op_index(m, line_offset))
+            b.smali_classes
+                .iter()
+                .find_map(|((_aid, jni), c)| {
+                    if jni == class_jni {
+                        c.methods
+                            .iter()
+                            .find(|m| format!("{}{}", m.name, m.signature.to_jni()) == method_decl)
+                    } else {
+                        None
+                    }
+                })
+                .and_then(|m| crate::annotations::line_offset_to_op_index(m, line_offset))
         });
         match op_index {
             Some(op_index) => {
@@ -991,8 +964,12 @@ impl Shell {
         ev: &gpui::KeyDownEvent,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(active) = self.active_tab else { return false };
-        let Some(tab) = self.tabs.get(active) else { return false };
+        let Some(active) = self.active_tab else {
+            return false;
+        };
+        let Some(tab) = self.tabs.get(active) else {
+            return false;
+        };
         // Capture which editor kind this is so we can pick the
         // right save flow for Cmd-S.
         enum EditorKind {
@@ -1000,12 +977,11 @@ impl Shell {
             Smali(glass_db::ArtifactId, String),
         }
         let editor_kind = match &tab.kind {
-            crate::TabKind::ScriptEditor { name } => {
-                EditorKind::Script(name.clone())
-            }
-            crate::TabKind::SmaliEditor { artifact, class_jni } => {
-                EditorKind::Smali(artifact.clone(), class_jni.clone())
-            }
+            crate::TabKind::ScriptEditor { name } => EditorKind::Script(name.clone()),
+            crate::TabKind::SmaliEditor {
+                artifact,
+                class_jni,
+            } => EditorKind::Smali(artifact.clone(), class_jni.clone()),
             _ => return false,
         };
 
@@ -1078,9 +1054,8 @@ impl Shell {
                     return true;
                 }
                 "v" => {
-                    let pasted: Option<String> = cx
-                        .read_from_clipboard()
-                        .and_then(|item| item.text());
+                    let pasted: Option<String> =
+                        cx.read_from_clipboard().and_then(|item| item.text());
                     if let Some(text) = pasted {
                         if let Some(editor) = self
                             .tabs
@@ -1098,8 +1073,12 @@ impl Shell {
             }
         }
 
-        let Some(tab) = self.tabs.get_mut(active) else { return false };
-        let Some(editor) = tab.code_editor.as_mut() else { return false };
+        let Some(tab) = self.tabs.get_mut(active) else {
+            return false;
+        };
+        let Some(editor) = tab.code_editor.as_mut() else {
+            return false;
+        };
         let key_char = k.key_char.as_deref();
         editor.handle_key(&k.key, shift, cmd, key_char);
         cx.notify();
@@ -1129,13 +1108,13 @@ impl Shell {
         let (matches, has_staged) = {
             let Some(bundle) = self.bundle() else { return };
             let key = (artifact.clone(), class_jni.to_string());
-            let Some(original) = bundle.smali_classes.get(&key) else { return };
-            let Some(active) = self.active_tab else { return };
-            let Some(editor) = self
-                .tabs
-                .get(active)
-                .and_then(|t| t.code_editor.as_ref())
-            else {
+            let Some(original) = bundle.smali_classes.get(&key) else {
+                return;
+            };
+            let Some(active) = self.active_tab else {
+                return;
+            };
+            let Some(editor) = self.tabs.get(active).and_then(|t| t.code_editor.as_ref()) else {
                 return;
             };
             (
@@ -1156,17 +1135,11 @@ impl Shell {
     /// `save_script_body`. Clears the dirty flag on success;
     /// leaves the buffer alone on failure (with a log entry —
     /// no toast UX yet).
-    pub(crate) fn save_active_script_editor(
-        &mut self,
-        name: &str,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(active) = self.active_tab else { return };
-        let body = match self
-            .tabs
-            .get(active)
-            .and_then(|t| t.code_editor.as_ref())
-        {
+    pub(crate) fn save_active_script_editor(&mut self, name: &str, cx: &mut Context<Self>) {
+        let Some(active) = self.active_tab else {
+            return;
+        };
+        let body = match self.tabs.get(active).and_then(|t| t.code_editor.as_ref()) {
             Some(e) => e.text(),
             None => return,
         };
@@ -1202,11 +1175,9 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> Result<PathBuf, String> {
         let dir = crate::scripts_panel::scripts_dir();
-        std::fs::create_dir_all(&dir)
-            .map_err(|e| format!("creating {}: {e}", dir.display()))?;
+        std::fs::create_dir_all(&dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
         let path = dir.join(format!("{name}.js"));
-        std::fs::write(&path, body)
-            .map_err(|e| format!("writing {}: {e}", path.display()))?;
+        std::fs::write(&path, body).map_err(|e| format!("writing {}: {e}", path.display()))?;
         if let Some(db) = self.db.as_ref() {
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1226,11 +1197,7 @@ impl Shell {
     /// Delete a script's on-disk file, metadata, and every
     /// per-bundle enabled row. Mirrors `glass-api::delete_script`
     /// but uses the GUI's open DB handle.
-    pub(crate) fn delete_script(
-        &mut self,
-        name: &str,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn delete_script(&mut self, name: &str, cx: &mut Context<Self>) {
         let dir = crate::scripts_panel::scripts_dir();
         let path = dir.join(format!("{name}.js"));
         match std::fs::remove_file(&path) {

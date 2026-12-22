@@ -133,8 +133,7 @@ impl PagedHex {
             }
             for page_idx in 0..n_pages {
                 let first_byte_row = page_idx * PAGE_BYTE_ROWS;
-                let first_byte_row_addr =
-                    data.row_addr(first_byte_row as usize);
+                let first_byte_row_addr = data.row_addr(first_byte_row as usize);
                 // Advance past every in-section symbol whose address is
                 // before this page — those are headers for earlier
                 // pages.
@@ -181,10 +180,6 @@ impl PagedHex {
         *self.page_starts.last().unwrap_or(&0)
     }
 
-    pub fn n_pages(&self) -> u32 {
-        self.n_pages
-    }
-
     /// Map a global row index to its containing page. Returns
     /// `None` if `idx` is past the end.
     pub fn page_of(&self, idx: u32) -> Option<u32> {
@@ -204,10 +199,7 @@ impl PagedHex {
     /// see the renderer in `two_pane.rs`. This method exists for
     /// navigation paths (jump-to-address, copy-row-text) where
     /// blocking inline for a single page build is acceptable.
-    pub fn page_for_row_blocking(
-        &self,
-        idx: u32,
-    ) -> Option<(Arc<Vec<HexRow>>, usize)> {
+    pub fn page_for_row_blocking(&self, idx: u32) -> Option<(Arc<Vec<HexRow>>, usize)> {
         let page_idx = self.page_of(idx)?;
         let page = self.ensure_page_built(page_idx);
         // `page_of` guarantees `page_starts[page_idx] <= idx`, so this
@@ -221,10 +213,7 @@ impl PagedHex {
     /// otherwise `None` *without* triggering a build. The renderer
     /// uses this on the hot path so it never blocks on a build;
     /// schedules a build via `request_page_build` instead.
-    pub fn page_for_row_if_cached(
-        &self,
-        idx: u32,
-    ) -> Option<(Arc<Vec<HexRow>>, usize)> {
+    pub fn page_for_row_if_cached(&self, idx: u32) -> Option<(Arc<Vec<HexRow>>, usize)> {
         let page_idx = self.page_of(idx)?;
         let mut state = self.state.lock().ok()?;
         let page = state.pages.get(&page_idx).cloned()?;
@@ -421,9 +410,7 @@ impl PagedHex {
         for (off_in_page, row) in page.iter().enumerate() {
             if let HexRow::Bytes { .. } = row {
                 if byte_rows_seen == target_byte_row_in_page {
-                    return Some(
-                        self.page_starts[page_idx as usize] + off_in_page as u32,
-                    );
+                    return Some(self.page_starts[page_idx as usize] + off_in_page as u32);
                 }
                 byte_rows_seen += 1;
             }
@@ -517,7 +504,11 @@ mod tests {
         let data = data_section(0x1000, 32); // ends at 0x1020
         let after = vec![sym(0x1020, "next_sec_a"), sym(0x2000, "next_sec_b")];
         let p = PagedHex::new(data, symbol_map(after), 4);
-        assert_eq!(p.total_rows(), 2, "out-of-section symbols must not add rows");
+        assert_eq!(
+            p.total_rows(),
+            2,
+            "out-of-section symbols must not add rows"
+        );
     }
 
     #[test]
@@ -588,11 +579,7 @@ mod tests {
         let bytes_len = (PAGE_BYTE_ROWS as usize * 3) * 16;
         let data = data_section(0x1000, bytes_len);
         let boundary_addr = 0x1000 + PAGE_BYTE_ROWS as u64 * 16;
-        let p = PagedHex::new(
-            data,
-            symbol_map(vec![sym(boundary_addr, "boundary")]),
-            4,
-        );
+        let p = PagedHex::new(data, symbol_map(vec![sym(boundary_addr, "boundary")]), 4);
         // Row indices (page 0): 0..PAGE_BYTE_ROWS (all byte rows).
         // Row indices (page 1): first row is header for `boundary`,
         // then PAGE_BYTE_ROWS byte rows.

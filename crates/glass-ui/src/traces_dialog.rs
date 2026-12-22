@@ -104,12 +104,9 @@ pub fn render_traces_dialog(
                 .when_some(stop_all, |d, btn| d.child(btn))
                 .child(close),
         )
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            |_ev, _w, cx: &mut App| {
-                cx.stop_propagation();
-            },
-        );
+        .on_mouse_down(gpui::MouseButton::Left, |_ev, _w, cx: &mut App| {
+            cx.stop_propagation();
+        });
 
     div()
         .absolute()

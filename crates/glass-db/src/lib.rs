@@ -72,9 +72,8 @@ impl Database {
             std::fs::create_dir_all(parent)
                 .with_context(|| format!("creating {}", parent.display()))?;
         }
-        let store = store::Store::open(path).with_context(|| {
-            format!("opening glass-db at {}", path.display())
-        })?;
+        let store = store::Store::open(path)
+            .with_context(|| format!("opening glass-db at {}", path.display()))?;
         Ok(Self {
             inner: Arc::new(Inner {
                 store: Mutex::new(Some(store)),
@@ -101,12 +100,15 @@ impl Database {
             return Vec::new();
         }
         let store = self.inner.store.lock();
-        let Some(s) = store.as_ref() else { return Vec::new() };
-        let Ok(mut all) = s.read_all_bundles() else { return Vec::new() };
+        let Some(s) = store.as_ref() else {
+            return Vec::new();
+        };
+        let Ok(mut all) = s.read_all_bundles() else {
+            return Vec::new();
+        };
         all.retain(|b| b.source_path.is_some());
-        all.sort_by(|a, b| b.last_opened_unix.cmp(&a.last_opened_unix));
-        let mut seen: std::collections::HashSet<String> =
-            std::collections::HashSet::new();
+        all.sort_by_key(|b| std::cmp::Reverse(b.last_opened_unix));
+        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
         all.retain(|b| match b.source_path.as_deref() {
             Some(p) => seen.insert(p.to_string()),
             None => false,
@@ -137,10 +139,7 @@ impl Database {
         }
     }
 
-    pub fn load_annotations(
-        &self,
-        id: &ArtifactId,
-    ) -> Result<Vec<(AnnotationKey, Annotation)>> {
+    pub fn load_annotations(&self, id: &ArtifactId) -> Result<Vec<(AnnotationKey, Annotation)>> {
         if self.inner.fresh {
             return Ok(Vec::new());
         }
@@ -164,12 +163,7 @@ impl Database {
         self.inner.dirty.lock().artifacts.insert(id, rec);
     }
 
-    pub fn set_annotation(
-        &self,
-        artifact: ArtifactId,
-        key: AnnotationKey,
-        value: Annotation,
-    ) {
+    pub fn set_annotation(&self, artifact: ArtifactId, key: AnnotationKey, value: Annotation) {
         self.inner
             .dirty
             .lock()
@@ -214,13 +208,11 @@ impl Database {
         s.read_script_meta(name).ok().flatten()
     }
 
-    pub fn save_script_meta(
-        &self,
-        name: &str,
-        meta: &schema::ScriptMeta,
-    ) -> Result<()> {
+    pub fn save_script_meta(&self, name: &str, meta: &schema::ScriptMeta) -> Result<()> {
         let store = self.inner.store.lock();
-        let Some(s) = store.as_ref() else { return Ok(()) };
+        let Some(s) = store.as_ref() else {
+            return Ok(());
+        };
         s.write_script_meta(name, meta)
     }
 
@@ -229,7 +221,9 @@ impl Database {
     /// on-disk file.
     pub fn delete_script(&self, name: &str) -> Result<()> {
         let store = self.inner.store.lock();
-        let Some(s) = store.as_ref() else { return Ok(()) };
+        let Some(s) = store.as_ref() else {
+            return Ok(());
+        };
         s.delete_script(name)
     }
 
@@ -239,18 +233,17 @@ impl Database {
             return Vec::new();
         }
         let store = self.inner.store.lock();
-        let Some(s) = store.as_ref() else { return Vec::new() };
+        let Some(s) = store.as_ref() else {
+            return Vec::new();
+        };
         s.read_enabled_scripts(bundle).unwrap_or_default()
     }
 
-    pub fn set_script_enabled(
-        &self,
-        bundle: &BundleId,
-        name: &str,
-        enabled: bool,
-    ) -> Result<()> {
+    pub fn set_script_enabled(&self, bundle: &BundleId, name: &str, enabled: bool) -> Result<()> {
         let store = self.inner.store.lock();
-        let Some(s) = store.as_ref() else { return Ok(()) };
+        let Some(s) = store.as_ref() else {
+            return Ok(());
+        };
         s.set_script_enabled(bundle, name, enabled)
     }
 
@@ -280,7 +273,11 @@ impl Database {
             Some(s) => s,
             None => return Ok(()),
         };
-        store.write_batch(&snapshot.bundles, &snapshot.artifacts, &snapshot.annotations)
+        store.write_batch(
+            &snapshot.bundles,
+            &snapshot.artifacts,
+            &snapshot.annotations,
+        )
     }
 
     /// Suggested flush interval — UI callers can use this to size their
@@ -359,8 +356,12 @@ pub fn themes_dir() -> Result<PathBuf> {
 }
 
 pub fn load_window_settings() -> WindowSettings {
-    let Ok(path) = settings_path() else { return WindowSettings::default() };
-    let Ok(bytes) = std::fs::read(&path) else { return WindowSettings::default() };
+    let Ok(path) = settings_path() else {
+        return WindowSettings::default();
+    };
+    let Ok(bytes) = std::fs::read(&path) else {
+        return WindowSettings::default();
+    };
     serde_json::from_slice(&bytes).unwrap_or_default()
 }
 
@@ -431,8 +432,8 @@ mod tests {
                 active_tab: None,
                 expanded_paths: vec![],
                 source_path: None,
-            annotations_pane_open: false,
-            window_tint: 0,
+                annotations_pane_open: false,
+                window_tint: 0,
             },
         );
         db.flush()?;
@@ -452,8 +453,8 @@ mod tests {
                 active_tab: None,
                 expanded_paths: vec![],
                 source_path: None,
-            annotations_pane_open: false,
-            window_tint: 0,
+                annotations_pane_open: false,
+                window_tint: 0,
             },
         );
         fresh.flush()?;

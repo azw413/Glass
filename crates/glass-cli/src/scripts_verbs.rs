@@ -46,12 +46,7 @@ pub fn script_write(
                 anyhow::bail!("expected --body <text> or --body-file <path>")
             }
         };
-        glass_api::write_script(
-            &name,
-            &body,
-            description.as_deref(),
-            tags,
-        )
+        glass_api::write_script(&name, &body, description.as_deref(), tags)
     })?;
     output::emit(envelope, format, render_script_write)
 }
@@ -61,25 +56,13 @@ pub fn script_delete(name: String, format: Format) -> Result<()> {
     output::emit(envelope, format, render_script_delete)
 }
 
-pub fn script_enable(
-    bundle_path: PathBuf,
-    name: String,
-    format: Format,
-) -> Result<()> {
-    let envelope = output::measured(|| {
-        glass_api::set_script_enabled(&bundle_path, &name, true)
-    })?;
+pub fn script_enable(bundle_path: PathBuf, name: String, format: Format) -> Result<()> {
+    let envelope = output::measured(|| glass_api::set_script_enabled(&bundle_path, &name, true))?;
     output::emit(envelope, format, render_script_enable)
 }
 
-pub fn script_disable(
-    bundle_path: PathBuf,
-    name: String,
-    format: Format,
-) -> Result<()> {
-    let envelope = output::measured(|| {
-        glass_api::set_script_enabled(&bundle_path, &name, false)
-    })?;
+pub fn script_disable(bundle_path: PathBuf, name: String, format: Format) -> Result<()> {
+    let envelope = output::measured(|| glass_api::set_script_enabled(&bundle_path, &name, false))?;
     output::emit(envelope, format, render_script_enable)
 }
 
@@ -90,10 +73,7 @@ pub fn enabled_scripts(bundle_path: PathBuf, format: Format) -> Result<()> {
 
 // ---- text renderers ---------------------------------------------------------
 
-fn render_scripts(
-    data: &glass_api::ScriptsResult,
-    out: &mut dyn Write,
-) -> std::io::Result<()> {
+fn render_scripts(data: &glass_api::ScriptsResult, out: &mut dyn Write) -> std::io::Result<()> {
     writeln!(out, "{} scripts in {}", data.total, data.directory)?;
     if let Some(bid) = &data.bundle_id {
         writeln!(out, "(scoped to bundle {bid})")?;
@@ -151,8 +131,16 @@ fn render_script_delete(
         out,
         "{}: file={}, meta={}",
         data.name,
-        if data.removed_file { "removed" } else { "absent" },
-        if data.removed_meta { "removed" } else { "absent" },
+        if data.removed_file {
+            "removed"
+        } else {
+            "absent"
+        },
+        if data.removed_meta {
+            "removed"
+        } else {
+            "absent"
+        },
     )
 }
 
@@ -173,7 +161,12 @@ fn render_enabled_scripts(
     data: &glass_api::EnabledScriptsResult,
     out: &mut dyn Write,
 ) -> std::io::Result<()> {
-    writeln!(out, "{} enabled scripts for {}", data.names.len(), data.bundle_id)?;
+    writeln!(
+        out,
+        "{} enabled scripts for {}",
+        data.names.len(),
+        data.bundle_id
+    )?;
     for n in &data.names {
         writeln!(out, "  {n}")?;
     }

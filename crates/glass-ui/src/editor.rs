@@ -173,9 +173,10 @@ impl Shell {
     /// immediately, suggestions for the *next* slot would pop
     /// up and Enter would never reach `commit_disasm_edit`.
     fn commit_disasm_suggestion(&mut self, cx: &mut Context<Self>) {
-        let Some(edit) = self.disasm_edit.as_mut() else { return };
-        let Some(sugg) = edit.suggestions.get(edit.suggestion_selected).cloned()
-        else {
+        let Some(edit) = self.disasm_edit.as_mut() else {
+            return;
+        };
+        let Some(sugg) = edit.suggestions.get(edit.suggestion_selected).cloned() else {
             return;
         };
         let text = edit.input.text().to_string();
@@ -231,8 +232,7 @@ impl Shell {
                 } else {
                     &[glass_api::VariantIsa::Aarch64]
                 };
-                let variants =
-                    glass_api::match_insn_variants_for_isa(&ctx.partial, 12, allowed);
+                let variants = glass_api::match_insn_variants_for_isa(&ctx.partial, 12, allowed);
                 for cand in variants {
                     out.push(crate::EditSuggestion {
                         label: cand.variant.template.clone().into(),
@@ -306,7 +306,9 @@ impl Shell {
     /// edit is added to the bundle's `edits` registry; on failure
     /// the error chip is updated and edit mode stays open.
     pub(crate) fn commit_disasm_edit(&mut self, cx: &mut Context<Self>) {
-        let Some(edit) = self.disasm_edit.clone() else { return };
+        let Some(edit) = self.disasm_edit.clone() else {
+            return;
+        };
         let source_text = edit.input.text().to_string();
         // Look up the original bytes from the bundle so we can
         // store them for revert / dialog rendering.
@@ -321,10 +323,7 @@ impl Shell {
                 Some(insn) => {
                     let raw = insn.raw_bytes();
                     let width = raw.len();
-                    let is_thumb = matches!(
-                        insn,
-                        glass_arch_arm::DecodedInsn::Thumb(_)
-                    );
+                    let is_thumb = matches!(insn, glass_arch_arm::DecodedInsn::Thumb(_));
                     (raw, width, is_thumb)
                 }
                 None => {
@@ -476,15 +475,11 @@ impl Shell {
             let mut bytes4 = [0u8; 4];
             let n = final_new_bytes.len().min(4);
             bytes4[..n].copy_from_slice(&final_new_bytes[..n]);
-            decode_insn_pretty_with_symbols(
-                &bytes4,
-                edit.address,
-                |addr: u64| {
-                    sym_map_for_display
-                        .as_ref()
-                        .and_then(|m| m.at(addr).map(|s| s.display_name.clone()))
-                },
-            )
+            decode_insn_pretty_with_symbols(&bytes4, edit.address, |addr: u64| {
+                sym_map_for_display
+                    .as_ref()
+                    .and_then(|m| m.at(addr).map(|s| s.display_name.clone()))
+            })
         };
         let staged = crate::edits::Edit {
             artifact: edit.artifact.clone(),
@@ -583,12 +578,15 @@ where
         // table lookup misses.
         if let Ok((word, width)) = armv7::read_instruction(bytes, 0) {
             use armv7::table::ThumbWidth;
-            let tw = if width == 4 { ThumbWidth::Word } else { ThumbWidth::Halfword };
+            let tw = if width == 4 {
+                ThumbWidth::Word
+            } else {
+                ThumbWidth::Halfword
+            };
             if let Some(row) = armv7::table_generated::match_generated(word, tw) {
-                let (operands, _unhandled) =
-                    armv7::format_decode::decode_operands_from_format(
-                        row.format, word, addr, width,
-                    );
+                let (operands, _unhandled) = armv7::format_decode::decode_operands_from_format(
+                    row.format, word, addr, width,
+                );
                 let insn = armv7::sweep::ThumbDecodedInstruction {
                     address: addr,
                     word,
@@ -597,6 +595,7 @@ where
                     operands,
                     row: Some(row),
                     neon_row: None,
+                    it_condition: None,
                 };
                 return glass_arch_arm::arm_format::format_thumb_with_symbols(
                     &insn,
@@ -625,10 +624,7 @@ where
             row: Some(row),
             neon_row: None,
         };
-        return glass_arch_arm::arm_format::format_arm_with_symbols(
-            &insn,
-            symbol_for_address,
-        );
+        return glass_arch_arm::arm_format::format_arm_with_symbols(&insn, symbol_for_address);
     }
     format!(".word 0x{word:08x}")
 }
@@ -638,11 +634,9 @@ where
 /// stack pointers, then numeric W/X in ascending order. The
 /// dropdown shows a prefix-filtered, capped subset.
 const REGISTER_NAMES: &[&str] = &[
-    "wzr", "xzr", "wsp", "sp",
-    "w0", "w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9",
-    "w10", "w11", "w12", "w13", "w14", "w15", "w16", "w17", "w18", "w19",
-    "w20", "w21", "w22", "w23", "w24", "w25", "w26", "w27", "w28", "w29", "w30",
-    "x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9",
-    "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "x18", "x19",
-    "x20", "x21", "x22", "x23", "x24", "x25", "x26", "x27", "x28", "x29", "x30",
+    "wzr", "xzr", "wsp", "sp", "w0", "w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9", "w10",
+    "w11", "w12", "w13", "w14", "w15", "w16", "w17", "w18", "w19", "w20", "w21", "w22", "w23",
+    "w24", "w25", "w26", "w27", "w28", "w29", "w30", "x0", "x1", "x2", "x3", "x4", "x5", "x6",
+    "x7", "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "x18", "x19", "x20",
+    "x21", "x22", "x23", "x24", "x25", "x26", "x27", "x28", "x29", "x30",
 ];

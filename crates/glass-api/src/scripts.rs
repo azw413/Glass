@@ -135,7 +135,9 @@ fn list_inner(scope: Option<glass_db::BundleId>) -> Result<ScriptsResult> {
     if let Ok(rd) = std::fs::read_dir(&dir) {
         for entry in rd.flatten() {
             let path = entry.path();
-            let Some(name) = script_name_from_path(&path) else { continue };
+            let Some(name) = script_name_from_path(&path) else {
+                continue;
+            };
             let size = path.metadata().ok().map(|m| m.len());
             let meta = meta_map.get(&name).cloned().unwrap_or_default();
             let enabled = enabled_set.contains(&name);
@@ -181,8 +183,8 @@ fn list_inner(scope: Option<glass_db::BundleId>) -> Result<ScriptsResult> {
 pub fn read_script(name: &str) -> Result<ScriptReadResult> {
     let name = sanitize_name(name)?;
     let path = script_path(&name)?;
-    let body = std::fs::read_to_string(&path)
-        .with_context(|| format!("reading {}", path.display()))?;
+    let body =
+        std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
     let db = Database::open(false).context("opening glass-db (read-only)")?;
     let meta = db.script_meta(&name).unwrap_or_default();
     Ok(ScriptReadResult {
@@ -205,12 +207,10 @@ pub fn write_script(
 ) -> Result<ScriptWriteResult> {
     let name = sanitize_name(name)?;
     let dir = glass_db::scripts_dir().context("resolving scripts dir")?;
-    std::fs::create_dir_all(&dir)
-        .with_context(|| format!("creating {}", dir.display()))?;
+    std::fs::create_dir_all(&dir).with_context(|| format!("creating {}", dir.display()))?;
     let path = dir.join(format!("{name}.js"));
     let created = !path.exists();
-    std::fs::write(&path, body)
-        .with_context(|| format!("writing {}", path.display()))?;
+    std::fs::write(&path, body).with_context(|| format!("writing {}", path.display()))?;
 
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -246,10 +246,7 @@ pub fn delete_script(name: &str) -> Result<ScriptDeleteResult> {
         Ok(_) => true,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
         Err(e) => {
-            return Err(anyhow!(
-                "removing {}: {e}",
-                path.display(),
-            ));
+            return Err(anyhow!("removing {}: {e}", path.display(),));
         }
     };
     let db = Database::open(false).context("opening glass-db")?;
@@ -279,9 +276,7 @@ pub fn set_script_enabled(
     })
 }
 
-pub fn enabled_scripts(
-    bundle_path: impl AsRef<Path>,
-) -> Result<EnabledScriptsResult> {
+pub fn enabled_scripts(bundle_path: impl AsRef<Path>) -> Result<EnabledScriptsResult> {
     let path = bundle_path.as_ref();
     let bid = bundle_id_from_path(path)?;
     let db = Database::open(false).context("opening glass-db (read-only)")?;
@@ -336,8 +331,7 @@ fn script_name_from_path(path: &Path) -> Option<String> {
 /// Content-hash a bundle path the same way `glass open` does, so
 /// per-bundle keys round-trip with the GUI's state.
 fn bundle_id_from_path(path: &Path) -> Result<glass_db::BundleId> {
-    let bytes = std::fs::read(path)
-        .with_context(|| format!("reading {}", path.display()))?;
+    let bytes = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
     Ok(glass_db::BundleId::from_bytes(&bytes))
 }
 

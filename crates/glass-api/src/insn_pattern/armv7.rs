@@ -44,19 +44,13 @@
 //! - Bitmask register-list syntax (`{0b00010010}`).
 
 use anyhow::{anyhow, Context, Result};
-use mcforge::isa::armv7::arm::table_generated::{
-    ArmOpcodeGenerated, ARM_OPCODE_TABLE_GENERATED,
-};
+use mcforge::isa::armv7::arm::table_generated::{ArmOpcodeGenerated, ARM_OPCODE_TABLE_GENERATED};
 use mcforge::isa::armv7::operand::{DecodedOperand, Register, RegisterClass};
 use mcforge::isa::armv7::table::ThumbWidth;
-use mcforge::isa::armv7::table_generated::{
-    ThumbOpcodeGenerated, THUMB_OPCODE_TABLE_GENERATED,
-};
+use mcforge::isa::armv7::table_generated::{ThumbOpcodeGenerated, THUMB_OPCODE_TABLE_GENERATED};
 
+use super::shared::{looks_like_symbol, tokenize_operand_strings, try_parse_immediate};
 use crate::bin_search::Atom;
-use super::shared::{
-    looks_like_symbol, tokenize_operand_strings, try_parse_immediate,
-};
 
 /// Compile a single ARMv7 instruction at `address` to concrete
 /// bytes — 2 bytes for Thumb-1, 4 bytes for Thumb-2 / A32. Tries
@@ -394,14 +388,8 @@ fn try_row_arm(
     address: u64,
 ) -> Result<(u32, u32), String> {
     use mcforge::isa::armv7::arm::encode::encode_with_row;
-    let base = build_operands_for_row(
-        row.format,
-        tokens,
-        Some(cond_code),
-        Mode::Arm,
-        None,
-    )
-    .map_err(|e| format!("baseline build: {e}"))?;
+    let base = build_operands_for_row(row.format, tokens, Some(cond_code), Mode::Arm, None)
+        .map_err(|e| format!("baseline build: {e}"))?;
     let word_base = encode_with_row(row, &base, address).map_err(|e| format!("{e:?}"))?;
     if (word_base & row.mask) != row.opcode {
         return Err(format!(
@@ -650,7 +638,10 @@ impl OperandToken {
         }
     }
 
-    fn as_register_list_operand(&self, probe: Option<ProbeValue>) -> Result<DecodedOperand, String> {
+    fn as_register_list_operand(
+        &self,
+        probe: Option<ProbeValue>,
+    ) -> Result<DecodedOperand, String> {
         match self {
             OperandToken::RegList(m) => Ok(DecodedOperand::RegisterList(*m)),
             OperandToken::Wildcard(_) => {
@@ -819,7 +810,9 @@ fn parse_operand_token(
     // sees a clear error instead of a "no matching opcode" deep
     // in the encoder.
     if looks_like_aarch64_register(s) {
-        anyhow::bail!("operand {s:?} looks like an AArch64 register; ARMv7 uses r0..r15, sp, lr, pc");
+        anyhow::bail!(
+            "operand {s:?} looks like an AArch64 register; ARMv7 uses r0..r15, sp, lr, pc"
+        );
     }
     // Bare identifier → consult the symbol resolver if one is
     // provided. A successful lookup is treated as an absolute
@@ -833,9 +826,7 @@ fn parse_operand_token(
             }
             anyhow::bail!("unknown symbol {s:?}");
         }
-        anyhow::bail!(
-            "operand {s:?} looks like a symbol but no resolver was provided"
-        );
+        anyhow::bail!("operand {s:?} looks like a symbol but no resolver was provided");
     }
     if let Some(n) = try_parse_immediate(s) {
         return Ok(OperandToken::Imm(n));
@@ -914,8 +905,8 @@ fn parse_reg_list(inner: &str) -> Result<OperandToken> {
                 mask |= 1u16 << r;
             }
         } else {
-            let (_, idx) = try_parse_register(part)
-                .ok_or_else(|| anyhow!("bad reg in list: {part:?}"))?;
+            let (_, idx) =
+                try_parse_register(part).ok_or_else(|| anyhow!("bad reg in list: {part:?}"))?;
             mask |= 1u16 << idx;
         }
     }
@@ -937,19 +928,15 @@ fn parse_memory(s: &str) -> Result<OperandToken> {
     if parts.is_empty() || parts[0].is_empty() {
         anyhow::bail!("empty memory operand");
     }
-    let (class, idx) = try_parse_register(parts[0])
-        .ok_or_else(|| anyhow!("bad base register {:?}", parts[0]))?;
+    let (class, idx) =
+        try_parse_register(parts[0]).ok_or_else(|| anyhow!("bad base register {:?}", parts[0]))?;
     let base = Register { class, index: idx };
     let offset = if parts.len() == 1 {
         None
     } else if parts.len() == 2 {
-        Some(
-            try_parse_immediate(parts[1])
-                .ok_or_else(|| anyhow!("bad offset {:?}", parts[1]))?,
-        )
+        Some(try_parse_immediate(parts[1]).ok_or_else(|| anyhow!("bad offset {:?}", parts[1]))?)
     } else {
         anyhow::bail!("memory operand has too many components: {s:?}");
     };
     Ok(OperandToken::Memory(base, offset, ()))
 }
-

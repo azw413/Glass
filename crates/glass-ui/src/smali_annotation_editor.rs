@@ -47,9 +47,7 @@ impl Shell {
             let Some(class) = class else { return };
             match index {
                 Some(i) => match class.annotations.get(i) {
-                    Some(a) => crate::annotation_popover::AnnotationFrame::from_annotation(
-                        a, None,
-                    ),
+                    Some(a) => crate::annotation_popover::AnnotationFrame::from_annotation(a, None),
                     None => return,
                 },
                 None => crate::annotation_popover::AnnotationFrame::blank(None),
@@ -89,15 +87,14 @@ impl Shell {
                         .cloned()
                 });
             let Some(class) = class else { return };
-            let field = class.fields.iter().find(|f| {
-                f.name == field_name && f.signature.to_jni() == field_signature_jni
-            });
+            let field = class
+                .fields
+                .iter()
+                .find(|f| f.name == field_name && f.signature.to_jni() == field_signature_jni);
             let Some(field) = field else { return };
             match index {
                 Some(i) => match field.annotations.get(i) {
-                    Some(a) => crate::annotation_popover::AnnotationFrame::from_annotation(
-                        a, None,
-                    ),
+                    Some(a) => crate::annotation_popover::AnnotationFrame::from_annotation(a, None),
                     None => return,
                 },
                 None => crate::annotation_popover::AnnotationFrame::blank(None),
@@ -139,16 +136,14 @@ impl Shell {
                         .cloned()
                 });
             let Some(class) = class else { return };
-            let method = class.methods.iter().find(|m| {
-                m.name == method_name
-                    && m.signature.to_jni() == method_signature_jni
-            });
+            let method = class
+                .methods
+                .iter()
+                .find(|m| m.name == method_name && m.signature.to_jni() == method_signature_jni);
             let Some(method) = method else { return };
             match index {
                 Some(i) => match method.annotations.get(i) {
-                    Some(a) => crate::annotation_popover::AnnotationFrame::from_annotation(
-                        a, None,
-                    ),
+                    Some(a) => crate::annotation_popover::AnnotationFrame::from_annotation(a, None),
                     None => return,
                 },
                 None => crate::annotation_popover::AnnotationFrame::blank(None),
@@ -170,18 +165,18 @@ impl Shell {
     /// Push a SubAnnotation frame for `elements[elem_index]` on the
     /// top-most frame. Seeded from the snapshot already stored
     /// there; saving the child overwrites the snapshot.
-    pub(crate) fn push_sub_annotation_frame(
-        &mut self,
-        elem_index: usize,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(stack) = self.annotation_stack.as_mut() else { return };
-        let Some(top) = stack.frames.last() else { return };
-        let Some(elem) = top.elements.get(elem_index) else { return };
+    pub(crate) fn push_sub_annotation_frame(&mut self, elem_index: usize, cx: &mut Context<Self>) {
+        let Some(stack) = self.annotation_stack.as_mut() else {
+            return;
+        };
+        let Some(top) = stack.frames.last() else {
+            return;
+        };
+        let Some(elem) = top.elements.get(elem_index) else {
+            return;
+        };
         let snapshot = match &elem.value {
-            crate::annotation_popover::AnnotationValueDraft::SubAnnotation(s) => {
-                (**s).clone()
-            }
+            crate::annotation_popover::AnnotationValueDraft::SubAnnotation(s) => (**s).clone(),
             _ => return,
         };
         let frame = crate::annotation_popover::AnnotationFrame::from_annotation(
@@ -196,7 +191,9 @@ impl Shell {
     /// returns control to its parent. If it's the root, closes the
     /// whole editor without writing anything.
     pub(crate) fn cancel_annotation_frame(&mut self, cx: &mut Context<Self>) {
-        let Some(stack) = self.annotation_stack.as_mut() else { return };
+        let Some(stack) = self.annotation_stack.as_mut() else {
+            return;
+        };
         stack.frames.pop();
         if stack.frames.is_empty() {
             self.annotation_stack = None;
@@ -212,8 +209,12 @@ impl Shell {
     /// * Root frame — write the assembled `SmaliAnnotation` through
     ///   the stack's `root_target` into the bundle's smali edits.
     pub(crate) fn commit_annotation_frame(&mut self, cx: &mut Context<Self>) {
-        let Some(stack) = self.annotation_stack.as_mut() else { return };
-        let Some(top) = stack.frames.last() else { return };
+        let Some(stack) = self.annotation_stack.as_mut() else {
+            return;
+        };
+        let Some(top) = stack.frames.last() else {
+            return;
+        };
         if top.validate().is_err() {
             cx.notify();
             return;
@@ -223,14 +224,11 @@ impl Shell {
             let assembled = top.to_annotation();
             let parent_idx = top.parent_element_index;
             stack.frames.pop();
-            if let (Some(parent_frame), Some(elem_idx)) =
-                (stack.frames.last_mut(), parent_idx)
-            {
+            if let (Some(parent_frame), Some(elem_idx)) = (stack.frames.last_mut(), parent_idx) {
                 if let Some(elem) = parent_frame.elements.get_mut(elem_idx) {
-                    elem.value =
-                        crate::annotation_popover::AnnotationValueDraft::SubAnnotation(
-                            Box::new(assembled),
-                        );
+                    elem.value = crate::annotation_popover::AnnotationValueDraft::SubAnnotation(
+                        Box::new(assembled),
+                    );
                 }
             }
             cx.notify();
@@ -254,7 +252,11 @@ impl Shell {
     ) {
         use crate::annotation_popover::AnnotationTarget;
         match target {
-            AnnotationTarget::ClassAnnotation { artifact, class_jni, index } => {
+            AnnotationTarget::ClassAnnotation {
+                artifact,
+                class_jni,
+                index,
+            } => {
                 self.write_class_annotation(artifact, class_jni, index, annotation, cx);
             }
             AnnotationTarget::FieldAnnotation {
@@ -302,17 +304,15 @@ impl Shell {
         annotation: smali::types::SmaliAnnotation,
         cx: &mut Context<Self>,
     ) {
-        let Some(modified) = self.with_staged_class(&artifact, &class_jni, |class| {
-            match index {
-                Some(i) => {
-                    if i < class.annotations.len() {
-                        class.annotations[i] = annotation;
-                    } else {
-                        class.annotations.push(annotation);
-                    }
+        let Some(modified) = self.with_staged_class(&artifact, &class_jni, |class| match index {
+            Some(i) => {
+                if i < class.annotations.len() {
+                    class.annotations[i] = annotation;
+                } else {
+                    class.annotations.push(annotation);
                 }
-                None => class.annotations.push(annotation),
             }
+            None => class.annotations.push(annotation),
         }) else {
             return;
         };
@@ -330,9 +330,11 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let Some(modified) = self.with_staged_class(&artifact, &class_jni, |class| {
-            if let Some(field) = class.fields.iter_mut().find(|f| {
-                f.name == field_name && f.signature.to_jni() == field_signature_jni
-            }) {
+            if let Some(field) = class
+                .fields
+                .iter_mut()
+                .find(|f| f.name == field_name && f.signature.to_jni() == field_signature_jni)
+            {
                 match index {
                     Some(i) => {
                         if i < field.annotations.len() {
@@ -361,9 +363,11 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let Some(modified) = self.with_staged_class(&artifact, &class_jni, |class| {
-            if let Some(method) = class.methods.iter_mut().find(|m| {
-                m.name == method_name && m.signature.to_jni() == method_signature_jni
-            }) {
+            if let Some(method) = class
+                .methods
+                .iter_mut()
+                .find(|m| m.name == method_name && m.signature.to_jni() == method_signature_jni)
+            {
                 match index {
                     Some(i) => {
                         if i < method.annotations.len() {
@@ -434,8 +438,7 @@ impl Shell {
                     // viewport after the line cache is rebuilt —
                     // otherwise every Enter on the op editor yanks
                     // the user back to the top of the file.
-                    tab.pending_scroll_restore =
-                        Some(tab.scroll.logical_scroll_top());
+                    tab.pending_scroll_restore = Some(tab.scroll.logical_scroll_top());
                     tab.lines = None;
                 }
             }
@@ -475,9 +478,11 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let Some(modified) = self.with_staged_class(&artifact, &class_jni, |class| {
-            if let Some(field) = class.fields.iter_mut().find(|f| {
-                f.name == field_name && f.signature.to_jni() == field_signature_jni
-            }) {
+            if let Some(field) = class
+                .fields
+                .iter_mut()
+                .find(|f| f.name == field_name && f.signature.to_jni() == field_signature_jni)
+            {
                 if index < field.annotations.len() {
                     field.annotations.remove(index);
                 }
@@ -500,10 +505,11 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let Some(modified) = self.with_staged_class(&artifact, &class_jni, |class| {
-            if let Some(method) = class.methods.iter_mut().find(|m| {
-                m.name == method_name
-                    && m.signature.to_jni() == method_signature_jni
-            }) {
+            if let Some(method) = class
+                .methods
+                .iter_mut()
+                .find(|m| m.name == method_name && m.signature.to_jni() == method_signature_jni)
+            {
                 if index < method.annotations.len() {
                     method.annotations.remove(index);
                 }
@@ -523,7 +529,9 @@ impl Shell {
         artifact: &glass_db::ArtifactId,
         class_jni: &str,
     ) -> Vec<(String, String)> {
-        let Some(bundle) = self.bundle() else { return Vec::new() };
+        let Some(bundle) = self.bundle() else {
+            return Vec::new();
+        };
         let class = bundle
             .smali_edits
             .get(artifact, class_jni)
@@ -534,11 +542,18 @@ impl Shell {
                     .get(&(artifact.clone(), class_jni.to_string()))
                     .cloned()
             });
-        let Some(class) = class else { return Vec::new() };
+        let Some(class) = class else {
+            return Vec::new();
+        };
         class
             .annotations
             .iter()
-            .map(|a| (a.visibility.to_str().to_string(), a.annotation_type.to_jni()))
+            .map(|a| {
+                (
+                    a.visibility.to_str().to_string(),
+                    a.annotation_type.to_jni(),
+                )
+            })
             .collect()
     }
 
@@ -551,7 +566,9 @@ impl Shell {
         field_name: &str,
         field_signature_jni: &str,
     ) -> Vec<(String, String)> {
-        let Some(bundle) = self.bundle() else { return Vec::new() };
+        let Some(bundle) = self.bundle() else {
+            return Vec::new();
+        };
         let class = bundle
             .smali_edits
             .get(artifact, class_jni)
@@ -562,16 +579,25 @@ impl Shell {
                     .get(&(artifact.clone(), class_jni.to_string()))
                     .cloned()
             });
-        let Some(class) = class else { return Vec::new() };
-        let Some(field) = class.fields.iter().find(|f| {
-            f.name == field_name && f.signature.to_jni() == field_signature_jni
-        }) else {
+        let Some(class) = class else {
+            return Vec::new();
+        };
+        let Some(field) = class
+            .fields
+            .iter()
+            .find(|f| f.name == field_name && f.signature.to_jni() == field_signature_jni)
+        else {
             return Vec::new();
         };
         field
             .annotations
             .iter()
-            .map(|a| (a.visibility.to_str().to_string(), a.annotation_type.to_jni()))
+            .map(|a| {
+                (
+                    a.visibility.to_str().to_string(),
+                    a.annotation_type.to_jni(),
+                )
+            })
             .collect()
     }
 
@@ -584,7 +610,9 @@ impl Shell {
         method_name: &str,
         method_signature_jni: &str,
     ) -> Vec<(String, String)> {
-        let Some(bundle) = self.bundle() else { return Vec::new() };
+        let Some(bundle) = self.bundle() else {
+            return Vec::new();
+        };
         let class = bundle
             .smali_edits
             .get(artifact, class_jni)
@@ -595,16 +623,25 @@ impl Shell {
                     .get(&(artifact.clone(), class_jni.to_string()))
                     .cloned()
             });
-        let Some(class) = class else { return Vec::new() };
-        let Some(method) = class.methods.iter().find(|m| {
-            m.name == method_name && m.signature.to_jni() == method_signature_jni
-        }) else {
+        let Some(class) = class else {
+            return Vec::new();
+        };
+        let Some(method) = class
+            .methods
+            .iter()
+            .find(|m| m.name == method_name && m.signature.to_jni() == method_signature_jni)
+        else {
             return Vec::new();
         };
         method
             .annotations
             .iter()
-            .map(|a| (a.visibility.to_str().to_string(), a.annotation_type.to_jni()))
+            .map(|a| {
+                (
+                    a.visibility.to_str().to_string(),
+                    a.annotation_type.to_jni(),
+                )
+            })
             .collect()
     }
 }

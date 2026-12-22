@@ -235,11 +235,8 @@ fn open_ipa(path: &Path, label: String) -> Result<Bundle> {
         // Arm64Binary needs an explicit construction. For now we
         // re-open from the unsliced bytes — fat binaries handled
         // internally by Arm64Binary::from_bytes.
-        let binary = Arm64Binary::from_bytes(
-            std::path::PathBuf::from(&fw.archive_path),
-            fw.bytes,
-        )
-        .with_context(|| format!("parsing framework {}", fw.name))?;
+        let binary = Arm64Binary::from_bytes(std::path::PathBuf::from(&fw.archive_path), fw.bytes)
+            .with_context(|| format!("parsing framework {}", fw.name))?;
         artifacts.push(ParsedArtifact {
             id,
             label: fw.name,

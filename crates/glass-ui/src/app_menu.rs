@@ -15,10 +15,9 @@
 use gpui::{div, prelude::*, px, App, Context, MouseButton, SharedString};
 
 use crate::{
-    About, CloseFile, CloseWindow, NewWindow, OpenFile, OpenRecent0, OpenRecent1,
-    OpenRecent2, OpenRecent3, OpenRecent4, OpenRecent5, OpenRecent6, OpenRecent7,
-    OpenRecent8, OpenRecent9, Quit, Shell, Theme0, Theme1, Theme2, Theme3, Theme4,
-    Theme5, Theme6, Theme7, TogglePalette,
+    About, CloseFile, CloseWindow, NewWindow, OpenFile, OpenRecent0, OpenRecent1, OpenRecent2,
+    OpenRecent3, OpenRecent4, OpenRecent5, OpenRecent6, OpenRecent7, OpenRecent8, OpenRecent9,
+    Quit, Shell, Theme0, Theme1, Theme2, Theme3, Theme4, Theme5, Theme6, Theme7, TogglePalette,
 };
 
 /// Which top-level menu is open. Mirrors the macOS menu set.
@@ -30,8 +29,11 @@ pub(crate) enum AppMenu {
 }
 
 /// Top-level menus in bar order, with their button labels.
-const TOP: [(AppMenu, &str); 3] =
-    [(AppMenu::App, "Glass"), (AppMenu::File, "File"), (AppMenu::View, "View")];
+const TOP: [(AppMenu, &str); 3] = [
+    (AppMenu::App, "Glass"),
+    (AppMenu::File, "File"),
+    (AppMenu::View, "View"),
+];
 
 /// Mirror of `app::RECENT_SLOTS` / `THEME_SLOTS` — kept local so the
 /// menu bar doesn't reach into `app`'s private consts.
@@ -222,8 +224,11 @@ pub(crate) fn render_menu_bar(
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, _ev, _w, cx| {
-                    this.app_menu_open =
-                        if this.app_menu_open == Some(id) { None } else { Some(id) };
+                    this.app_menu_open = if this.app_menu_open == Some(id) {
+                        None
+                    } else {
+                        Some(id)
+                    };
                     cx.notify();
                 }),
             );
@@ -290,21 +295,18 @@ pub(crate) fn render_dropdown(
     for (index, row) in rows.into_iter().enumerate() {
         match row {
             Row::Separator => {
-                panel_el = panel_el.child(
-                    div().my_1().h(px(1.)).bg(border),
-                );
+                panel_el = panel_el.child(div().my_1().h(px(1.)).bg(border));
             }
             Row::Heading(text) => {
-                panel_el = panel_el.child(
-                    div()
-                        .px_3()
-                        .py_1()
-                        .text_xs()
-                        .text_color(dim)
-                        .child(text),
-                );
+                panel_el =
+                    panel_el.child(div().px_3().py_1().text_xs().text_color(dim).child(text));
             }
-            Row::Item { label, action, checked, enabled } => {
+            Row::Item {
+                label,
+                action,
+                checked,
+                enabled,
+            } => {
                 // `.id()` turns `Div` into `Stateful<Div>`, so build a
                 // common base and collapse both branches to AnyElement.
                 let base = div()
@@ -314,12 +316,11 @@ pub(crate) fn render_dropdown(
                     .flex_row()
                     .items_center()
                     .gap_2()
-                    .child(
-                        div()
-                            .w(px(10.))
-                            .text_color(accent)
-                            .child(if checked { "●" } else { "" }),
-                    )
+                    .child(div().w(px(10.)).text_color(accent).child(if checked {
+                        "●"
+                    } else {
+                        ""
+                    }))
                     .child(label);
                 let item: gpui::AnyElement = if enabled {
                     base.id(("app-menu-item", index))

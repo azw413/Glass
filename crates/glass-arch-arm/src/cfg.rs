@@ -151,20 +151,12 @@ pub fn build_function_cfg(
     }
 
     // Locate the text section containing `entry_addr`.
-    let text_sec = container
-        .sections
-        .iter()
-        .find(|s| {
-            matches!(s.kind, SectionKind::Text)
-                && entry_addr >= s.address
-                && entry_addr < s.address.saturating_add(s.size)
-        })?;
-    build_function_cfg_from_bytes(
-        text_sec.address,
-        &text_sec.bytes,
-        symbols,
-        entry_addr,
-    )
+    let text_sec = container.sections.iter().find(|s| {
+        matches!(s.kind, SectionKind::Text)
+            && entry_addr >= s.address
+            && entry_addr < s.address.saturating_add(s.size)
+    })?;
+    build_function_cfg_from_bytes(text_sec.address, &text_sec.bytes, symbols, entry_addr)
 }
 
 /// x86/x86_64-specific CFG construction. Linear-sweeps the function's
@@ -200,7 +192,10 @@ fn build_function_cfg_x86(
             .filter(|s| s.address > entry_addr)
             .map(|s| s.address)
             .min();
-        from_sym.or(from_next).unwrap_or(section_end).min(section_end)
+        from_sym
+            .or(from_next)
+            .unwrap_or(section_end)
+            .min(section_end)
     };
     if end_addr <= entry_addr {
         return None;
@@ -350,7 +345,7 @@ pub fn build_function_cfg_from_bytes(
     // arm64 function entries are always 4-byte aligned. Reject misaligned
     // entries early so callers (notably random-scan probes) don't get
     // garbage decoded.
-    if entry_addr % 4 != 0 {
+    if !entry_addr.is_multiple_of(4) {
         return None;
     }
     if entry_addr < section_base {
@@ -399,11 +394,10 @@ pub fn build_function_cfg_from_bytes(
     let func_bytes = &text_sec_bytes[bytes_offset..bytes_offset + bytes_len];
     let mut decoded: Vec<(u64, [u8; 4], Option<DecodedInstruction>)> =
         Vec::with_capacity(bytes_len / 4);
-    for (i, chunk) in func_bytes.chunks_exact(4).enumerate() {
+    for (i, chunk) in func_bytes.as_chunks::<4>().0.iter().enumerate() {
         let addr = entry_addr + (i as u64) * 4;
-        let word = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
-        let bytes = [chunk[0], chunk[1], chunk[2], chunk[3]];
-        decoded.push((addr, bytes, decode_instruction(addr, word).ok()));
+        let word = u32::from_le_bytes(*chunk);
+        decoded.push((addr, *chunk, decode_instruction(addr, word).ok()));
     }
     if decoded.is_empty() {
         return None;
@@ -440,7 +434,9 @@ pub fn build_function_cfg_from_bytes(
         if !is_direct_branch {
             continue;
         }
-        let Some(target) = format::primary_address_operand(insn) else { continue };
+        let Some(target) = format::primary_address_operand(insn) else {
+            continue;
+        };
         if target >= entry_addr && target < end_addr {
             boundaries.insert(target);
         }
@@ -652,10 +648,7 @@ pub fn build_function_cfg_from_bytes(
 /// World units: rank height is 1.0, intra-rank stride is 1.0. The
 /// renderer scales these into pixels via the camera so the same
 /// layout works at every zoom.
-fn compute_layered_layout(
-    blocks: &[BasicBlock],
-    edges: &[BlockEdge],
-) -> Vec<BlockLayout> {
+fn compute_layered_layout(blocks: &[BasicBlock], edges: &[BlockEdge]) -> Vec<BlockLayout> {
     if blocks.is_empty() {
         return Vec::new();
     }
@@ -795,8 +788,7 @@ fn compute_layered_layout(
                     .map(|&b| (avg_position(&preds[b.0], &pos), b))
                     .collect();
                 keyed.sort_by(|a, b| {
-                    a.0
-                        .partial_cmp(&b.0)
+                    a.0.partial_cmp(&b.0)
                         .unwrap_or(std::cmp::Ordering::Equal)
                         .then_with(|| a.1 .0.cmp(&b.1 .0))
                 });
@@ -818,8 +810,7 @@ fn compute_layered_layout(
                     .map(|&b| (avg_position(&succs[b.0], &pos), b))
                     .collect();
                 keyed.sort_by(|a, b| {
-                    a.0
-                        .partial_cmp(&b.0)
+                    a.0.partial_cmp(&b.0)
                         .unwrap_or(std::cmp::Ordering::Equal)
                         .then_with(|| a.1 .0.cmp(&b.1 .0))
                 });
@@ -884,9 +875,7 @@ fn compute_layered_layout(
             // sorted) by sorting prefs by current ordering position
             // instead of by preferred x — then we enforce non-
             // overlap left-to-right.
-            prefs.sort_by_key(|(_, b)| {
-                ids.iter().position(|&x| x == *b).unwrap_or(0)
-            });
+            prefs.sort_by_key(|(_, b)| ids.iter().position(|&x| x == *b).unwrap_or(0));
             // Enforce monotonic non-decreasing x with at least
             // MIN_GAP between centres.
             for i in 1..prefs.len() {
@@ -918,16 +907,13 @@ fn compute_layered_layout(
                     } else if s.is_empty() {
                         block_x[b.0]
                     } else {
-                        let avg: f32 =
-                            s.iter().map(|b| block_x[b.0]).sum::<f32>() / s.len() as f32;
+                        let avg: f32 = s.iter().map(|b| block_x[b.0]).sum::<f32>() / s.len() as f32;
                         (avg + block_x[b.0]) / 2.
                     };
                     (x, b)
                 })
                 .collect();
-            prefs.sort_by_key(|(_, b)| {
-                ids.iter().position(|&x| x == *b).unwrap_or(0)
-            });
+            prefs.sort_by_key(|(_, b)| ids.iter().position(|&x| x == *b).unwrap_or(0));
             for i in 1..prefs.len() {
                 if prefs[i].0 < prefs[i - 1].0 + MIN_GAP {
                     prefs[i].0 = prefs[i - 1].0 + MIN_GAP;
@@ -1013,8 +999,7 @@ fn compute_layered_layout(
         // crossing-minimising order; the relaxation only refines
         // positions, never permutes them.
         for ids in by_rank.values() {
-            let mut ordered: Vec<(f32, BlockId)> =
-                ids.iter().map(|&b| (new_x[b.0], b)).collect();
+            let mut ordered: Vec<(f32, BlockId)> = ids.iter().map(|&b| (new_x[b.0], b)).collect();
             // `ids` is already in the barycenter-chosen left-to-
             // right order, so iterate it directly.
             for i in 1..ordered.len() {

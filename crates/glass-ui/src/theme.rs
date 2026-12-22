@@ -30,7 +30,7 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
-use gpui::{Hsla, Rgba, rgb, rgba};
+use gpui::{rgb, rgba, Hsla, Rgba};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 // ---------------------------------------------------------------------------
@@ -101,10 +101,13 @@ impl<'de> Deserialize<'de> for ThemeColor {
         use serde::de::Error;
         let v = serde_json::Value::deserialize(de)?;
         match v {
-            serde_json::Value::String(s) => parse_hex_string(&s).map(ThemeColor)
+            serde_json::Value::String(s) => parse_hex_string(&s)
+                .map(ThemeColor)
                 .ok_or_else(|| D::Error::custom(format!("bad colour {s:?}"))),
             serde_json::Value::Number(n) => {
-                let u = n.as_u64().ok_or_else(|| D::Error::custom("colour: non-u64 number"))?;
+                let u = n
+                    .as_u64()
+                    .ok_or_else(|| D::Error::custom("colour: non-u64 number"))?;
                 if u > 0xffff_ffff {
                     return Err(D::Error::custom("colour: out of u32 range"));
                 }
@@ -122,7 +125,10 @@ impl<'de> Deserialize<'de> for ThemeColor {
 
 fn parse_hex_string(s: &str) -> Option<Rgba> {
     let s = s.trim();
-    let s = s.strip_prefix('#').or_else(|| s.strip_prefix("0x")).unwrap_or(s);
+    let s = s
+        .strip_prefix('#')
+        .or_else(|| s.strip_prefix("0x"))
+        .unwrap_or(s);
     match s.len() {
         6 => {
             let v = u32::from_str_radix(s, 16).ok()?;
@@ -648,7 +654,9 @@ fn decide_seed_action(path: &std::path::Path, seed: &SeedTheme) -> SeedAction {
 }
 
 fn load_user_themes(dir: &std::path::Path, out: &mut Vec<Theme>) {
-    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
     for entry in entries.flatten() {
         let path = entry.path();
         if path.extension().and_then(|s| s.to_str()) != Some("json") {
@@ -716,7 +724,12 @@ impl Theme {
         // 0 or any other near-grey gets a recognisable mid-grey so
         // it's distinguishable from a coloured slot at small sizes.
         if max - min < 0.008 {
-            return Rgba { r: 0.45, g: 0.45, b: 0.50, a: 1.0 };
+            return Rgba {
+                r: 0.45,
+                g: 0.45,
+                b: 0.50,
+                a: 1.0,
+            };
         }
         // Step 1: scale so the brightest channel hits ~0x80. This
         // alone preserves the hue exactly.
@@ -757,9 +770,13 @@ mod tests {
         // alongside the docs.
         for fname in ["glass-dark.json", "sepia.json", "deep-blue.json"] {
             let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("..").join("..").join("docs").join("themes").join(fname);
-            let bytes = std::fs::read(&path)
-                .unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+                .join("..")
+                .join("..")
+                .join("docs")
+                .join("themes")
+                .join(fname);
+            let bytes =
+                std::fs::read(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
             let t: Theme = serde_json::from_slice(&bytes)
                 .unwrap_or_else(|e| panic!("parse {}: {e}", path.display()));
             assert!(!t.name.is_empty());
@@ -790,7 +807,8 @@ mod tests {
         let dir = tmp.path().join("Themes");
         assert!(!dir.exists());
         super::seed_themes_dir_if_missing(&dir);
-        let names: Vec<_> = std::fs::read_dir(&dir).unwrap()
+        let names: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
             .filter_map(|e| e.ok())
             .map(|e| e.file_name().to_string_lossy().into_owned())
             .collect();
@@ -827,8 +845,7 @@ mod tests {
         std::fs::write(&path, stale).unwrap();
         let stale_hash: &'static str =
             Box::leak(blake3::hash(stale).to_hex().to_string().into_boxed_str());
-        let priors: &'static [&'static str] =
-            Box::leak(vec![stale_hash].into_boxed_slice());
+        let priors: &'static [&'static str] = Box::leak(vec![stale_hash].into_boxed_slice());
         let dyn_seed = super::SeedTheme {
             name: "glass-dark.json",
             body: "{ \"name\": \"Glass Dark v1\" }",
@@ -862,12 +879,17 @@ mod tests {
             // that dominates in the raw tint — otherwise we've changed
             // the colour.
             let dominant = |c: Rgba| -> u8 {
-                if c.r >= c.g && c.r >= c.b { 0 }
-                else if c.g >= c.b { 1 }
-                else { 2 }
+                if c.r >= c.g && c.r >= c.b {
+                    0
+                } else if c.g >= c.b {
+                    1
+                } else {
+                    2
+                }
             };
             assert_eq!(
-                dominant(raw), dominant(preview),
+                dominant(raw),
+                dominant(preview),
                 "slot {slot}: dominant channel changed; raw={raw:?} preview={preview:?}"
             );
         }
@@ -885,7 +907,8 @@ mod tests {
             for j in (i + 1)..previews.len() {
                 let a = previews[i];
                 let b = previews[j];
-                let max_diff = (a.r - b.r).abs()
+                let max_diff = (a.r - b.r)
+                    .abs()
                     .max((a.g - b.g).abs())
                     .max((a.b - b.b).abs());
                 assert!(

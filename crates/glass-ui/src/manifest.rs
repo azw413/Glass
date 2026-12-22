@@ -41,8 +41,12 @@ fn flatten_element(
     depth: usize,
     rows: &mut Vec<ManifestRow>,
 ) {
-    let mk =
-        |text: String, kind: ChunkKind| Chunk { text, kind, target: None, target_text: None };
+    let mk = |text: String, kind: ChunkKind| Chunk {
+        text,
+        kind,
+        target: None,
+        target_text: None,
+    };
 
     let tag = qualified_tag(elem);
     let self_closing = elem.children.is_empty() && elem.text.is_none();
@@ -50,39 +54,72 @@ fn flatten_element(
     if elem.attributes.is_empty() {
         let mut chunks = vec![mk("<".to_string(), ChunkKind::Punct)];
         chunks.push(mk(tag.clone(), ChunkKind::Directive));
-        chunks.push(mk(if self_closing { "/>".to_string() } else { ">".to_string() }, ChunkKind::Punct));
-        rows.push(ManifestRow { depth, chunks: Arc::new(chunks) });
+        chunks.push(mk(
+            if self_closing {
+                "/>".to_string()
+            } else {
+                ">".to_string()
+            },
+            ChunkKind::Punct,
+        ));
+        rows.push(ManifestRow {
+            depth,
+            chunks: Arc::new(chunks),
+        });
     } else if elem.attributes.len() == 1 {
         let mut chunks = vec![mk("<".to_string(), ChunkKind::Punct)];
         chunks.push(mk(tag.clone(), ChunkKind::Directive));
         chunks.push(mk(" ".to_string(), ChunkKind::Plain));
         push_attribute(&elem.attributes[0], &mut chunks);
-        chunks.push(mk(if self_closing { "/>".to_string() } else { ">".to_string() }, ChunkKind::Punct));
-        rows.push(ManifestRow { depth, chunks: Arc::new(chunks) });
+        chunks.push(mk(
+            if self_closing {
+                "/>".to_string()
+            } else {
+                ">".to_string()
+            },
+            ChunkKind::Punct,
+        ));
+        rows.push(ManifestRow {
+            depth,
+            chunks: Arc::new(chunks),
+        });
     } else {
         let mut first = vec![mk("<".to_string(), ChunkKind::Punct)];
         first.push(mk(tag.clone(), ChunkKind::Directive));
         first.push(mk(" ".to_string(), ChunkKind::Plain));
         push_attribute(&elem.attributes[0], &mut first);
-        rows.push(ManifestRow { depth, chunks: Arc::new(first) });
+        rows.push(ManifestRow {
+            depth,
+            chunks: Arc::new(first),
+        });
         for (i, attr) in elem.attributes.iter().enumerate().skip(1) {
             let last = i == elem.attributes.len() - 1;
             let mut chunks = Vec::new();
             push_attribute(attr, &mut chunks);
             if last {
                 chunks.push(mk(
-                    if self_closing { "/>".to_string() } else { ">".to_string() },
+                    if self_closing {
+                        "/>".to_string()
+                    } else {
+                        ">".to_string()
+                    },
                     ChunkKind::Punct,
                 ));
             }
-            rows.push(ManifestRow { depth: depth + 1, chunks: Arc::new(chunks) });
+            rows.push(ManifestRow {
+                depth: depth + 1,
+                chunks: Arc::new(chunks),
+            });
         }
     }
 
     if let Some(text) = elem.text.as_deref() {
         if !text.trim().is_empty() {
             let chunks = vec![mk(text.to_string(), ChunkKind::String)];
-            rows.push(ManifestRow { depth: depth + 1, chunks: Arc::new(chunks) });
+            rows.push(ManifestRow {
+                depth: depth + 1,
+                chunks: Arc::new(chunks),
+            });
         }
     }
 
@@ -93,7 +130,10 @@ fn flatten_element(
         let mut chunks = vec![mk("</".to_string(), ChunkKind::Punct)];
         chunks.push(mk(tag, ChunkKind::Directive));
         chunks.push(mk(">".to_string(), ChunkKind::Punct));
-        rows.push(ManifestRow { depth, chunks: Arc::new(chunks) });
+        rows.push(ManifestRow {
+            depth,
+            chunks: Arc::new(chunks),
+        });
     }
 }
 
@@ -104,14 +144,15 @@ fn qualified_tag(elem: &smali::android::binary_xml::ManifestElement) -> String {
     }
 }
 
-fn push_attribute(
-    attr: &smali::android::binary_xml::ManifestAttribute,
-    chunks: &mut Vec<Chunk>,
-) {
+fn push_attribute(attr: &smali::android::binary_xml::ManifestAttribute, chunks: &mut Vec<Chunk>) {
     use smali::android::binary_xml::ManifestValue;
 
-    let mk =
-        |text: String, kind: ChunkKind| Chunk { text, kind, target: None, target_text: None };
+    let mk = |text: String, kind: ChunkKind| Chunk {
+        text,
+        kind,
+        target: None,
+        target_text: None,
+    };
 
     let name = match attr.namespace_prefix.as_deref() {
         Some(prefix) if !prefix.is_empty() => format!("{prefix}:{}", attr.name),
@@ -189,11 +230,7 @@ pub fn flatten_info_plist(info: &glass_mobile::InfoPlist) -> Vec<ManifestRow> {
     rows
 }
 
-fn flatten_plist_value(
-    value: &plist::Value,
-    depth: usize,
-    rows: &mut Vec<ManifestRow>,
-) {
+fn flatten_plist_value(value: &plist::Value, depth: usize, rows: &mut Vec<ManifestRow>) {
     let mk = |text: String, kind: ChunkKind| Chunk {
         text,
         kind,
@@ -274,7 +311,10 @@ fn flatten_plist_value(
                 depth,
                 chunks: Arc::new(vec![
                     mk("<".into(), ChunkKind::Punct),
-                    mk(if *b { "true" } else { "false" }.into(), ChunkKind::Directive),
+                    mk(
+                        if *b { "true" } else { "false" }.into(),
+                        ChunkKind::Directive,
+                    ),
                     mk("/>".into(), ChunkKind::Punct),
                 ]),
             });

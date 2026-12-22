@@ -42,9 +42,7 @@ impl IDeviceBackend {
             .thread_name("glass-device-ios")
             .build()
             .map_err(|e| {
-                DeviceError::IosBackendUnavailable(format!(
-                    "tokio runtime init failed: {e}"
-                ))
+                DeviceError::IosBackendUnavailable(format!("tokio runtime init failed: {e}"))
             })?;
         let usbmuxd_reachable = rt.block_on(probe_usbmuxd());
         Ok(Self {
@@ -86,8 +84,7 @@ async fn list_inner() -> anyhow::Result<Vec<DeviceInfo>> {
     let mut conn = UsbmuxdConnection::default().await?;
     let devs = conn.get_devices().await?;
     // Resolve once; passed to every per-device provider below.
-    let addr = UsbmuxdAddr::from_env_var()
-        .map_err(|e| anyhow::anyhow!("usbmuxd addr: {e}"))?;
+    let addr = UsbmuxdAddr::from_env_var().map_err(|e| anyhow::anyhow!("usbmuxd addr: {e}"))?;
     let mut out = Vec::with_capacity(devs.len());
     for d in devs {
         let mut info = DeviceInfo {
@@ -105,19 +102,17 @@ async fn list_inner() -> anyhow::Result<Vec<DeviceInfo>> {
         match LockdownClient::connect(&provider).await {
             Ok(mut lock) => {
                 info.state = AuthState::Authorised;
-                info.model = read_lockdown_string(&mut lock, "DeviceClass").await
+                info.model = read_lockdown_string(&mut lock, "DeviceClass")
+                    .await
                     .or(read_lockdown_string(&mut lock, "ProductType").await);
                 // Prefer the user-set DeviceName ("Andrew's
                 // iPhone") for the chip label. Fall back to
                 // ProductType ("iPhone15,3") which is at least
                 // self-explanatory.
-                if let Some(name) =
-                    read_lockdown_string(&mut lock, "DeviceName").await
-                {
+                if let Some(name) = read_lockdown_string(&mut lock, "DeviceName").await {
                     info.model = Some(name);
                 }
-                info.os_version =
-                    read_lockdown_string(&mut lock, "ProductVersion").await;
+                info.os_version = read_lockdown_string(&mut lock, "ProductVersion").await;
             }
             Err(e) => {
                 tracing::debug!(udid = %d.udid, ?e, "glass-device: lockdown handshake failed; treating as Unauthorised");

@@ -104,10 +104,10 @@ fn parse_byte_mask(tok: &str) -> Result<Atom> {
     }
     let hi = tok.as_bytes()[0];
     let lo = tok.as_bytes()[1];
-    let (hi_mask, hi_val) = nibble_spec(hi)
-        .with_context(|| format!("bad high nibble in {tok:?}"))?;
-    let (lo_mask, lo_val) = nibble_spec(lo)
-        .with_context(|| format!("bad low nibble in {tok:?}"))?;
+    let (hi_mask, hi_val) =
+        nibble_spec(hi).with_context(|| format!("bad high nibble in {tok:?}"))?;
+    let (lo_mask, lo_val) =
+        nibble_spec(lo).with_context(|| format!("bad low nibble in {tok:?}"))?;
     Ok(Atom::Mask {
         mask: (hi_mask << 4) | lo_mask,
         value: (hi_val << 4) | lo_val,
@@ -126,7 +126,10 @@ fn nibble_spec(b: u8) -> Result<(u8, u8)> {
 
 fn parse_gap(rest: &str) -> Result<Atom> {
     if rest.is_empty() {
-        return Ok(Atom::Gap { min: 0, max: DEFAULT_GAP_MAX });
+        return Ok(Atom::Gap {
+            min: 0,
+            max: DEFAULT_GAP_MAX,
+        });
     }
     let inner = rest
         .strip_prefix('(')
@@ -138,12 +141,14 @@ fn parse_gap(rest: &str) -> Result<Atom> {
     let min: u32 = if lo_s.is_empty() {
         0
     } else {
-        lo_s.parse().with_context(|| format!("bad gap min `{lo_s}`"))?
+        lo_s.parse()
+            .with_context(|| format!("bad gap min `{lo_s}`"))?
     };
     let max: u32 = if hi_s.is_empty() {
         DEFAULT_GAP_MAX
     } else {
-        hi_s.parse().with_context(|| format!("bad gap max `{hi_s}`"))?
+        hi_s.parse()
+            .with_context(|| format!("bad gap max `{hi_s}`"))?
     };
     if max < min {
         anyhow::bail!("gap range `{min}..{max}` has max < min");
@@ -172,9 +177,7 @@ fn matches_at(atoms: &[Atom], bytes: &[u8]) -> Option<usize> {
             }
             Some((Atom::Gap { min, max }, rest)) => {
                 let lo = pos.saturating_add(*min as usize);
-                let hi = pos
-                    .saturating_add(*max as usize)
-                    .min(bytes.len());
+                let hi = pos.saturating_add(*max as usize).min(bytes.len());
                 if lo > bytes.len() {
                     return None;
                 }
@@ -236,9 +239,7 @@ impl Bundle {
         let art = self
             .artifacts
             .iter()
-            .find(|a| {
-                a.label == artifact_ref || a.id.to_string().starts_with(artifact_ref)
-            })
+            .find(|a| a.label == artifact_ref || a.id.to_string().starts_with(artifact_ref))
             .with_context(|| format!("no artifact matches {artifact_ref:?}"))?;
         let atoms = parse_pattern(pattern)?;
         let container = &art.binary.container;
@@ -369,7 +370,7 @@ fn build_preview_x86(
 }
 
 fn build_preview_aarch64(addr: u64, bytes: &[u8]) -> Option<String> {
-    if addr % 4 != 0 || bytes.len() < 4 {
+    if !addr.is_multiple_of(4) || bytes.len() < 4 {
         return None;
     }
     let mut parts: Vec<String> = Vec::new();
@@ -378,12 +379,7 @@ fn build_preview_aarch64(addr: u64, bytes: &[u8]) -> Option<String> {
         if off + 4 > bytes.len() {
             break;
         }
-        let word = u32::from_le_bytes([
-            bytes[off],
-            bytes[off + 1],
-            bytes[off + 2],
-            bytes[off + 3],
-        ]);
+        let word = u32::from_le_bytes([bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]]);
         let formatted = match aarch64::decode_instruction(addr + off as u64, word) {
             Ok(insn) => glass_arch_arm::DecodedInsn::from(insn).format_text(),
             Err(_) => format!(".word 0x{word:08x}"),
@@ -411,13 +407,16 @@ fn build_preview_armv7(addr: u64, bytes: &[u8]) -> Option<String> {
         if thumb {
             let (word, width) = armv7::read_instruction(bytes, cursor).ok()?;
             use armv7::table::ThumbWidth;
-            let tw = if width == 4 { ThumbWidth::Word } else { ThumbWidth::Halfword };
+            let tw = if width == 4 {
+                ThumbWidth::Word
+            } else {
+                ThumbWidth::Halfword
+            };
             // Use the upstream table matcher to get a decoded row,
             // then project to a DecodedInsn for unified formatting.
             let row = armv7::table_generated::match_generated(word, tw)?;
-            let (operands, _unhandled) = armv7::format_decode::decode_operands_from_format(
-                row.format, word, here, width,
-            );
+            let (operands, _unhandled) =
+                armv7::format_decode::decode_operands_from_format(row.format, word, here, width);
             let insn = armv7::sweep::ThumbDecodedInstruction {
                 address: here,
                 word,
@@ -426,6 +425,7 @@ fn build_preview_armv7(addr: u64, bytes: &[u8]) -> Option<String> {
                 operands,
                 row: Some(row),
                 neon_row: None,
+                it_condition: None,
             };
             parts.push(glass_arch_arm::DecodedInsn::Thumb(insn).format_text());
             cursor += width;
@@ -441,9 +441,8 @@ fn build_preview_armv7(addr: u64, bytes: &[u8]) -> Option<String> {
                 bytes[cursor + 3],
             ]);
             let row = armv7::arm::table_generated::match_generated(word)?;
-            let (operands, _unhandled) = armv7::arm::format_decode::decode_operands_from_format(
-                row.format, word, here,
-            );
+            let (operands, _unhandled) =
+                armv7::arm::format_decode::decode_operands_from_format(row.format, word, here);
             let insn = armv7::arm::sweep::ArmDecodedInstruction {
                 address: here,
                 word,
@@ -473,7 +472,13 @@ mod tests {
     #[test]
     fn parse_byte_literal() {
         let a = parse_pattern("c0").unwrap();
-        assert_eq!(a, vec![Atom::Mask { mask: 0xff, value: 0xc0 }]);
+        assert_eq!(
+            a,
+            vec![Atom::Mask {
+                mask: 0xff,
+                value: 0xc0
+            }]
+        );
     }
 
     #[test]
@@ -481,9 +486,18 @@ mod tests {
         assert_eq!(
             parse_pattern("e? ?f ??").unwrap(),
             vec![
-                Atom::Mask { mask: 0xf0, value: 0xe0 },
-                Atom::Mask { mask: 0x0f, value: 0x0f },
-                Atom::Mask { mask: 0x00, value: 0x00 },
+                Atom::Mask {
+                    mask: 0xf0,
+                    value: 0xe0
+                },
+                Atom::Mask {
+                    mask: 0x0f,
+                    value: 0x0f
+                },
+                Atom::Mask {
+                    mask: 0x00,
+                    value: 0x00
+                },
             ]
         );
     }
@@ -492,7 +506,10 @@ mod tests {
     fn parse_gap_default_and_bounded() {
         assert_eq!(
             parse_pattern("c0 * c0").unwrap()[1],
-            Atom::Gap { min: 0, max: DEFAULT_GAP_MAX }
+            Atom::Gap {
+                min: 0,
+                max: DEFAULT_GAP_MAX
+            }
         );
         assert_eq!(
             parse_pattern("c0 *(2..16) c0").unwrap()[1],
@@ -500,7 +517,10 @@ mod tests {
         );
         assert_eq!(
             parse_pattern("c0 *(4..) c0").unwrap()[1],
-            Atom::Gap { min: 4, max: DEFAULT_GAP_MAX }
+            Atom::Gap {
+                min: 4,
+                max: DEFAULT_GAP_MAX
+            }
         );
     }
 

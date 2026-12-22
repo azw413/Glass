@@ -55,9 +55,7 @@ impl Shell {
                         .keys()
                         .next()
                         .map(|(aid, _)| aid.clone())
-                        .or_else(|| {
-                            b.data_sections.keys().next().map(|(aid, _)| aid.clone())
-                        })
+                        .or_else(|| b.data_sections.keys().next().map(|(aid, _)| aid.clone()))
                 });
             }
             // Pull keyboard focus onto our root so typing reaches the
@@ -186,8 +184,7 @@ impl Shell {
             return;
         }
         let max = self.palette_asm_candidates.len() - 1;
-        let next =
-            (self.palette_asm_selected as i32 + delta).clamp(0, max as i32) as usize;
+        let next = (self.palette_asm_selected as i32 + delta).clamp(0, max as i32) as usize;
         if next != self.palette_asm_selected {
             self.palette_asm_selected = next;
             cx.notify();
@@ -235,19 +232,15 @@ impl Shell {
     /// transitions to Ready. Stops once the scope is gone, closed,
     /// or the index is done.
     fn spawn_xref_scope_poller(&self, cx: &mut Context<Self>) {
-        cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor()
-                    .timer(Duration::from_millis(120))
-                    .await;
-                let stop = this
-                    .update(cx, |shell, cx| {
-                        shell.refresh_xref_scope_if_pending(cx)
-                    })
-                    .unwrap_or(true);
-                if stop {
-                    return;
-                }
+        cx.spawn(async move |this, cx| loop {
+            cx.background_executor()
+                .timer(Duration::from_millis(120))
+                .await;
+            let stop = this
+                .update(cx, |shell, cx| shell.refresh_xref_scope_if_pending(cx))
+                .unwrap_or(true);
+            if stop {
+                return;
             }
         })
         .detach();
@@ -257,15 +250,14 @@ impl Shell {
     /// index, peek at the underlying state and rebuild entries when
     /// the index has become Ready. Returns true when the poller
     /// should stop.
-    pub(crate) fn refresh_xref_scope_if_pending(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) -> bool {
+    pub(crate) fn refresh_xref_scope_if_pending(&mut self, cx: &mut Context<Self>) -> bool {
         use crate::xref::{PaletteScopeSource, XrefIndexState};
         if !self.palette_open {
             return true;
         }
-        let Some(scope) = self.palette_scope.as_ref() else { return true };
+        let Some(scope) = self.palette_scope.as_ref() else {
+            return true;
+        };
         if scope.progress.is_none() {
             return true;
         }
@@ -281,21 +273,22 @@ impl Shell {
         // _) on transition to Ready, (None, false) while still
         // building, (None, true) on Failed.
         let (new_entries, failed) = match source {
-            PaletteScopeSource::NativeXrefs { artifact, target_addr } => {
-                match bundle.xrefs.native.read().clone() {
-                    XrefIndexState::Ready(idx) => (
-                        Some(build_native_xref_entries(
-                            &bundle,
-                            &artifact,
-                            target_addr,
-                            &idx,
-                        )),
-                        false,
-                    ),
-                    XrefIndexState::Failed(_) => (None, true),
-                    _ => (None, false),
-                }
-            }
+            PaletteScopeSource::NativeXrefs {
+                artifact,
+                target_addr,
+            } => match bundle.xrefs.native.read().clone() {
+                XrefIndexState::Ready(idx) => (
+                    Some(build_native_xref_entries(
+                        &bundle,
+                        &artifact,
+                        target_addr,
+                        &idx,
+                    )),
+                    false,
+                ),
+                XrefIndexState::Failed(_) => (None, true),
+                _ => (None, false),
+            },
             PaletteScopeSource::DexCallers { method_key } => {
                 match bundle.xrefs.dex_callers.read().clone() {
                     XrefIndexState::Ready(idx) => (
@@ -365,8 +358,8 @@ impl Shell {
         // the annotation-edit chip (which keeps annotation_edit
         // set while typing); the differentiating logic happens
         // at commit time.
-        let target_is_text = self.palette_mode == crate::PaletteMode::Text
-            || self.annotation_edit.is_some();
+        let target_is_text =
+            self.palette_mode == crate::PaletteMode::Text || self.annotation_edit.is_some();
         let app: &mut gpui::App = &mut *cx;
         let handled = if target_is_text {
             self.palette_query
@@ -535,10 +528,8 @@ impl Shell {
             // those. AArch64 doesn't need this — every 4-byte
             // aligned word is an instruction or a known data
             // hole that already excluded.
-            let insn_starts: Option<std::collections::HashSet<u64>> = text
-                .precomputed
-                .as_ref()
-                .map(|v| {
+            let insn_starts: Option<std::collections::HashSet<u64>> =
+                text.precomputed.as_ref().map(|v| {
                     use mcforge::mc::InstructionInfo;
                     v.iter().map(|i| i.address()).collect()
                 });
@@ -576,7 +567,10 @@ impl Shell {
             if data.base == 0 || data.bytes.is_empty() {
                 continue;
             }
-            if matches!(data.kind, crate::NativeSectionKind::Bss | crate::NativeSectionKind::Debug) {
+            if matches!(
+                data.kind,
+                crate::NativeSectionKind::Bss | crate::NativeSectionKind::Debug
+            ) {
                 continue;
             }
             let alabel = crate::search::short_artifact_label(&bundle, aid);
@@ -613,14 +607,9 @@ impl Shell {
                 .cmp(&matches[b].section)
                 .then(matches[a].address.cmp(&matches[b].address))
         });
-        let matches: Vec<glass_api::BinMatch> = order
-            .iter()
-            .map(|&i| matches[i].clone())
-            .collect();
-        let sources: Vec<(glass_db::ArtifactId, String)> = order
-            .into_iter()
-            .map(|i| sources[i].clone())
-            .collect();
+        let matches: Vec<glass_api::BinMatch> = order.iter().map(|&i| matches[i].clone()).collect();
+        let sources: Vec<(glass_db::ArtifactId, String)> =
+            order.into_iter().map(|i| sources[i].clone()).collect();
         // Stash for the activate path before falling through to
         // the existing post-scan plumbing.
         self.palette_bin_match_sources = sources;
@@ -645,8 +634,7 @@ impl Shell {
             shown: total,
             matches,
         };
-        self.palette_bin_list_state =
-            ListState::new(total, ListAlignment::Top, px(2000.));
+        self.palette_bin_list_state = ListState::new(total, ListAlignment::Top, px(2000.));
         self.palette_bin_results = Some(std::sync::Arc::new(result));
         self.palette_selected = 0;
         cx.notify();
@@ -657,17 +645,25 @@ impl Shell {
     /// open the listing, data-section addresses open the hex
     /// view.
     pub(crate) fn palette_bin_activate(&mut self, cx: &mut Context<Self>) {
-        let Some(results) = self.palette_bin_results.clone() else { return };
-        let Some(m) = results.matches.get(self.palette_selected) else { return };
-        let Some(bundle) = self.bundle().cloned() else { return };
+        let Some(results) = self.palette_bin_results.clone() else {
+            return;
+        };
+        let Some(m) = results.matches.get(self.palette_selected) else {
+            return;
+        };
+        let Some(bundle) = self.bundle().cloned() else {
+            return;
+        };
         // The palette scans globally across artifacts, so we don't
         // trust the active `palette_bin_artifact` here — look up
         // the typed `(artifact, raw_section)` we stashed when the
         // match was produced. Without this, a hit in the
         // armeabi-v7a lib would try to open against the
         // arm64-v8a lib's tab key.
-        let Some((artifact, section)) =
-            self.palette_bin_match_sources.get(self.palette_selected).cloned()
+        let Some((artifact, section)) = self
+            .palette_bin_match_sources
+            .get(self.palette_selected)
+            .cloned()
         else {
             return;
         };
@@ -751,10 +747,18 @@ impl Shell {
         self.palette_open = false;
         self.palette_scope = None;
         match jump {
-            SearchJump::Listing { artifact, section, addr } => {
+            SearchJump::Listing {
+                artifact,
+                section,
+                addr,
+            } => {
                 self.open_listing_in_new_tab(artifact, section, addr, cx);
             }
-            SearchJump::Hex { artifact, section, addr } => {
+            SearchJump::Hex {
+                artifact,
+                section,
+                addr,
+            } => {
                 self.open_hex_in_new_tab(artifact, section, addr, cx);
             }
             SearchJump::SmaliClass { class_jni } => {
@@ -815,11 +819,13 @@ impl Shell {
         if self.search_index.is_some() || self.search_indexing {
             return;
         }
-        let Some(bundle) = self.bundle().cloned() else { return };
+        let Some(bundle) = self.bundle().cloned() else {
+            return;
+        };
         self.search_indexing = true;
-        let task = cx.background_executor().spawn(async move {
-            crate::search::build_search_index(&bundle)
-        });
+        let task = cx
+            .background_executor()
+            .spawn(async move { crate::search::build_search_index(&bundle) });
         cx.spawn(async move |this, cx| {
             let idx = task.await;
             let _ = this.update(cx, |shell, cx| {

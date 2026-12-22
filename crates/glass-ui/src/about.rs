@@ -22,29 +22,53 @@ const REPO_URL: &str = "https://github.com/azw413/Glass";
 /// description per crate. Transitive deps are not listed.
 const ATTRIBUTIONS: &[(&str, &str, &str)] = &[
     // UI.
-    ("gpui / gpui_platform", "Apache-2.0", "GPU-accelerated UI framework (Zed)"),
+    (
+        "gpui / gpui_platform",
+        "Apache-2.0",
+        "GPU-accelerated UI framework (Zed)",
+    ),
     // Mobile / binary parsing + disassembly.
     ("smali", "GPL-3.0-only", "APK / DEX / smali parser"),
-    ("mcforge", "GPL-3.0-only", "Binary rewriter + multi-architecture disassembler"),
+    (
+        "mcforge",
+        "GPL-3.0-only",
+        "Binary rewriter + multi-architecture disassembler",
+    ),
     ("gimli", "MIT/Apache-2.0", "DWARF debug-info reader"),
     ("symbolic-demangle", "MIT", "C++/Rust/Swift demangling"),
-    ("symbolic-common", "MIT", "Shared types for the symbolic crates"),
+    (
+        "symbolic-common",
+        "MIT",
+        "Shared types for the symbolic crates",
+    ),
     ("plist", "MIT", "Info.plist parsing"),
     ("zip", "MIT", "APK / IPA archive reader"),
     // Persistence + hashing.
     ("redb", "MIT/Apache-2.0", "Embedded key-value store"),
     ("blake3", "Apache-2.0/CC0-1.0", "Content-addressed hashing"),
-    ("rayon", "MIT/Apache-2.0", "Data-parallelism runtime (blake3 backend)"),
+    (
+        "rayon",
+        "MIT/Apache-2.0",
+        "Data-parallelism runtime (blake3 backend)",
+    ),
     ("dirs", "MIT/Apache-2.0", "Platform config-directory lookup"),
     // Concurrency + async runtime.
     ("parking_lot", "MIT/Apache-2.0", "Locking primitives"),
-    ("tokio", "MIT", "Async runtime (device discovery + MCP server)"),
+    (
+        "tokio",
+        "MIT",
+        "Async runtime (device discovery + MCP server)",
+    ),
     ("async-trait", "MIT/Apache-2.0", "Async-fn-in-trait shim"),
     // Errors / logging / serde.
     ("anyhow", "MIT/Apache-2.0", "Error handling"),
     ("thiserror", "MIT/Apache-2.0", "Derive-based error types"),
     ("tracing", "MIT", "Structured logging"),
-    ("tracing-subscriber", "MIT", "Logging subscriber + env-filter"),
+    (
+        "tracing-subscriber",
+        "MIT",
+        "Logging subscriber + env-filter",
+    ),
     ("serde", "MIT/Apache-2.0", "Serialization"),
     ("serde_json", "MIT/Apache-2.0", "JSON codec"),
     // CLI / MCP.
@@ -55,7 +79,11 @@ const ATTRIBUTIONS: &[(&str, &str, &str)] = &[
     ("once_cell", "MIT/Apache-2.0", "Lazy statics"),
     // Device discovery + on-device instrumentation.
     ("idevice", "MIT", "iOS usbmux / lockdownd client"),
-    ("frida / frida-sys", "wxWindows", "Dynamic instrumentation runtime (optional, opt-in via the `frida` feature)"),
+    (
+        "frida / frida-sys",
+        "wxWindows",
+        "Dynamic instrumentation runtime (optional, opt-in via the `frida` feature)",
+    ),
     // Notable bundled binaries shipped alongside Glass:
     //   * libfrida-gadget.so per ABI — LGPL-2.1, used by the
     //     APK injection flow when the user enables the `frida`
@@ -86,14 +114,9 @@ pub fn render_about(
                 .text_color(fg)
                 .child(SharedString::from("Glass")),
         )
-        .child(
-            div()
-                .text_xs()
-                .text_color(dim)
-                .child(SharedString::from(
-                    "A fast, native, mobile-app interactive disassembler.",
-                )),
-        );
+        .child(div().text_xs().text_color(dim).child(SharedString::from(
+            "A fast, native, mobile-app interactive disassembler.",
+        )));
     let header = div()
         .flex()
         .flex_row()
@@ -194,12 +217,9 @@ pub fn render_about(
         .child(attrib_rows)
         // Eat clicks inside so the backdrop dismiss handler doesn't
         // fire when the user clicks on the card content.
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            |_ev, _w, cx: &mut App| {
-                cx.stop_propagation();
-            },
-        );
+        .on_mouse_down(gpui::MouseButton::Left, |_ev, _w, cx: &mut App| {
+            cx.stop_propagation();
+        });
 
     div()
         .absolute()

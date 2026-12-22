@@ -23,9 +23,7 @@ use crate::cfg_block::{
     render_cfg_block_content, render_cfg_block_pill, CfgBlockRenderCtx, CfgBlockSummary,
     CfgLayoutPlan,
 };
-use crate::graph::{
-    self, EdgeKind, EdgeStyle, GraphScene, NodeHints, NodeId, NodeRect, NodeTags,
-};
+use crate::graph::{self, EdgeKind, EdgeStyle, GraphScene, NodeHints, NodeId, NodeRect, NodeTags};
 use crate::graph_canvas::{
     render_graph_canvas, CameraHooks, NodeClickFn, NodeContentFn, NodeRightClickFn,
 };
@@ -87,12 +85,11 @@ pub fn render_cfg(
         .unwrap_or_else(|| format!("sub_{entry_addr:x}"));
 
     let symbols = bundle.symbol_maps.get(artifact);
-    let symbol_for_block =
-        |b: &glass_arch_arm::BasicBlock| -> Option<SharedString> {
-            symbols
-                .and_then(|sm| sm.at(b.start_addr))
-                .map(|s| SharedString::from(s.display_name.clone()))
-        };
+    let symbol_for_block = |b: &glass_arch_arm::BasicBlock| -> Option<SharedString> {
+        symbols
+            .and_then(|sm| sm.at(b.start_addr))
+            .map(|s| SharedString::from(s.display_name.clone()))
+    };
     let resolve_call = |addr: u64| -> Option<(u64, SharedString)> {
         let sym = symbols.and_then(|sm| sm.covering(addr))?;
         Some((sym.address, SharedString::from(sym.display_name.clone())))
@@ -109,7 +106,10 @@ pub fn render_cfg(
                         }
                     }
                 }
-                CfgBlockSummary { symbol: symbol_for_block(b), calls }
+                CfgBlockSummary {
+                    symbol: symbol_for_block(b),
+                    calls,
+                }
             })
             .collect(),
     );
@@ -223,7 +223,9 @@ pub fn render_cfg(
                   nid: NodeId,
                   mods: gpui::Modifiers,
                   cx: &mut Context<Shell>| {
-                let Some(block) = blocks.get(nid.0) else { return };
+                let Some(block) = blocks.get(nid.0) else {
+                    return;
+                };
                 if mods.shift {
                     // Shift+click → force a fresh Listing tab so the
                     // user can compare the block address against the
@@ -232,8 +234,7 @@ pub fn render_cfg(
                         Some(b) => b,
                         None => return,
                     };
-                    if let Some(section) =
-                        bundle.text_section_for_addr(&artifact, block.start_addr)
+                    if let Some(section) = bundle.text_section_for_addr(&artifact, block.start_addr)
                     {
                         shell.open_listing_force_new_tab(
                             artifact.clone(),
@@ -261,13 +262,14 @@ pub fn render_cfg(
                   nid: NodeId,
                   pos: gpui::Point<gpui::Pixels>,
                   cx: &mut Context<Shell>| {
-                let Some(block) = blocks.get(nid.0) else { return };
+                let Some(block) = blocks.get(nid.0) else {
+                    return;
+                };
                 let bundle = match shell.bundle().cloned() {
                     Some(b) => b,
                     None => return,
                 };
-                let Some(section) =
-                    bundle.text_section_for_addr(&artifact, block.start_addr)
+                let Some(section) = bundle.text_section_for_addr(&artifact, block.start_addr)
                 else {
                     return;
                 };
@@ -287,9 +289,7 @@ pub fn render_cfg(
 
     let hooks = CameraHooks {
         pan_by: Box::new(|shell, dx, dy, cx| shell.cfg_pan_by(dx, dy, cx)),
-        zoom_by: Box::new(|shell, anchor, delta, cx| {
-            shell.cfg_zoom_by(anchor, delta, cx)
-        }),
+        zoom_by: Box::new(|shell, anchor, delta, cx| shell.cfg_zoom_by(anchor, delta, cx)),
         drag_start: Box::new(|shell, pos| shell.cfg_drag_start(pos)),
         drag_move: Box::new(|shell, pos, cx| shell.cfg_drag_move(pos, cx)),
         drag_end: Box::new(|shell| shell.cfg_drag_end()),
@@ -362,11 +362,7 @@ fn plan_blocks(
         .collect()
 }
 
-fn plan_one(
-    b: &glass_arch_arm::BasicBlock,
-    has_symbol: bool,
-    budget_px_h: f32,
-) -> CfgLayoutPlan {
+fn plan_one(b: &glass_arch_arm::BasicBlock, has_symbol: bool, budget_px_h: f32) -> CfgLayoutPlan {
     let n = b.instructions.len();
     if n == 0 {
         return CfgLayoutPlan {
@@ -386,11 +382,7 @@ fn plan_one(
     }
     let mut best_preview: Option<usize> = None;
     for k in 0..n.saturating_sub(1) {
-        let h = sym_h
-            + (k as f32) * ROW_PX
-            + ELLIPSIS_ROW_PX
-            + ROW_PX
-            + PADDING_PX_H;
+        let h = sym_h + (k as f32) * ROW_PX + ELLIPSIS_ROW_PX + ROW_PX + PADDING_PX_H;
         if h <= budget_px_h {
             best_preview = Some(k);
         } else {
@@ -441,9 +433,7 @@ fn size_block_px(
             Some((_, name)) => name.len(),
             None => insn.operands.len(),
         };
-        ADDR_COL
-            + insn.mnemonic.len()
-            + if operand_len == 0 { 0 } else { 1 + operand_len }
+        ADDR_COL + insn.mnemonic.len() + if operand_len == 0 { 0 } else { 1 + operand_len }
     };
     let has_sym = summary.symbol.is_some();
     let n = block.instructions.len();
@@ -466,8 +456,7 @@ fn size_block_px(
     if n == 0 {
         longest = longest.max("(empty)".len());
     }
-    let w_px =
-        ((longest as f32) * CHAR_PX + PADDING_PX_W).clamp(MIN_BLOCK_PX_W, MAX_BLOCK_PX_W);
+    let w_px = ((longest as f32) * CHAR_PX + PADDING_PX_W).clamp(MIN_BLOCK_PX_W, MAX_BLOCK_PX_W);
 
     let mut content_px = PADDING_PX_H;
     if has_sym {

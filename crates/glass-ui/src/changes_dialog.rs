@@ -50,10 +50,9 @@ pub fn render_changes_dialog(
                             };
                             (old, e.display.clone())
                         }
-                        crate::edits::EditKind::Bytes => (
-                            hex_bytes(&e.original_bytes),
-                            hex_bytes(&e.new_bytes),
-                        ),
+                        crate::edits::EditKind::Bytes => {
+                            (hex_bytes(&e.original_bytes), hex_bytes(&e.new_bytes))
+                        }
                         crate::edits::EditKind::String => (
                             format!("\"{}\"", c_string_preview(&e.original_bytes)),
                             format!("\"{}\"", c_string_preview(&e.new_bytes)),
@@ -77,42 +76,47 @@ pub fn render_changes_dialog(
             let mut out = Vec::new();
             for edit in b.smali_edits.entries() {
                 let key = &edit.key;
-                let Some(original) =
-                    b.smali_classes.get(&(key.artifact.clone(), key.class_jni.clone()))
+                let Some(original) = b
+                    .smali_classes
+                    .get(&(key.artifact.clone(), key.class_jni.clone()))
                 else {
                     continue;
                 };
                 // Class-decl bucket — only if the class
                 // declaration portion actually differs.
-                if b.smali_edits.class_decl_differs(
-                    &key.artifact,
-                    &key.class_jni,
-                    original,
-                ) {
+                if b.smali_edits
+                    .class_decl_differs(&key.artifact, &key.class_jni, original)
+                {
                     out.push(SmaliChangeView {
                         artifact: key.artifact.clone(),
                         class_jni: key.class_jni.clone(),
                         kind: SmaliChangeKind::ClassDecl,
                     });
                 }
-                for (name, sig) in b
-                    .smali_edits
-                    .edited_fields(&key.artifact, &key.class_jni, original)
+                for (name, sig) in
+                    b.smali_edits
+                        .edited_fields(&key.artifact, &key.class_jni, original)
                 {
                     out.push(SmaliChangeView {
                         artifact: key.artifact.clone(),
                         class_jni: key.class_jni.clone(),
-                        kind: SmaliChangeKind::Field { name, signature: sig },
+                        kind: SmaliChangeKind::Field {
+                            name,
+                            signature: sig,
+                        },
                     });
                 }
-                for (name, sig) in b
-                    .smali_edits
-                    .edited_methods(&key.artifact, &key.class_jni, original)
+                for (name, sig) in
+                    b.smali_edits
+                        .edited_methods(&key.artifact, &key.class_jni, original)
                 {
                     out.push(SmaliChangeView {
                         artifact: key.artifact.clone(),
                         class_jni: key.class_jni.clone(),
-                        kind: SmaliChangeKind::Method { name, signature: sig },
+                        kind: SmaliChangeKind::Method {
+                            name,
+                            signature: sig,
+                        },
                     });
                 }
             }
@@ -134,21 +138,11 @@ pub fn render_changes_dialog(
                 .text_color(fg)
                 .child(SharedString::from(format!("{total} staged changes"))),
         )
-        .child(
-            div()
-                .text_xs()
-                .text_color(dim)
-                .child(SharedString::from(
-                    "Click a row to jump; Revert removes a single edit.",
-                )),
-        );
+        .child(div().text_xs().text_color(dim).child(SharedString::from(
+            "Click a row to jump; Revert removes a single edit.",
+        )));
 
-    let mut list = div()
-        .flex()
-        .flex_col()
-        .gap_1()
-        .max_h(px(420.))
-        .child(div()); // anchor so we can chain children
+    let mut list = div().flex().flex_col().gap_1().max_h(px(420.)).child(div()); // anchor so we can chain children
     if entries.is_empty() && smali_entries.is_empty() {
         list = list.child(
             div()
@@ -197,12 +191,9 @@ pub fn render_changes_dialog(
         .child(header)
         .child(list)
         .child(footer)
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            |_ev, _w, cx: &mut App| {
-                cx.stop_propagation();
-            },
-        );
+        .on_mouse_down(gpui::MouseButton::Left, |_ev, _w, cx: &mut App| {
+            cx.stop_propagation();
+        });
 
     div()
         .absolute()
@@ -378,37 +369,35 @@ fn render_smali_change_row(
         )
         .on_mouse_down(
             gpui::MouseButton::Left,
-            cx.listener(move |this, _ev, _w, cx| {
-                match &kind_for_click {
-                    SmaliChangeKind::ClassDecl => {
-                        this.navigate_to_smali_class(
-                            artifact_for_click.clone(),
-                            class_for_click.clone(),
-                            cx,
-                        );
-                    }
-                    SmaliChangeKind::Field { name, signature } => {
-                        this.navigate_to_smali_member(
-                            artifact_for_click.clone(),
-                            class_for_click.clone(),
-                            crate::shell_actions::SmaliMemberKind::Field {
-                                name: name.clone(),
-                                signature: signature.clone(),
-                            },
-                            cx,
-                        );
-                    }
-                    SmaliChangeKind::Method { name, signature } => {
-                        this.navigate_to_smali_member(
-                            artifact_for_click.clone(),
-                            class_for_click.clone(),
-                            crate::shell_actions::SmaliMemberKind::Method {
-                                name: name.clone(),
-                                signature: signature.clone(),
-                            },
-                            cx,
-                        );
-                    }
+            cx.listener(move |this, _ev, _w, cx| match &kind_for_click {
+                SmaliChangeKind::ClassDecl => {
+                    this.navigate_to_smali_class(
+                        artifact_for_click.clone(),
+                        class_for_click.clone(),
+                        cx,
+                    );
+                }
+                SmaliChangeKind::Field { name, signature } => {
+                    this.navigate_to_smali_member(
+                        artifact_for_click.clone(),
+                        class_for_click.clone(),
+                        crate::shell_actions::SmaliMemberKind::Field {
+                            name: name.clone(),
+                            signature: signature.clone(),
+                        },
+                        cx,
+                    );
+                }
+                SmaliChangeKind::Method { name, signature } => {
+                    this.navigate_to_smali_member(
+                        artifact_for_click.clone(),
+                        class_for_click.clone(),
+                        crate::shell_actions::SmaliMemberKind::Method {
+                            name: name.clone(),
+                            signature: signature.clone(),
+                        },
+                        cx,
+                    );
                 }
             }),
         )
@@ -451,7 +440,13 @@ fn c_string_preview(bytes: &[u8]) -> String {
     let end = bytes.iter().position(|b| *b == 0).unwrap_or(bytes.len());
     bytes[..end]
         .iter()
-        .map(|b| if (0x20..0x7f).contains(b) { *b as char } else { '·' })
+        .map(|b| {
+            if (0x20..0x7f).contains(b) {
+                *b as char
+            } else {
+                '·'
+            }
+        })
         .collect()
 }
 
@@ -534,11 +529,7 @@ fn render_row(
                         // click handler doesn't also fire and
                         // jump-then-close.
                         let _ = ev;
-                        this.revert_disasm_edit(
-                            artifact_for_revert.clone(),
-                            vaddr_for_revert,
-                            cx,
-                        );
+                        this.revert_disasm_edit(artifact_for_revert.clone(), vaddr_for_revert, cx);
                         cx.stop_propagation();
                     }),
                 ),
@@ -599,7 +590,11 @@ fn build_footer(
         .px_3()
         .py_1p5()
         .border_1()
-        .border_color(if confirm_abandon { crate::theme::current().errors.severe.rgba() } else { border })
+        .border_color(if confirm_abandon {
+            crate::theme::current().errors.severe.rgba()
+        } else {
+            border
+        })
         .rounded_sm()
         .text_sm()
         .text_color(if abandon_disabled {
@@ -628,18 +623,6 @@ fn build_footer(
         .flex_row()
         .items_center()
         .justify_between()
-        .child(
-            div()
-                .text_xs()
-                .text_color(dim)
-                .child(note),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .gap_2()
-                .child(abandon)
-                .child(export),
-        )
+        .child(div().text_xs().text_color(dim).child(note))
+        .child(div().flex().flex_row().gap_2().child(abandon).child(export))
 }

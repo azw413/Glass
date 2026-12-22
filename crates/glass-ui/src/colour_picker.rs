@@ -54,17 +54,14 @@ pub fn render_colour_picker(
             .border_2()
             .border_color(if is_selected { fg } else { border })
             .cursor_pointer()
-            .on_mouse_down(
-                gpui::MouseButton::Left,
-                move |_ev, _w, cx: &mut App| {
-                    cx.stop_propagation();
-                    if let Some(entity) = weak.upgrade() {
-                        cx.update_entity(&entity, |shell, cx| {
-                            shell.pick_colour(Some(rgba), cx);
-                        });
-                    }
-                },
-            );
+            .on_mouse_down(gpui::MouseButton::Left, move |_ev, _w, cx: &mut App| {
+                cx.stop_propagation();
+                if let Some(entity) = weak.upgrade() {
+                    cx.update_entity(&entity, |shell, cx| {
+                        shell.pick_colour(Some(rgba), cx);
+                    });
+                }
+            });
         chips = chips.child(chip);
     }
     // Clear tile — diagonal stripe pattern would be nice but is
@@ -84,17 +81,14 @@ pub fn render_colour_picker(
         .text_color(fg)
         .cursor_pointer()
         .child("⊘")
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            move |_ev, _w, cx: &mut App| {
-                cx.stop_propagation();
-                if let Some(entity) = weak.upgrade() {
-                    cx.update_entity(&entity, |shell, cx| {
-                        shell.pick_colour(None, cx);
-                    });
-                }
-            },
-        );
+        .on_mouse_down(gpui::MouseButton::Left, move |_ev, _w, cx: &mut App| {
+            cx.stop_propagation();
+            if let Some(entity) = weak.upgrade() {
+                cx.update_entity(&entity, |shell, cx| {
+                    shell.pick_colour(None, cx);
+                });
+            }
+        });
 
     let popover = div()
         .absolute()
@@ -111,12 +105,9 @@ pub fn render_colour_picker(
         .gap_2()
         .items_center()
         .occlude()
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            |_ev, _w, cx: &mut App| {
-                cx.stop_propagation();
-            },
-        )
+        .on_mouse_down(gpui::MouseButton::Left, |_ev, _w, cx: &mut App| {
+            cx.stop_propagation();
+        })
         .child(chips)
         .child(clear);
 
@@ -127,16 +118,13 @@ pub fn render_colour_picker(
         .left_0()
         .size_full()
         .occlude()
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            move |_ev, _w, cx: &mut App| {
-                if let Some(entity) = weak_backdrop.upgrade() {
-                    cx.update_entity(&entity, |shell, cx| {
-                        shell.close_colour_picker(cx);
-                    });
-                }
-            },
-        )
+        .on_mouse_down(gpui::MouseButton::Left, move |_ev, _w, cx: &mut App| {
+            if let Some(entity) = weak_backdrop.upgrade() {
+                cx.update_entity(&entity, |shell, cx| {
+                    shell.close_colour_picker(cx);
+                });
+            }
+        })
         .child(popover)
 }
 

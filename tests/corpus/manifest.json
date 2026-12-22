@@ -1,0 +1,270 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "armv7-libtool-checker",
+      "source": "https://github.com/azw413/mcforge/tree/main/tests/libtool-checker.so",
+      "path": "armv7/libtool-checker.so",
+      "blake3": "5898ed970e929498eb9f1c64999a6d6cdbcbd04f9202804a76ffebfdc0155ef8",
+      "bundle_kind": "native",
+      "artifact_count": 1,
+      "architecture": "Arm",
+      "format": "elf",
+      "size_bytes": 18004,
+      "section_count": 26,
+      "text_section": ".text",
+      "disassembly": [
+        {
+          "section": ".plt",
+          "instruction_count": 42,
+          "first_bytes": "00 c6 8f e2",
+          "first_mnemonic": "add"
+        },
+        {
+          "section": ".text",
+          "instruction_count": 1385,
+          "first_bytes": "83 b0",
+          "first_mnemonic": "sub"
+        }
+      ],
+      "symbols": [
+        {
+          "name": "_Z6existsPKc",
+          "demangled": "exists"
+        }
+      ],
+      "types": {
+        "total": 0,
+        "entries": []
+      },
+      "cfg_probes": [
+        {
+          "function": "0xf84",
+          "min_blocks": 1,
+          "min_edges": 0
+        }
+      ],
+      "instruction_probes": [
+        {
+          "pattern": "bx lr",
+          "bytes_hex": "70 47",
+          "min_matches": 1
+        }
+      ],
+      "performance_budget_ms": {
+        "open": 2000,
+        "disassembly": 3000,
+        "cfg": 1000
+      }
+    },
+    {
+      "id": "x86-64-glass-branch",
+      "source": "tests/corpus/x86_64/libglass_x86_64.c",
+      "path": "x86_64/libglass_x86_64.so",
+      "blake3": "7e43040f97d63e88d340f10ee6d01153654e355230d7cd756d62b3df310aa47a",
+      "bundle_kind": "native",
+      "artifact_count": 1,
+      "architecture": "X86_64",
+      "format": "elf",
+      "size_bytes": 15256,
+      "section_count": 25,
+      "text_section": ".text",
+      "disassembly": [
+        {
+          "section": ".text",
+          "instruction_count": 58,
+          "first_bytes": "48 8d 3d c1 2f 00 00",
+          "first_mnemonic": "lea"
+        },
+        {
+          "section": ".plt",
+          "instruction_count": 7,
+          "first_bytes": "ff 35 e2 2f 00 00",
+          "first_mnemonic": "push"
+        }
+      ],
+      "symbols": [
+        {
+          "name": "glass_add",
+          "demangled": "glass_add"
+        },
+        {
+          "name": "glass_branch",
+          "demangled": "glass_branch"
+        }
+      ],
+      "types": {
+        "total": 0,
+        "entries": []
+      },
+      "cfg_probes": [
+        {
+          "function": "glass_add",
+          "min_blocks": 1,
+          "min_edges": 0
+        },
+        {
+          "function": "glass_branch",
+          "min_blocks": 4,
+          "min_edges": 3
+        }
+      ],
+      "instruction_probes": [],
+      "performance_budget_ms": {
+        "open": 2000,
+        "disassembly": 3000,
+        "cfg": 1000
+      }
+    },
+    {
+      "id": "macho-objc-greet",
+      "source": "https://github.com/azw413/mcforge/tree/main/tests/macho_objc_fixture/libgreet_objc.dylib",
+      "path": "macho/libgreet_objc.dylib",
+      "blake3": "43babf279745eed9f39552614787a09172834eff4f7880b7435ad99875c3d1d8",
+      "bundle_kind": "native",
+      "artifact_count": 1,
+      "architecture": "Aarch64",
+      "format": "macho",
+      "size_bytes": 51136,
+      "section_count": 15,
+      "text_section": "__text",
+      "disassembly": [
+        {
+          "section": "__text",
+          "instruction_count": 46,
+          "first_bytes": "ff 43 00 d1",
+          "first_mnemonic": "sub"
+        }
+      ],
+      "symbols": [
+        {
+          "name": "-[Greet hello]",
+          "demangled": "-[Greet hello]"
+        }
+      ],
+      "types": {
+        "total": 2,
+        "entries": [
+          {
+            "kind": "ObjcClass",
+            "name": "Greet",
+            "method_count": 5,
+            "field_count": 1
+          },
+          {
+            "kind": "ObjcCategory",
+            "name": "NSObject(Util)",
+            "method_count": 1,
+            "field_count": 0
+          }
+        ]
+      },
+      "cfg_probes": [
+        {
+          "function": "0x818",
+          "min_blocks": 1,
+          "min_edges": 0
+        }
+      ],
+      "instruction_probes": [
+        {
+          "pattern": "ret",
+          "bytes_hex": "c0 03 5f d6",
+          "min_matches": 1
+        }
+      ],
+      "performance_budget_ms": {
+        "open": 2000,
+        "disassembly": 3000,
+        "cfg": 1000
+      }
+    },
+    {
+      "id": "macho-swift-greet",
+      "source": "https://github.com/azw413/mcforge/tree/main/tests/macho_swift_fixture/libgreet_swift.dylib",
+      "path": "macho/libgreet_swift.dylib",
+      "blake3": "6bb2407f727dd60f6d7360a4ea0f2c9ca6bd23014c88b3b2e40f6071391bcdfc",
+      "bundle_kind": "native",
+      "artifact_count": 1,
+      "architecture": "Aarch64",
+      "format": "macho",
+      "size_bytes": 89288,
+      "section_count": 26,
+      "text_section": "__text",
+      "disassembly": [
+        {
+          "section": "__text",
+          "instruction_count": 2623,
+          "first_bytes": "ff c3 01 d1",
+          "first_mnemonic": "sub"
+        }
+      ],
+      "symbols": [
+        {
+          "name": "__ZL31task_future_wait_resume_adapterPN5swift12AsyncContextE",
+          "demangled": "task_future_wait_resume_adapter"
+        }
+      ],
+      "types": {
+        "total": 6,
+        "entries": [
+          {
+            "kind": "ObjcClass",
+            "name": "greet_swift.FancyGreeting",
+            "method_count": 0,
+            "field_count": 1
+          },
+          {
+            "kind": "ObjcClass",
+            "name": "greet_swift.Greeting",
+            "method_count": 0,
+            "field_count": 3
+          },
+          {
+            "kind": "SwiftClass",
+            "name": "FancyGreeting",
+            "method_count": 4,
+            "field_count": 1
+          },
+          {
+            "kind": "SwiftClass",
+            "name": "Greeting",
+            "method_count": 13,
+            "field_count": 3
+          },
+          {
+            "kind": "SwiftStruct",
+            "name": "Point",
+            "method_count": 0,
+            "field_count": 2
+          },
+          {
+            "kind": "SwiftEnum",
+            "name": "Mood",
+            "method_count": 0,
+            "field_count": 3
+          }
+        ]
+      },
+      "cfg_probes": [
+        {
+          "function": "0x106c",
+          "min_blocks": 1,
+          "min_edges": 0
+        }
+      ],
+      "instruction_probes": [
+        {
+          "pattern": "ret",
+          "bytes_hex": "c0 03 5f d6",
+          "min_matches": 1
+        }
+      ],
+      "performance_budget_ms": {
+        "open": 2000,
+        "disassembly": 3000,
+        "cfg": 1000
+      }
+    }
+  ]
+}

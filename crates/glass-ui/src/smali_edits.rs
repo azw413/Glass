@@ -80,7 +80,11 @@ impl SmaliEditRegistry {
     }
 
     /// Drop an edit (revert).
-    pub fn remove(&mut self, artifact: &glass_db::ArtifactId, class_jni: &str) -> Option<SmaliEdit> {
+    pub fn remove(
+        &mut self,
+        artifact: &glass_db::ArtifactId,
+        class_jni: &str,
+    ) -> Option<SmaliEdit> {
         let probe = SmaliEditKey {
             artifact: artifact.clone(),
             class_jni: class_jni.to_string(),
@@ -127,9 +131,12 @@ impl SmaliEditRegistry {
         let Some(edit) = self.get(artifact, class_jni) else {
             return Vec::new();
         };
-        diff_members(&original.fields, &edit.modified.fields, |f| {
-            (f.name.clone(), f.signature.to_jni())
-        }, field_text)
+        diff_members(
+            &original.fields,
+            &edit.modified.fields,
+            |f| (f.name.clone(), f.signature.to_jni()),
+            field_text,
+        )
     }
 
     /// Names + JNI signatures of methods that differ between
@@ -144,9 +151,12 @@ impl SmaliEditRegistry {
         let Some(edit) = self.get(artifact, class_jni) else {
             return Vec::new();
         };
-        diff_members(&original.methods, &edit.modified.methods, |m| {
-            (m.name.clone(), m.signature.to_jni())
-        }, method_text)
+        diff_members(
+            &original.methods,
+            &edit.modified.methods,
+            |m| (m.name.clone(), m.signature.to_jni()),
+            method_text,
+        )
     }
 }
 
@@ -154,12 +164,7 @@ impl SmaliEditRegistry {
 /// items at positions where `text(a) != text(b)`. Length mismatch
 /// returns every item that has no positional peer too — those are
 /// strictly "different" by virtue of being absent on one side.
-fn diff_members<T, K, R>(
-    original: &[T],
-    modified: &[T],
-    key: K,
-    text: R,
-) -> Vec<(String, String)>
+fn diff_members<T, K, R>(original: &[T], modified: &[T], key: K, text: R) -> Vec<(String, String)>
 where
     K: Fn(&T) -> (String, String),
     R: Fn(&T) -> String,
@@ -211,7 +216,6 @@ fn decl_only_text(c: &SmaliClass) -> String {
     shell.to_smali()
 }
 
-
 impl SmaliEditRegistry {
     /// Iterate staged edits in a stable order. We sort at call time
     /// — there are at most a handful of edits per session.
@@ -254,7 +258,10 @@ mod tests {
         assert!(reg.get(&aid, jni).is_none());
 
         reg.insert(SmaliEdit {
-            key: SmaliEditKey { artifact: aid.clone(), class_jni: jni.to_string() },
+            key: SmaliEditKey {
+                artifact: aid.clone(),
+                class_jni: jni.to_string(),
+            },
             modified: fake_class(jni),
         });
         assert_eq!(reg.len(), 1);
@@ -273,12 +280,18 @@ mod tests {
         let mut reg = SmaliEditRegistry::new();
         let aid = glass_db::ArtifactId::from_bytes(b"dex-1");
         let jni = "Lcom/example/Foo;";
-        let key = SmaliEditKey { artifact: aid.clone(), class_jni: jni.to_string() };
+        let key = SmaliEditKey {
+            artifact: aid.clone(),
+            class_jni: jni.to_string(),
+        };
         let mut c1 = fake_class(jni);
         c1.source = Some("Foo.java".into());
         let mut c2 = fake_class(jni);
         c2.source = Some("FooEdited.java".into());
-        reg.insert(SmaliEdit { key: key.clone(), modified: c1 });
+        reg.insert(SmaliEdit {
+            key: key.clone(),
+            modified: c1,
+        });
         reg.insert(SmaliEdit { key, modified: c2 });
         assert_eq!(reg.len(), 1);
         assert_eq!(
@@ -343,8 +356,7 @@ mod tests {
         };
         // Round-trip via smali text.
         let text = original.to_smali();
-        let reparsed = SmaliClass::from_smali(&text)
-            .expect("round-trip from_smali should succeed");
+        let reparsed = SmaliClass::from_smali(&text).expect("round-trip from_smali should succeed");
         let aid = glass_db::ArtifactId::from_bytes(b"dex-1");
         let mut reg = SmaliEditRegistry::new();
         reg.insert(SmaliEdit {
@@ -369,8 +381,7 @@ mod tests {
         let jni = "Lcom/example/Foo;";
         let original = fake_class(jni);
         let mut modified = original.clone();
-        modified.super_class =
-            smali::types::ObjectIdentifier::from_jni_type("Ljava/util/HashMap;");
+        modified.super_class = smali::types::ObjectIdentifier::from_jni_type("Ljava/util/HashMap;");
         reg.insert(SmaliEdit {
             key: SmaliEditKey {
                 artifact: aid.clone(),
@@ -393,15 +404,25 @@ mod tests {
             (&aid_a, "Lcom/example/Foo;"),
         ] {
             reg.insert(SmaliEdit {
-                key: SmaliEditKey { artifact: aid.clone(), class_jni: jni.into() },
+                key: SmaliEditKey {
+                    artifact: aid.clone(),
+                    class_jni: jni.into(),
+                },
                 modified: fake_class(jni),
             });
         }
-        let names: Vec<_> = reg.entries().iter().map(|e| e.key.class_jni.clone()).collect();
-        assert_eq!(names, vec![
-            "Lcom/example/Bar;".to_string(),
-            "Lcom/example/Foo;".to_string(),
-            "Lcom/example/Zed;".to_string(),
-        ]);
+        let names: Vec<_> = reg
+            .entries()
+            .iter()
+            .map(|e| e.key.class_jni.clone())
+            .collect();
+        assert_eq!(
+            names,
+            vec![
+                "Lcom/example/Bar;".to_string(),
+                "Lcom/example/Foo;".to_string(),
+                "Lcom/example/Zed;".to_string(),
+            ]
+        );
     }
 }

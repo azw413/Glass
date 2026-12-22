@@ -18,18 +18,12 @@ use gpui_platform::application;
 
 use crate::loader::load_bundle_blocking;
 use crate::{
-    About, CloseFile, CloseWindow, Copy, NewWindow, OpenFile, OpenRecent0,
-    OpenRecent1, OpenRecent2, OpenRecent3, OpenRecent4, OpenRecent5, OpenRecent6, OpenRecent7,
-    OpenRecent8, OpenRecent9, PaletteActivate, PaletteClose, PaletteDown, PaletteUp, Progress,
-    Quit, Shell, ShellState, Theme0, Theme1, Theme2, Theme3, Theme4, Theme5, Theme6, Theme7,
-    HexCursorLeft,
-    HexCursorRight,
-    ListingPageDown,
-    ListingPageUp,
-    PaletteModeBinary,
-    PaletteModeText,
-    ToggleChangesDialog,
-    TogglePalette,
+    About, CloseFile, CloseWindow, Copy, HexCursorLeft, HexCursorRight, ListingPageDown,
+    ListingPageUp, NewWindow, OpenFile, OpenRecent0, OpenRecent1, OpenRecent2, OpenRecent3,
+    OpenRecent4, OpenRecent5, OpenRecent6, OpenRecent7, OpenRecent8, OpenRecent9, PaletteActivate,
+    PaletteClose, PaletteDown, PaletteModeBinary, PaletteModeText, PaletteUp, Progress, Quit,
+    Shell, ShellState, Theme0, Theme1, Theme2, Theme3, Theme4, Theme5, Theme6, Theme7,
+    ToggleChangesDialog, TogglePalette,
 };
 
 const RECENT_SLOTS: usize = 10;
@@ -80,120 +74,126 @@ pub fn launch(path: Option<PathBuf>, fresh: bool) -> Result<()> {
             None
         }
     };
-    application().with_assets(crate::IconAssets).run(move |cx: &mut App| {
-        cx.init_colors();
-        // Quit when the last window closes — the default on macOS
-        // keeps the process alive in the dock, which doesn't match
-        // how a command-line-launched tool is expected to behave.
-        cx.set_quit_mode(QuitMode::LastWindowClosed);
-        // `secondary-` is gpui's portable primary-modifier token:
-        // it resolves to Cmd on macOS and Ctrl on Linux / Windows.
-        // Hardcoding `cmd-` here bound these to the Super key on
-        // Linux (where the window manager swallows most of them), so
-        // e.g. file-open had no working shortcut off macOS. The
-        // plain-key bindings (escape/arrows/page) are platform-
-        // neutral and stay as-is.
-        cx.bind_keys([
-            platform_key_binding("secondary-f", TogglePalette, cx),
-            platform_key_binding("escape", PaletteClose, cx),
-            platform_key_binding("up", PaletteUp, cx),
-            platform_key_binding("down", PaletteDown, cx),
-            platform_key_binding("enter", PaletteActivate, cx),
-            platform_key_binding("secondary-1", PaletteModeText, cx),
-            platform_key_binding("secondary-2", PaletteModeBinary, cx),
-            platform_key_binding("pageup", ListingPageUp, cx),
-            platform_key_binding("pagedown", ListingPageDown, cx),
-            platform_key_binding("left", HexCursorLeft, cx),
-            platform_key_binding("right", HexCursorRight, cx),
-            platform_key_binding("secondary-e", ToggleChangesDialog, cx),
-            platform_key_binding("secondary-o", OpenFile, cx),
-            platform_key_binding("secondary-n", NewWindow, cx),
-            platform_key_binding("secondary-w", CloseWindow, cx),
-            platform_key_binding("secondary-shift-w", CloseFile, cx),
-            platform_key_binding("secondary-c", Copy, cx),
-            platform_key_binding("secondary-q", Quit, cx),
-        ]);
+    application()
+        .with_assets(crate::IconAssets)
+        .run(move |cx: &mut App| {
+            cx.init_colors();
+            // Quit when the last window closes — the default on macOS
+            // keeps the process alive in the dock, which doesn't match
+            // how a command-line-launched tool is expected to behave.
+            cx.set_quit_mode(QuitMode::LastWindowClosed);
+            // `secondary-` is gpui's portable primary-modifier token:
+            // it resolves to Cmd on macOS and Ctrl on Linux / Windows.
+            // Hardcoding `cmd-` here bound these to the Super key on
+            // Linux (where the window manager swallows most of them), so
+            // e.g. file-open had no working shortcut off macOS. The
+            // plain-key bindings (escape/arrows/page) are platform-
+            // neutral and stay as-is.
+            cx.bind_keys([
+                platform_key_binding("secondary-f", TogglePalette, cx),
+                platform_key_binding("escape", PaletteClose, cx),
+                platform_key_binding("up", PaletteUp, cx),
+                platform_key_binding("down", PaletteDown, cx),
+                platform_key_binding("enter", PaletteActivate, cx),
+                platform_key_binding("secondary-1", PaletteModeText, cx),
+                platform_key_binding("secondary-2", PaletteModeBinary, cx),
+                platform_key_binding("pageup", ListingPageUp, cx),
+                platform_key_binding("pagedown", ListingPageDown, cx),
+                platform_key_binding("left", HexCursorLeft, cx),
+                platform_key_binding("right", HexCursorRight, cx),
+                platform_key_binding("secondary-e", ToggleChangesDialog, cx),
+                platform_key_binding("secondary-o", OpenFile, cx),
+                platform_key_binding("secondary-n", NewWindow, cx),
+                platform_key_binding("secondary-w", CloseWindow, cx),
+                platform_key_binding("secondary-shift-w", CloseFile, cx),
+                platform_key_binding("secondary-c", Copy, cx),
+                platform_key_binding("secondary-q", Quit, cx),
+            ]);
 
-        {
-            let db_for_open = db.clone();
-            cx.on_action(move |_: &OpenFile, cx: &mut App| {
-                open_file_dialog_and_window(db_for_open.clone(), cx);
+            {
+                let db_for_open = db.clone();
+                cx.on_action(move |_: &OpenFile, cx: &mut App| {
+                    open_file_dialog_and_window(db_for_open.clone(), cx);
+                });
+            }
+            {
+                let db_for_new = db.clone();
+                cx.on_action(move |_: &NewWindow, cx: &mut App| {
+                    open_glass_window(None, db_for_new.clone(), cx);
+                });
+            }
+            cx.on_action(|_: &Quit, cx: &mut App| {
+                cx.quit();
             });
-        }
-        {
-            let db_for_new = db.clone();
-            cx.on_action(move |_: &NewWindow, cx: &mut App| {
-                open_glass_window(None, db_for_new.clone(), cx);
+            // Close File → tell the focused Shell window to drop its
+            // bundle and return to the launched-empty state. Deferred via
+            // cx.spawn for the same reason as About: the active window's
+            // slot is currently taken while this action callback runs.
+            // Copy → tell the focused Shell window to write its
+            // "selected thing" to the clipboard. Skipped automatically
+            // when a TextInput has focus (the input's own cmd-c handler
+            // wins in gpui's action-dispatch ordering).
+            cx.on_action(|_: &Copy, cx: &mut App| {
+                cx.spawn(async move |cx| {
+                    cx.update(|cx| {
+                        let Some(wh) = cx.active_window() else { return };
+                        let Some(typed) = wh.downcast::<Shell>() else {
+                            return;
+                        };
+                        let _ = cx.update_window(typed.into(), |root, _w, cx| {
+                            if let Ok(entity) = root.downcast::<Shell>() {
+                                entity.update(cx, |shell, cx| {
+                                    shell.copy_current_to_clipboard(cx);
+                                });
+                            }
+                        });
+                    });
+                })
+                .detach();
             });
-        }
-        cx.on_action(|_: &Quit, cx: &mut App| {
-            cx.quit();
-        });
-        // Close File → tell the focused Shell window to drop its
-        // bundle and return to the launched-empty state. Deferred via
-        // cx.spawn for the same reason as About: the active window's
-        // slot is currently taken while this action callback runs.
-        // Copy → tell the focused Shell window to write its
-        // "selected thing" to the clipboard. Skipped automatically
-        // when a TextInput has focus (the input's own cmd-c handler
-        // wins in gpui's action-dispatch ordering).
-        cx.on_action(|_: &Copy, cx: &mut App| {
-            cx.spawn(async move |cx| {
-                cx.update(|cx| {
-                    let Some(wh) = cx.active_window() else { return };
-                    let Some(typed) = wh.downcast::<Shell>() else { return };
-                    let _ = cx.update_window(typed.into(), |root, _w, cx| {
-                        if let Ok(entity) = root.downcast::<Shell>() {
-                            entity.update(cx, |shell, cx| {
-                                shell.copy_current_to_clipboard(cx);
-                            });
+            cx.on_action(|_: &CloseFile, cx: &mut App| {
+                cx.spawn(async move |cx| {
+                    cx.update(|cx| {
+                        let Some(wh) = cx.active_window() else { return };
+                        let Some(typed) = wh.downcast::<Shell>() else {
+                            return;
+                        };
+                        let _ = cx.update_window(typed.into(), |root, _w, cx| {
+                            if let Ok(entity) = root.downcast::<Shell>() {
+                                entity.update(cx, |shell, cx| shell.close_file(cx));
+                            }
+                        });
+                    });
+                })
+                .detach();
+            });
+            // About → tell every Shell window to show its About modal.
+            // Deferred via cx.spawn so we never read a window that's on
+            // gpui's window stack during this menu callback.
+            cx.on_action(|_: &About, cx: &mut App| {
+                cx.spawn(async move |cx| {
+                    cx.update(|cx| {
+                        for wh in cx.windows() {
+                            if let Some(typed) = wh.downcast::<Shell>() {
+                                let _ = cx.update_window(typed.into(), |root, _w, cx| {
+                                    if let Ok(entity) = root.downcast::<Shell>() {
+                                        entity.update(cx, |shell, cx| shell.open_about(cx));
+                                    }
+                                });
+                            }
                         }
                     });
-                });
-            })
-            .detach();
-        });
-        cx.on_action(|_: &CloseFile, cx: &mut App| {
-            cx.spawn(async move |cx| {
-                cx.update(|cx| {
-                    let Some(wh) = cx.active_window() else { return };
-                    let Some(typed) = wh.downcast::<Shell>() else { return };
-                    let _ = cx.update_window(typed.into(), |root, _w, cx| {
-                        if let Ok(entity) = root.downcast::<Shell>() {
-                            entity.update(cx, |shell, cx| shell.close_file(cx));
-                        }
-                    });
-                });
-            })
-            .detach();
-        });
-        // About → tell every Shell window to show its About modal.
-        // Deferred via cx.spawn so we never read a window that's on
-        // gpui's window stack during this menu callback.
-        cx.on_action(|_: &About, cx: &mut App| {
-            cx.spawn(async move |cx| {
-                cx.update(|cx| {
-                    for wh in cx.windows() {
-                        if let Some(typed) = wh.downcast::<Shell>() {
-                            let _ = cx.update_window(typed.into(), |root, _w, cx| {
-                                if let Ok(entity) = root.downcast::<Shell>() {
-                                    entity.update(cx, |shell, cx| shell.open_about(cx));
-                                }
-                            });
-                        }
-                    }
-                });
-            })
-            .detach();
-        });
+                })
+                .detach();
+            });
 
-        register_open_recent_actions(db.clone(), cx);
-        register_theme_actions(cx, db.clone());
-        set_app_menus(cx, db.as_ref());
+            register_open_recent_actions(db.clone(), cx);
+            register_theme_actions(cx, db.clone());
+            set_app_menus(cx, db.as_ref());
 
-        open_glass_window(path.clone(), db.clone(), cx);
-        cx.activate(true);
-    });
+            open_glass_window(path.clone(), db.clone(), cx);
+            cx.activate(true);
+        });
     Ok(())
 }
 
@@ -245,7 +245,9 @@ fn register_theme_actions(cx: &mut App, db: Option<glass_db::Database>) {
 /// next launch starts on it. No-ops if the index is out of range.
 fn apply_nth_theme(idx: usize, cx: &mut App) {
     let set = crate::theme::ThemeSet::load();
-    let Some(theme) = set.all().get(idx).cloned() else { return };
+    let Some(theme) = set.all().get(idx).cloned() else {
+        return;
+    };
     let name = theme.name.clone();
     // Persist first so even if no Shell window exists, the next launch
     // picks up the new choice.
@@ -276,7 +278,9 @@ fn apply_nth_theme(idx: usize, cx: &mut App) {
 fn open_nth_recent(db: Option<glass_db::Database>, idx: usize, cx: &mut App) {
     let Some(handle) = db.clone() else { return };
     let recents = handle.recent_bundles(RECENT_SLOTS);
-    let Some(rec) = recents.into_iter().nth(idx) else { return };
+    let Some(rec) = recents.into_iter().nth(idx) else {
+        return;
+    };
     let Some(path) = rec.source_path else { return };
     open_path(PathBuf::from(path), db, cx);
 }
@@ -300,24 +304,23 @@ fn open_path(path: PathBuf, db: Option<glass_db::Database>, cx: &mut App) {
 }
 
 fn open_path_now(path: PathBuf, db: Option<glass_db::Database>, cx: &mut App) {
-    let empty_shell: Option<gpui::Entity<Shell>> =
-        cx.windows().into_iter().find_map(|wh| {
-            let typed = wh.downcast::<Shell>()?;
-            // update_window returns Err for any window currently on
-            // the stack (the slot has been .take()n out). Treat that
-            // as "not reusable" — we'd rather open a fresh window
-            // than abort.
-            cx.update_window(typed.into(), |root_view, _w, cx| {
-                let entity = root_view.downcast::<Shell>().ok()?;
-                if entity.read(cx).is_empty() {
-                    Some(entity)
-                } else {
-                    None
-                }
-            })
-            .ok()
-            .flatten()
-        });
+    let empty_shell: Option<gpui::Entity<Shell>> = cx.windows().into_iter().find_map(|wh| {
+        let typed = wh.downcast::<Shell>()?;
+        // update_window returns Err for any window currently on
+        // the stack (the slot has been .take()n out). Treat that
+        // as "not reusable" — we'd rather open a fresh window
+        // than abort.
+        cx.update_window(typed.into(), |root_view, _w, cx| {
+            let entity = root_view.downcast::<Shell>().ok()?;
+            if entity.read(cx).is_empty() {
+                Some(entity)
+            } else {
+                None
+            }
+        })
+        .ok()
+        .flatten()
+    });
     if let Some(shell) = empty_shell {
         shell.update(cx, |s, _| {
             s.source_path = Some(path.clone());
@@ -407,9 +410,7 @@ fn set_app_menus(cx: &mut App, db: Option<&glass_db::Database>) {
         gpui::Menu::new("File").items({
             let mut items: Vec<gpui::MenuItem> = vec![
                 gpui::MenuItem::action("Open…", OpenFile),
-                gpui::MenuItem::submenu(
-                    gpui::Menu::new("Open Recent").items(recent_items),
-                ),
+                gpui::MenuItem::submenu(gpui::Menu::new("Open Recent").items(recent_items)),
                 gpui::MenuItem::action("Close File", CloseFile),
                 gpui::MenuItem::separator(),
                 gpui::MenuItem::action("New Window", NewWindow),
@@ -421,18 +422,13 @@ fn set_app_menus(cx: &mut App, db: Option<&glass_db::Database>) {
         gpui::Menu::new("View").items([
             gpui::MenuItem::action("Search…", TogglePalette),
             gpui::MenuItem::separator(),
-            gpui::MenuItem::submenu(
-                gpui::Menu::new("Theme").items(build_theme_items()),
-            ),
+            gpui::MenuItem::submenu(gpui::Menu::new("Theme").items(build_theme_items())),
         ]),
         gpui::Menu::new("Window").items([]),
     ]);
 }
 
-fn open_file_dialog_and_window(
-    db: Option<glass_db::Database>,
-    cx: &mut App,
-) {
+fn open_file_dialog_and_window(db: Option<glass_db::Database>, cx: &mut App) {
     let receiver = cx.prompt_for_paths(gpui::PathPromptOptions {
         files: true,
         directories: false,
@@ -440,8 +436,12 @@ fn open_file_dialog_and_window(
         prompt: Some(gpui::SharedString::from("Open APK / IPA / binary")),
     });
     cx.spawn(async move |cx| {
-        let Ok(Ok(Some(paths))) = receiver.await else { return };
-        let Some(path) = paths.into_iter().next() else { return };
+        let Ok(Ok(Some(paths))) = receiver.await else {
+            return;
+        };
+        let Some(path) = paths.into_iter().next() else {
+            return;
+        };
         cx.update(|cx| open_path(path, db, cx));
     })
     .detach();
@@ -450,11 +450,7 @@ fn open_file_dialog_and_window(
 /// Open a Glass window with the user's last-known size (centered fall
 /// back when there isn't one). Persists size on resize/move so the
 /// next launch reopens at the same bounds.
-fn open_glass_window(
-    path: Option<PathBuf>,
-    db: Option<glass_db::Database>,
-    cx: &mut App,
-) {
+fn open_glass_window(path: Option<PathBuf>, db: Option<glass_db::Database>, cx: &mut App) {
     let settings = glass_db::load_window_settings();
     let mut bounds = match settings.bounds {
         Some(b) => Bounds {
@@ -488,9 +484,8 @@ fn open_glass_window(
             // and elsewhere. Loader updates this to the bundle name
             // once a bundle finishes loading.
             window.set_window_title("Glass");
-            let shell = cx.new(|cx| {
-                Shell::new(path_for_window.clone(), db_for_window.clone(), window, cx)
-            });
+            let shell =
+                cx.new(|cx| Shell::new(path_for_window.clone(), db_for_window.clone(), window, cx));
             // Populate the Frida scripts panel from the user's
             // library before the first render — the panel
             // refresh API expects a `Context<Shell>`, so we run
@@ -554,8 +549,9 @@ fn spawn_annotation_reload_poll(shell: &gpui::Entity<Shell>, cx: &mut App) {
     };
     let weak = shell.downgrade();
     cx.spawn(async move |cx| {
-        let mut last_mtime: Option<std::time::SystemTime> =
-            std::fs::metadata(&db_path).ok().and_then(|m| m.modified().ok());
+        let mut last_mtime: Option<std::time::SystemTime> = std::fs::metadata(&db_path)
+            .ok()
+            .and_then(|m| m.modified().ok());
         loop {
             cx.background_executor()
                 .timer(std::time::Duration::from_secs(2))
@@ -660,7 +656,11 @@ fn spawn_frida_probe(shell: &gpui::Entity<Shell>, cx: &mut App) {
                     .get(&id)
                     .map(|c| c.probed_at.elapsed() >= PROBE_TTL)
                     .unwrap_or(true);
-                if stale { Some(id) } else { None }
+                if stale {
+                    Some(id)
+                } else {
+                    None
+                }
             });
             let Some(id) = target else { continue };
             // Snapshot the bits the cross-check needs:
@@ -671,16 +671,14 @@ fn spawn_frida_probe(shell: &gpui::Entity<Shell>, cx: &mut App) {
             //     cache entry from a previous session.
             //   * Device manager handle for the ADB
             //     fallback verification.
-            let package_name = cx
-                .update_entity(&entity, |shell, _cx| {
-                    shell
-                        .bundle()
-                        .and_then(|b| b.android_manifest.as_ref())
-                        .and_then(|m| m.package_name().map(|s| s.to_string()))
-                });
-            let device_manager = cx.update_entity(&entity, |shell, _cx| {
-                shell.device_manager.clone()
+            let package_name = cx.update_entity(&entity, |shell, _cx| {
+                shell
+                    .bundle()
+                    .and_then(|b| b.android_manifest.as_ref())
+                    .and_then(|m| m.package_name().map(|s| s.to_string()))
             });
+            let device_manager =
+                cx.update_entity(&entity, |shell, _cx| shell.device_manager.clone());
             // Run the actual frida call on a dedicated OS
             // thread, with a hard timeout on the async side.
             // frida-core's `enumerate_processes` can block
@@ -700,8 +698,7 @@ fn spawn_frida_probe(shell: &gpui::Entity<Shell>, cx: &mut App) {
             std::thread::spawn(move || {
                 let _ = tx.send(glass_frida::FridaRuntime::probe(&probe_id));
             });
-            const PROBE_TIMEOUT: std::time::Duration =
-                std::time::Duration::from_secs(4);
+            const PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(4);
             // Poll the channel + race against a timer task.
             // 50 ms granularity is plenty for a 4 s budget and
             // keeps the poll task itself responsive.
@@ -734,12 +731,8 @@ fn spawn_frida_probe(shell: &gpui::Entity<Shell>, cx: &mut App) {
             // long-lived daemon; the cache rarely lies); for
             // Gadget we need an independent "yes the app is
             // running" signal from ADB.
-            let final_result = reconcile_gadget_via_adb(
-                &id,
-                result,
-                package_name.as_deref(),
-                &device_manager,
-            );
+            let final_result =
+                reconcile_gadget_via_adb(&id, result, package_name.as_deref(), &device_manager);
             cx.update_entity(&entity, |shell, cx| {
                 shell.frida_probes.insert(
                     id,
@@ -796,9 +789,7 @@ fn reconcile_gadget_via_adb(
     let Ok(status) = device_manager.backend_status().adb.clone() else {
         return result;
     };
-    let backend = match glass_device::adb::AdbBackend::with_override(
-        Some(status.binary_path),
-    ) {
+    let backend = match glass_device::adb::AdbBackend::with_override(Some(status.binary_path)) {
         Ok(b) => b,
         Err(_) => return result,
     };
@@ -843,12 +834,9 @@ fn spawn_debug_dock_pump(shell: &gpui::Entity<Shell>, cx: &mut App) {
             // Pull a clone of the session (cheap — just two
             // Arcs) so we can drain events without holding a
             // borrow on Shell.
-            let session_opt: Option<glass_frida::Session> =
-                cx.update_entity(&entity, |shell, _cx| {
-                    shell
-                        .debug_dock
-                        .as_ref()
-                        .and_then(|d| d.session.clone())
+            let session_opt: Option<glass_frida::Session> = cx
+                .update_entity(&entity, |shell, _cx| {
+                    shell.debug_dock.as_ref().and_then(|d| d.session.clone())
                 });
             let events = session_opt
                 .as_ref()
@@ -904,10 +892,7 @@ fn route_session_event(shell: &mut Shell, ev: glass_frida::SessionEvent) {
                     .and_then(|s| s.strip_suffix(';'))
                     .map(|s| s.replace('/', "."))
                     .unwrap_or_else(|| key.class_jni.clone());
-                let line = format!(
-                    "{class_short}.{}  {}",
-                    key.method_name, inv.summary
-                );
+                let line = format!("{class_short}.{}  {}", key.method_name, inv.summary);
                 if let Some(bundle) = shell.bundle_mut() {
                     bundle.traces.push_invocation(&key, inv);
                 }
@@ -928,10 +913,7 @@ fn route_session_event(shell: &mut Shell, ev: glass_frida::SessionEvent) {
                 // Hooks render with an extra prefix marker so
                 // the user can distinguish trace vs hook
                 // events in the unified log.
-                let line = format!(
-                    "⚙ {class_short}.{}  {}",
-                    key.method_name, inv.summary
-                );
+                let line = format!("⚙ {class_short}.{}  {}", key.method_name, inv.summary);
                 // Build hook invocation reusing the trace
                 // helper since the wire format is identical.
                 let hook_inv = crate::hooks::Invocation {
@@ -946,19 +928,13 @@ fn route_session_event(shell: &mut Shell, ev: glass_frida::SessionEvent) {
                 return;
             }
             // Untracked script (smoke test or M3.4 plumbing).
-            push_dock_log_line(
-                shell,
-                format!("[script {script_id}] {payload}"),
-            );
+            push_dock_log_line(shell, format!("[script {script_id}] {payload}"));
         }
         glass_frida::SessionEvent::ScriptLog {
             script_id,
             level,
             message,
-        } => push_dock_log_line(
-            shell,
-            format!("[script {script_id} {level}] {message}"),
-        ),
+        } => push_dock_log_line(shell, format!("[script {script_id} {level}] {message}")),
         glass_frida::SessionEvent::ScriptError {
             script_id,
             description,
@@ -983,10 +959,7 @@ fn route_session_event(shell: &mut Shell, ev: glass_frida::SessionEvent) {
                     }
                 }
             }
-            push_dock_log_line(
-                shell,
-                format!("[script {script_id} ERR] {description}"),
-            );
+            push_dock_log_line(shell, format!("[script {script_id} ERR] {description}"));
         }
         glass_frida::SessionEvent::Detached { reason } => {
             push_dock_log_line(shell, format!("session detached: {reason}"));
@@ -1007,14 +980,9 @@ fn route_session_event(shell: &mut Shell, ev: glass_frida::SessionEvent) {
 /// We collapse everything into a single-line summary so the
 /// trace pane can render a clean column of text. Each variant
 /// stores the kind tag (Call/Return) for grouping later.
-fn invocation_from_payload(
-    payload: &serde_json::Value,
-) -> crate::traces::Invocation {
+fn invocation_from_payload(payload: &serde_json::Value) -> crate::traces::Invocation {
     use crate::traces::{Invocation, InvocationKind};
-    let kind = payload
-        .get("kind")
-        .and_then(|k| k.as_str())
-        .unwrap_or("");
+    let kind = payload.get("kind").and_then(|k| k.as_str()).unwrap_or("");
     let (inv_kind, summary) = match kind {
         "call" => {
             let args: Vec<String> = payload
@@ -1029,23 +997,14 @@ fn invocation_from_payload(
             (InvocationKind::Call, format!("call({})", args.join(", ")))
         }
         "return" => {
-            let v = payload
-                .get("value")
-                .and_then(|v| v.as_str())
-                .unwrap_or("?");
+            let v = payload.get("value").and_then(|v| v.as_str()).unwrap_or("?");
             (InvocationKind::Return, format!("→ {v}"))
         }
         "throw" => {
-            let e = payload
-                .get("error")
-                .and_then(|v| v.as_str())
-                .unwrap_or("?");
+            let e = payload.get("error").and_then(|v| v.as_str()).unwrap_or("?");
             (InvocationKind::Return, format!("↯ {e}"))
         }
-        "ready" => (
-            InvocationKind::Call,
-            "(trace ready)".to_string(),
-        ),
+        "ready" => (InvocationKind::Call, "(trace ready)".to_string()),
         "setup-info" => {
             // Diagnostic ping from the script's preamble.
             // Tells us whether Frida's Java bridge exists
@@ -1077,14 +1036,8 @@ fn invocation_from_payload(
             // a hostile object). Surfaced so the user sees
             // it without bringing down the app. `phase` is
             // either "format-args" or "format-return".
-            let phase = payload
-                .get("phase")
-                .and_then(|v| v.as_str())
-                .unwrap_or("?");
-            let err = payload
-                .get("error")
-                .and_then(|v| v.as_str())
-                .unwrap_or("?");
+            let phase = payload.get("phase").and_then(|v| v.as_str()).unwrap_or("?");
+            let err = payload.get("error").and_then(|v| v.as_str()).unwrap_or("?");
             (
                 InvocationKind::Call,
                 format!("(wrapper-error {phase}) {err}"),
@@ -1132,18 +1085,16 @@ fn push_dock_log_line(shell: &mut Shell, line: String) {
 /// after the last edit). Cheap when nothing is dirty.
 fn spawn_smali_editor_reparse_poll(shell: &gpui::Entity<Shell>, cx: &mut App) {
     let weak = shell.downgrade();
-    cx.spawn(async move |cx| {
-        loop {
-            cx.background_executor()
-                .timer(std::time::Duration::from_millis(250))
-                .await;
-            let Some(entity) = weak.upgrade() else { break };
-            cx.update_entity(&entity, |shell, cx| {
-                shell.reparse_idle_smali_editors(cx);
-                shell.reparse_idle_plist_editors(cx);
-                shell.reparse_idle_manifest_editors(cx);
-            });
-        }
+    cx.spawn(async move |cx| loop {
+        cx.background_executor()
+            .timer(std::time::Duration::from_millis(250))
+            .await;
+        let Some(entity) = weak.upgrade() else { break };
+        cx.update_entity(&entity, |shell, cx| {
+            shell.reparse_idle_smali_editors(cx);
+            shell.reparse_idle_plist_editors(cx);
+            shell.reparse_idle_manifest_editors(cx);
+        });
     })
     .detach();
 }
@@ -1151,18 +1102,16 @@ fn spawn_smali_editor_reparse_poll(shell: &gpui::Entity<Shell>, cx: &mut App) {
 fn spawn_flush_timer(shell: &gpui::Entity<Shell>, db: glass_db::Database, cx: &mut App) {
     let interval = db.flush_interval();
     let weak = shell.downgrade();
-    cx.spawn(async move |cx| {
-        loop {
-            cx.background_executor().timer(interval).await;
-            if weak.upgrade().is_none() {
-                if let Err(e) = db.flush() {
-                    tracing::warn!("glass-db final flush failed: {e:#}");
-                }
-                break;
-            }
+    cx.spawn(async move |cx| loop {
+        cx.background_executor().timer(interval).await;
+        if weak.upgrade().is_none() {
             if let Err(e) = db.flush() {
-                tracing::warn!("glass-db flush failed: {e:#}");
+                tracing::warn!("glass-db final flush failed: {e:#}");
             }
+            break;
+        }
+        if let Err(e) = db.flush() {
+            tracing::warn!("glass-db flush failed: {e:#}");
         }
     })
     .detach();
@@ -1173,9 +1122,9 @@ fn spawn_loader(shell: &gpui::Entity<Shell>, path: PathBuf, cx: &mut App) {
     shell.update(cx, |s, _| s.progress = Some(progress.clone()));
 
     let bg_progress = progress.clone();
-    let loader_task = cx.background_executor().spawn(async move {
-        load_bundle_blocking(path, bg_progress)
-    });
+    let loader_task = cx
+        .background_executor()
+        .spawn(async move { load_bundle_blocking(path, bg_progress) });
 
     let weak = shell.downgrade();
     let progress_for_poll = progress.clone();
@@ -1205,10 +1154,8 @@ fn spawn_loader(shell: &gpui::Entity<Shell>, path: PathBuf, cx: &mut App) {
                     // first point we have both the artifact list and
                     // the DB handle in the same place.
                     if let Some(db) = shell.db_ref() {
-                        let mut idx = crate::annotations::load_for_artifacts(
-                            db,
-                            &bundle.artifact_ids,
-                        );
+                        let mut idx =
+                            crate::annotations::load_for_artifacts(db, &bundle.artifact_ids);
                         // One-time upgrade of legacy `MethodLine`
                         // annotations to op-index keys. Runs while
                         // we still have both the DB handle and the
@@ -1285,13 +1232,15 @@ fn spawn_xref_builders(bundle: &crate::LoadedBundle, cx: &mut App) {
         let progress = Arc::new(Mutex::new(XrefProgress {
             label: "DEX callers".to_string(),
             current: 0,
-            total: kinds.iter().filter(|k| matches!(k, crate::LeafKind::SmaliClass { .. })).count(),
+            total: kinds
+                .iter()
+                .filter(|k| matches!(k, crate::LeafKind::SmaliClass { .. }))
+                .count(),
         }));
         *slot.write() = XrefIndexState::Building(progress.clone());
         cx.background_executor()
             .spawn(async move {
-                let result =
-                    crate::xref::build_dex_callers(&bodies, &kinds, &progress);
+                let result = crate::xref::build_dex_callers(&bodies, &kinds, &progress);
                 *slot.write() = XrefIndexState::Ready(Arc::new(result));
             })
             .detach();
@@ -1309,19 +1258,13 @@ fn spawn_xref_builders(bundle: &crate::LoadedBundle, cx: &mut App) {
         let progress = Arc::new(Mutex::new(XrefProgress {
             label: "Native references".to_string(),
             current: 0,
-            total: text_sections
-                .values()
-                .map(|t| t.instruction_count())
-                .sum(),
+            total: text_sections.values().map(|t| t.instruction_count()).sum(),
         }));
         *slot.write() = XrefIndexState::Building(progress.clone());
         cx.background_executor()
             .spawn(async move {
-                let xrefs = crate::xref::build_native_xrefs(
-                    &text_sections,
-                    &data_sections,
-                    &progress,
-                );
+                let xrefs =
+                    crate::xref::build_native_xrefs(&text_sections, &data_sections, &progress);
                 *slot.write() = XrefIndexState::Ready(Arc::new(xrefs));
             })
             .detach();

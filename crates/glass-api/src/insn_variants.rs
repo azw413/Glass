@@ -138,15 +138,11 @@ impl SlotSpec {
             RdSp | RnSp => SlotSpec::Gp { sp: true },
             Pairreg => SlotSpec::Other,
             Fd | Fn | Fm | Fa | Ft | Ft2 | Sd | Sn | Sm => SlotSpec::FpReg,
-            Vd | Vn | Vm | VdD1 | VnD1 | Ed | En | Em | Lvn | Lvt | LvtAl | Let => {
-                SlotSpec::VecReg
-            }
+            Vd | Vn | Vm | VdD1 | VnD1 | Ed | En | Em | Lvn | Lvt | LvtAl | Let => SlotSpec::VecReg,
             Cn | Cm => SlotSpec::System,
             Idx | ImmVlsl | ImmVlsr | SimdImm | SimdImmSft | SimdFpimm | ShllImm | Imm0
-            | Fpimm0 | Fpimm | Immr | Imms | Width | Imm | Uimm3Op1 | Uimm3Op2 | Uimm4
-            | Uimm7 | BitNum | Exc | CcmpImm | Nzcv | Limm | Aimm | Half | Fbits | ImmMov => {
-                SlotSpec::Imm
-            }
+            | Fpimm0 | Fpimm | Immr | Imms | Width | Imm | Uimm3Op1 | Uimm3Op2 | Uimm4 | Uimm7
+            | BitNum | Exc | CcmpImm | Nzcv | Limm | Aimm | Half | Fbits | ImmMov => SlotSpec::Imm,
             Cond | Cond1 => SlotSpec::Cond,
             AddrAdrp | AddrPcrel14 | AddrPcrel19 | AddrPcrel21 | AddrPcrel26 => SlotSpec::PcRel,
             AddrSimple | AddrRegoff | AddrSimm7 | AddrSimm9 | AddrSimm92 | AddrUimm12
@@ -436,8 +432,7 @@ mod tests {
         let armv7_movs: Vec<_> = v
             .iter()
             .filter(|v| {
-                v.mnemonic == "mov"
-                    && matches!(v.isa, VariantIsa::ArmThumb | VariantIsa::ArmA32)
+                v.mnemonic == "mov" && matches!(v.isa, VariantIsa::ArmThumb | VariantIsa::ArmA32)
             })
             .collect();
         assert!(!armv7_movs.is_empty(), "ARMv7 mov variants should exist");
@@ -449,8 +444,7 @@ mod tests {
         let pushes: Vec<_> = v
             .iter()
             .filter(|v| {
-                v.mnemonic == "push"
-                    && matches!(v.isa, VariantIsa::ArmThumb | VariantIsa::ArmA32)
+                v.mnemonic == "push" && matches!(v.isa, VariantIsa::ArmThumb | VariantIsa::ArmA32)
             })
             .collect();
         assert!(!pushes.is_empty(), "ARMv7 push exists");

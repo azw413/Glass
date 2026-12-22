@@ -35,7 +35,9 @@ impl Shell {
                 format!("{c}->{m}#{line}")
             }
             glass_db::AnnotationKey::OpIndex {
-                class_jni, method_decl, op_index,
+                class_jni,
+                method_decl,
+                op_index,
             } => format!("{class_jni}->{method_decl}#op{op_index}"),
         };
         let chip = match facet {
@@ -60,7 +62,9 @@ impl Shell {
     /// while `annotation_edit` is set). Writes through glass-api,
     /// refreshes the in-memory index, opens the pane on success.
     pub(crate) fn commit_annotation_edit(&mut self, cx: &mut Context<Self>) {
-        let Some(edit) = self.annotation_edit.take() else { return };
+        let Some(edit) = self.annotation_edit.take() else {
+            return;
+        };
         let value = self.palette_query.text().to_string();
         self.palette_query.clear();
         self.palette_open = false;
@@ -138,7 +142,9 @@ impl Shell {
     /// Activator for a swatch click in the colour picker. `rgba ==
     /// None` means "clear the colour facet".
     pub(crate) fn pick_colour(&mut self, rgba: Option<u32>, cx: &mut Context<Self>) {
-        let Some(picker) = self.colour_picker.take() else { return };
+        let Some(picker) = self.colour_picker.take() else {
+            return;
+        };
         let result = self.write_annotation(picker.artifact, picker.key, |a| {
             a.colour = rgba;
         });

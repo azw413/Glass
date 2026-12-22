@@ -21,16 +21,11 @@ use crate::facade::DecodedInsn;
 /// covering symbol's end or the section end (whichever is smaller).
 /// ARMv7 path: upstream's recursive-descent disassembler, picking
 /// ARM vs Thumb mode from the low bit of the entry address.
-pub fn disassemble_function_at(
-    container: &Container,
-    entry_addr: u64,
-) -> Option<Vec<DecodedInsn>> {
+pub fn disassemble_function_at(container: &Container, entry_addr: u64) -> Option<Vec<DecodedInsn>> {
     match container.architecture {
         Architecture::Aarch64 => disassemble_function_aarch64(container, entry_addr),
         Architecture::Arm => disassemble_function_arm(container, entry_addr),
-        Architecture::X86_64 | Architecture::X86 => {
-            disassemble_function_x86(container, entry_addr)
-        }
+        Architecture::X86_64 | Architecture::X86 => disassemble_function_x86(container, entry_addr),
         Architecture::Other => None,
         // mcforge marks Architecture non-exhaustive; unsupported future
         // architectures simply have no disassembly path here yet.
@@ -44,10 +39,7 @@ pub fn disassemble_function_at(
 /// the function's extent (via a `SymbolMap`) clamp the result, but the
 /// bare entry-point case sweeps to the section end. Returns `None` when
 /// `entry_addr` is outside every text section.
-fn disassemble_function_x86(
-    container: &Container,
-    entry_addr: u64,
-) -> Option<Vec<DecodedInsn>> {
+fn disassemble_function_x86(container: &Container, entry_addr: u64) -> Option<Vec<DecodedInsn>> {
     let bitness = x86::bitness_for_architecture(container.architecture)?;
     let section = container.sections.iter().find(|s| {
         matches!(s.kind, SectionKind::Text)
@@ -120,10 +112,7 @@ fn disassemble_function_aarch64(
     }
 }
 
-fn disassemble_function_arm(
-    container: &Container,
-    entry_addr: u64,
-) -> Option<Vec<DecodedInsn>> {
+fn disassemble_function_arm(container: &Container, entry_addr: u64) -> Option<Vec<DecodedInsn>> {
     let fd = armv7::disassemble_function_at(container, entry_addr)?;
     let mut out: Vec<DecodedInsn> = Vec::new();
     match fd {

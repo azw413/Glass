@@ -20,11 +20,7 @@ use crate::DispatchError;
 
 type Result<T> = std::result::Result<T, DispatchError>;
 
-pub(crate) fn call(
-    name: &str,
-    args: &Value,
-    state: &crate::state::StateHandle,
-) -> Result<String> {
+pub(crate) fn call(name: &str, args: &Value, state: &crate::state::StateHandle) -> Result<String> {
     let start = Instant::now();
     let data: Value = match name {
         // ---- Stateful bundle lifecycle ----------------------------
@@ -173,21 +169,13 @@ pub(crate) fn call(
                 None => None,
             };
             let limit = opt_usize(args, "limit").or(Some(200));
-            json_of(&bundle.types(
-                artifact.as_deref(),
-                kind,
-                package.as_deref(),
-                limit,
-            )?)?
+            json_of(&bundle.types(artifact.as_deref(), kind, package.as_deref(), limit)?)?
         }
         "type" => {
             let bundle = open(args, state)?;
             let artifact = require_str(args, "artifact")?;
             let name = require_str(args, "name")?;
-            let raw = args
-                .get("raw")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(false);
+            let raw = args.get("raw").and_then(|v| v.as_bool()).unwrap_or(false);
             json_of(&bundle.type_detail(&artifact, &name, raw)?)?
         }
         "scripts" => {
@@ -206,14 +194,11 @@ pub(crate) fn call(
             let name = require_str(args, "name")?;
             let body = require_str(args, "body")?;
             let description = opt_str(args, "description");
-            let tags = args
-                .get("tags")
-                .and_then(|v| v.as_array())
-                .map(|arr| {
-                    arr.iter()
-                        .filter_map(|v| v.as_str().map(str::to_owned))
-                        .collect::<Vec<_>>()
-                });
+            let tags = args.get("tags").and_then(|v| v.as_array()).map(|arr| {
+                arr.iter()
+                    .filter_map(|v| v.as_str().map(str::to_owned))
+                    .collect::<Vec<_>>()
+            });
             json_of(&glass_api::write_script(
                 &name,
                 &body,
@@ -384,17 +369,11 @@ pub(crate) fn call(
             let artifact_id = bundle
                 .resolve_artifact(&artifact_ref)
                 .ok_or_else(|| {
-                    DispatchError::Other(format!(
-                        "no artifact matches {artifact_ref:?}"
-                    ))
+                    DispatchError::Other(format!("no artifact matches {artifact_ref:?}"))
                 })?
                 .clone();
             let vaddr = u64::from_str_radix(addr_str.trim_start_matches("0x"), 16)
-                .map_err(|e| {
-                    DispatchError::Other(format!(
-                        "bad hex address {addr_str:?}: {e}"
-                    ))
-                })?;
+                .map_err(|e| DispatchError::Other(format!("bad hex address {addr_str:?}: {e}")))?;
             let (new_bytes, kind, source_text) = match (insn, bytes) {
                 (Some(insn_src), None) => {
                     let bytes_vec = glass_api::compile_insn_at(&insn_src, vaddr, None)?;
@@ -410,10 +389,14 @@ pub(crate) fn call(
                     (bytes_vec, glass_api::PatchKind::Bytes, display)
                 }
                 (Some(_), Some(_)) => {
-                    return Err(DispatchError::Other("provide either `insn` or `bytes`, not both".to_string()))
+                    return Err(DispatchError::Other(
+                        "provide either `insn` or `bytes`, not both".to_string(),
+                    ))
                 }
                 (None, None) => {
-                    return Err(DispatchError::Other("provide `insn` or `bytes`".to_string()))
+                    return Err(DispatchError::Other(
+                        "provide `insn` or `bytes`".to_string(),
+                    ))
                 }
             };
             let mut pf = glass_api::PatchFile::read_or_default(&patches_path)?;
@@ -452,8 +435,7 @@ pub(crate) fn call(
             }
             let parsed = glass_api::parse_smali_class(&body)?;
             let bundle = glass_api::open(&path)?;
-            let (artifact_id, class_jni) =
-                bundle.resolve_smali_class(&class_ref)?;
+            let (artifact_id, class_jni) = bundle.resolve_smali_class(&class_ref)?;
             let body_jni = glass_api::smali_class_jni(&parsed);
             if body_jni != class_jni {
                 return Err(DispatchError::Other(format!(
@@ -498,9 +480,7 @@ pub(crate) fn call(
             // as the CLI verb; the gadget-injection flow lives
             // in the GUI.
             let additions = glass_api::ApkAdditions::new();
-            glass_api::export_to_path_with_smali(
-                &bundle, &edit_map, &smali_map, &additions, &out,
-            )?;
+            glass_api::export_to_path_with_smali(&bundle, &edit_map, &smali_map, &additions, &out)?;
             json_of(&serde_json::json!({
                 "out": out,
                 "edits_applied": edits_applied,
@@ -516,14 +496,11 @@ pub(crate) fn call(
             // after `adb forward tcp:27042 tcp:27042`. For
             // frida-server mode `frida-ls-devices` shows the
             // remote endpoint. Replaces any existing session.
-            let host = opt_str(args, "host")
-                .unwrap_or_else(|| "127.0.0.1:27042".to_string());
-            let pid = args
-                .get("pid")
-                .and_then(|v| v.as_u64())
-                .ok_or_else(|| DispatchError::Other(
-                    "missing required u32 arg \"pid\"".into(),
-                ))? as u32;
+            let host = opt_str(args, "host").unwrap_or_else(|| "127.0.0.1:27042".to_string());
+            let pid =
+                args.get("pid").and_then(|v| v.as_u64()).ok_or_else(|| {
+                    DispatchError::Other("missing required u32 arg \"pid\"".into())
+                })? as u32;
             // Drop any prior session before spawning a new actor.
             {
                 let mut st = state.lock();
@@ -561,8 +538,7 @@ pub(crate) fn call(
             // and attach to it paused. Returns the new pid; call
             // `frida-load-script` to set up instrumentation, then
             // `frida-resume` with the same pid to let it run.
-            let host = opt_str(args, "host")
-                .unwrap_or_else(|| "127.0.0.1:27042".to_string());
+            let host = opt_str(args, "host").unwrap_or_else(|| "127.0.0.1:27042".to_string());
             let program = require_str(args, "program")?;
             // Tear down any prior session first.
             {
@@ -623,8 +599,7 @@ pub(crate) fn call(
             // JS (use frida's repl semantics). Returns a
             // `script_id` to use for unload / post-message / event
             // routing.
-            let name_arg = opt_str(args, "name")
-                .unwrap_or_else(|| "mcp-script".to_string());
+            let name_arg = opt_str(args, "name").unwrap_or_else(|| "mcp-script".to_string());
             let source = require_str(args, "source")?;
             let session = clone_frida(state)?;
             let id = session.alloc_script_id();
@@ -637,9 +612,9 @@ pub(crate) fn call(
             let id = args
                 .get("script_id")
                 .and_then(|v| v.as_u64())
-                .ok_or_else(|| DispatchError::Other(
-                    "missing required u32 arg \"script_id\"".into(),
-                ))? as u32;
+                .ok_or_else(|| {
+                    DispatchError::Other("missing required u32 arg \"script_id\"".into())
+                })? as u32;
             let session = clone_frida(state)?;
             session.unload_script(id).map_err(DispatchError::Other)?;
             json!({ "unloaded": id })
@@ -653,14 +628,12 @@ pub(crate) fn call(
             let id = args
                 .get("script_id")
                 .and_then(|v| v.as_u64())
-                .ok_or_else(|| DispatchError::Other(
-                    "missing required u32 arg \"script_id\"".into(),
-                ))? as u32;
+                .ok_or_else(|| {
+                    DispatchError::Other("missing required u32 arg \"script_id\"".into())
+                })? as u32;
             let message_value = args
                 .get("message")
-                .ok_or_else(|| DispatchError::Other(
-                    "missing required arg \"message\"".into(),
-                ))?;
+                .ok_or_else(|| DispatchError::Other("missing required arg \"message\"".into()))?;
             let payload = match message_value {
                 Value::String(s) => s.clone(),
                 other => serde_json::to_string(other)?,
@@ -677,10 +650,7 @@ pub(crate) fn call(
             // this on a tick to surface `send(...)` from scripts.
             let session = clone_frida(state)?;
             let events = session.poll_events();
-            let rendered: Vec<Value> = events
-                .into_iter()
-                .map(render_session_event)
-                .collect();
+            let rendered: Vec<Value> = events.into_iter().map(render_session_event).collect();
             json!({ "events": rendered })
         }
         // ---- Devices ------------------------------------------------
@@ -767,9 +737,9 @@ pub(crate) fn call(
             let cmd_args: Vec<String> = args
                 .get("args")
                 .and_then(|v| v.as_array())
-                .ok_or_else(|| DispatchError::Other(
-                    "missing required string-array arg \"args\"".into(),
-                ))?
+                .ok_or_else(|| {
+                    DispatchError::Other("missing required string-array arg \"args\"".into())
+                })?
                 .iter()
                 .filter_map(|v| v.as_str().map(str::to_owned))
                 .collect();
@@ -784,12 +754,10 @@ pub(crate) fn call(
         "frida-resume" => {
             // Unblock a gadget loaded with `on_load: wait`. Cheap
             // no-op once already resumed.
-            let pid = args
-                .get("pid")
-                .and_then(|v| v.as_u64())
-                .ok_or_else(|| DispatchError::Other(
-                    "missing required u32 arg \"pid\"".into(),
-                ))? as u32;
+            let pid =
+                args.get("pid").and_then(|v| v.as_u64()).ok_or_else(|| {
+                    DispatchError::Other("missing required u32 arg \"pid\"".into())
+                })? as u32;
             let session = clone_frida(state)?;
             session.resume(pid).map_err(DispatchError::Other)?;
             json!({ "resumed": pid })
@@ -869,10 +837,7 @@ fn json_of<T: serde::Serialize>(v: &T) -> Result<Value> {
 /// per-block events. When a bundle is open in state and the
 /// caller asks for `symbolise: true`, each coverage row gets
 /// a `symbol` field via `bundle.symbol_at(module, offset)`.
-fn stalker_coverage(
-    args: &Value,
-    state: &crate::state::StateHandle,
-) -> Result<Value> {
+fn stalker_coverage(args: &Value, state: &crate::state::StateHandle) -> Result<Value> {
     let modules: Vec<String> = args
         .get("modules")
         .and_then(|v| v.as_array())
@@ -921,17 +886,15 @@ fn stalker_coverage(
     'wait: loop {
         for ev in session.poll_events() {
             match &ev {
-                glass_frida::SessionEvent::ScriptMessage {
-                    script_id,
-                    payload,
-                } if *script_id == id => {
+                glass_frida::SessionEvent::ScriptMessage { script_id, payload }
+                    if *script_id == id =>
+                {
                     match payload.get("kind").and_then(|v| v.as_str()) {
                         Some("stalker-coverage-init") => {
                             init_report = Some(payload.clone());
                         }
                         Some("stalker-coverage") => {
-                            followed_tids =
-                                payload.get("followed_tids").cloned();
+                            followed_tids = payload.get("followed_tids").cloned();
                             rows = payload.get("rows").cloned();
                             break 'wait;
                         }
@@ -988,10 +951,7 @@ fn stalker_coverage(
 /// `arm64-v8a/libfoo.so` still match. Rows whose module isn't
 /// in the bundle (libc, app_process, etc.) pass through
 /// unchanged.
-fn symbolise_coverage(
-    rows: &Value,
-    state: &crate::state::StateHandle,
-) -> Value {
+fn symbolise_coverage(rows: &Value, state: &crate::state::StateHandle) -> Value {
     let arr = match rows.as_array() {
         Some(a) => a,
         None => return rows.clone(),
@@ -1027,10 +987,7 @@ fn symbolise_coverage(
             out.push(enriched);
             continue;
         };
-        let Ok(addr) = u64::from_str_radix(
-            offset_str.trim_start_matches("0x"),
-            16,
-        ) else {
+        let Ok(addr) = u64::from_str_radix(offset_str.trim_start_matches("0x"), 16) else {
             out.push(enriched);
             continue;
         };
@@ -1059,9 +1016,9 @@ fn clone_frida(state: &crate::state::StateHandle) -> Result<glass_frida::Session
         .frida
         .as_ref()
         .map(|f| f.session.clone())
-        .ok_or_else(|| DispatchError::Other(
-            "no Frida session attached — call frida-attach first".into(),
-        ))
+        .ok_or_else(|| {
+            DispatchError::Other("no Frida session attached — call frida-attach first".into())
+        })
 }
 
 fn render_session_event(ev: glass_frida::SessionEvent) -> Value {
@@ -1072,12 +1029,19 @@ fn render_session_event(ev: glass_frida::SessionEvent) -> Value {
             "script_id": script_id,
             "payload": payload,
         }),
-        ScriptError { script_id, description } => json!({
+        ScriptError {
+            script_id,
+            description,
+        } => json!({
             "kind": "error",
             "script_id": script_id,
             "description": description,
         }),
-        ScriptLog { script_id, level, message } => json!({
+        ScriptLog {
+            script_id,
+            level,
+            message,
+        } => json!({
             "kind": "log",
             "script_id": script_id,
             "level": level,
@@ -1099,12 +1063,11 @@ fn parse_kind(s: &str) -> Option<glass_api::SymbolKindName> {
     }
 }
 
-
 /// Parse a hex byte string like `"20 00 80 52"` (whitespace
 /// optional) into a Vec<u8>. Mirrors the CLI's helper.
 fn parse_hex_bytes(s: &str) -> Result<Vec<u8>> {
     let cleaned: String = s.chars().filter(|c| !c.is_whitespace()).collect();
-    if cleaned.len() % 2 != 0 {
+    if !cleaned.len().is_multiple_of(2) {
         return Err(DispatchError::Other(format!(
             "hex byte string has odd length: {s:?}"
         )));
@@ -1112,9 +1075,8 @@ fn parse_hex_bytes(s: &str) -> Result<Vec<u8>> {
     let mut out = Vec::with_capacity(cleaned.len() / 2);
     for i in (0..cleaned.len()).step_by(2) {
         let pair = &cleaned[i..i + 2];
-        let byte = u8::from_str_radix(pair, 16).map_err(|e| {
-            DispatchError::Other(format!("non-hex pair {pair:?}: {e}"))
-        })?;
+        let byte = u8::from_str_radix(pair, 16)
+            .map_err(|e| DispatchError::Other(format!("non-hex pair {pair:?}: {e}")))?;
         out.push(byte);
     }
     Ok(out)

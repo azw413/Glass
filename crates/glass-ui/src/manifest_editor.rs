@@ -45,8 +45,7 @@ impl Shell {
 
         let Some(body) = body else { return };
         let mut tab = crate::Tab::new(kind);
-        let mut editor = CodeEditor::from_string(body)
-            .with_highlight(HighlightMode::Xml);
+        let mut editor = CodeEditor::from_string(body).with_highlight(HighlightMode::Xml);
         if let Err(msg) = manifest_edits::validate_xml(&editor.text()) {
             editor.set_save_error(msg);
         }
@@ -59,10 +58,7 @@ impl Shell {
     /// Walk every open manifest editor tab; on idle, validate
     /// + auto-stage the buffer. Sibling of
     /// `reparse_idle_plist_editors` / `reparse_idle_smali_editors`.
-    pub(crate) fn reparse_idle_manifest_editors(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn reparse_idle_manifest_editors(&mut self, cx: &mut Context<Self>) {
         use std::time::Duration;
         const IDLE_MS: u64 = 350;
 
@@ -72,7 +68,9 @@ impl Shell {
                 crate::TabKind::ManifestEditor { artifact } => artifact.clone(),
                 _ => continue,
             };
-            let Some(editor) = tab.code_editor.as_mut() else { continue };
+            let Some(editor) = tab.code_editor.as_mut() else {
+                continue;
+            };
             if !editor.is_reparse_due(Duration::from_millis(IDLE_MS)) {
                 continue;
             }

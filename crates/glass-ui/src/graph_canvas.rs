@@ -18,13 +18,11 @@
 //! specific module just plugs in its callbacks and gets the shared
 //! look + behaviour for free.
 
-use gpui::{
-    div, prelude::*, px, AnyElement, App, Context, Pixels, SharedString, WeakEntity,
-};
+use gpui::{div, prelude::*, px, AnyElement, App, Context, Pixels, SharedString, WeakEntity};
 
 use crate::graph::{
-    bounds_unknown, compute_node_rects, render_edge_arrowhead, render_edge_segment,
-    route_edges, GraphCamera, GraphScene, NodeId, NodeRect,
+    bounds_unknown, compute_node_rects, render_edge_arrowhead, render_edge_segment, route_edges,
+    GraphCamera, GraphScene, NodeId, NodeRect,
 };
 use crate::Shell;
 
@@ -36,39 +34,34 @@ use crate::Shell;
 #[allow(clippy::type_complexity)]
 pub struct CameraHooks {
     pub pan_by: Box<dyn Fn(&mut Shell, f32, f32, &mut Context<Shell>)>,
-    pub zoom_by:
-        Box<dyn Fn(&mut Shell, gpui::Point<Pixels>, f32, &mut Context<Shell>)>,
+    pub zoom_by: Box<dyn Fn(&mut Shell, gpui::Point<Pixels>, f32, &mut Context<Shell>)>,
     pub drag_start: Box<dyn Fn(&mut Shell, gpui::Point<Pixels>)>,
     pub drag_move: Box<dyn Fn(&mut Shell, gpui::Point<Pixels>, &mut Context<Shell>)>,
     pub drag_end: Box<dyn Fn(&mut Shell)>,
     /// Receives the canvas's window-coordinate bounds on every paint.
     /// The hook should write them into the tab's camera so pan/zoom
     /// math has fresh values next frame.
-    pub set_bounds:
-        Box<dyn Fn(&mut Shell, gpui::Bounds<Pixels>)>,
+    pub set_bounds: Box<dyn Fn(&mut Shell, gpui::Bounds<Pixels>)>,
 }
 
 /// Optional node-click callback (left mouse button). Receives the
 /// Shell entity context, the `NodeId` the user clicked on, and the
 /// modifier state at click time (used to detect shift-click → new
 /// tab variants).
-pub type NodeClickFn =
-    Box<dyn Fn(&mut Shell, NodeId, gpui::Modifiers, &mut Context<Shell>)>;
+pub type NodeClickFn = Box<dyn Fn(&mut Shell, NodeId, gpui::Modifiers, &mut Context<Shell>)>;
 
 /// Optional node right-click callback. Same shape as `NodeClickFn`
 /// but receives the click position so the callback can pop a
 /// context menu at the cursor.
-pub type NodeRightClickFn = Box<
-    dyn Fn(&mut Shell, NodeId, gpui::Point<Pixels>, &mut Context<Shell>),
->;
+pub type NodeRightClickFn =
+    Box<dyn Fn(&mut Shell, NodeId, gpui::Point<Pixels>, &mut Context<Shell>)>;
 
 /// Optional node-hover callback. Fires once when the cursor enters
 /// the node's rect. The caller decides whether to do anything on
 /// exit (we don't pass the `hovered` flag through — that's an
 /// intentional simplification for the "hover to expand, no collapse"
 /// use case the DEX call graph wants).
-pub type NodeHoverFn =
-    Box<dyn Fn(&mut Shell, NodeId, &mut Context<Shell>)>;
+pub type NodeHoverFn = Box<dyn Fn(&mut Shell, NodeId, &mut Context<Shell>)>;
 
 /// Per-node content render — turns a placed rect + node id into a
 /// fully-styled element. The element should fill the rect (the
@@ -103,18 +96,12 @@ pub fn render_graph_canvas(
     let bounds_w = camera.viewport_bounds.size.width.as_f32();
     let bounds_h = camera.viewport_bounds.size.height.as_f32();
 
-    let mut scene_div = div()
-        .id(id_prefix)
-        .absolute()
-        .top_0()
-        .left_0()
-        .size_full();
+    let mut scene_div = div().id(id_prefix).absolute().top_0().left_0().size_full();
 
     // Edges first so nodes paint over them.
     for (edge, route) in scene.edges.iter().zip(routed.iter()) {
         for seg in &route.segments {
-            scene_div =
-                scene_div.child(render_edge_segment(*seg, edge.style, edge.kind));
+            scene_div = scene_div.child(render_edge_segment(*seg, edge.style, edge.kind));
         }
         scene_div = scene_div.child(render_edge_arrowhead(
             route.arrow_tip.0,
@@ -271,10 +258,7 @@ pub fn render_graph_canvas(
                 let zoom = wheel_zoom.clone();
                 cx.update_entity(&entity, |shell, cx| {
                     let delta = ev.delta.pixel_delta(px(20.));
-                    if ev.modifiers.shift
-                        || ev.modifiers.platform
-                        || ev.modifiers.control
-                    {
+                    if ev.modifiers.shift || ev.modifiers.platform || ev.modifiers.control {
                         let raw = if delta.y.as_f32().abs() > 0. {
                             delta.y.as_f32()
                         } else {
@@ -308,17 +292,14 @@ pub fn render_graph_canvas(
                 });
             }
         })
-        .on_mouse_up(
-            gpui::MouseButton::Middle,
-            move |_ev, _w, cx| {
-                if let Some(entity) = up_weak.upgrade() {
-                    let end = up_end.clone();
-                    cx.update_entity(&entity, |shell, _cx| {
-                        end(shell);
-                    });
-                }
-            },
-        );
+        .on_mouse_up(gpui::MouseButton::Middle, move |_ev, _w, cx| {
+            if let Some(entity) = up_weak.upgrade() {
+                let end = up_end.clone();
+                cx.update_entity(&entity, |shell, _cx| {
+                    end(shell);
+                });
+            }
+        });
 
     div()
         .flex_1()

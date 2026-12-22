@@ -5,8 +5,8 @@
 
 use mcforge::isa::aarch64::{
     Aarch64Mnemonic, AddressingMode, DecodedInstruction, DecodedOperand, ExtendKind,
-    ExtendedRegister, MemoryOffset, MemoryOperand, Register, RegisterClass, Shift,
-    ShiftKind, VectorElement, VectorList, VectorRegister,
+    ExtendedRegister, MemoryOffset, MemoryOperand, Register, RegisterClass, Shift, ShiftKind,
+    VectorElement, VectorList, VectorRegister,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,16 +58,36 @@ pub struct Chunk {
 
 impl Chunk {
     fn plain(s: impl Into<String>) -> Self {
-        Self { text: s.into(), kind: ChunkKind::Plain, target: None, target_text: None }
+        Self {
+            text: s.into(),
+            kind: ChunkKind::Plain,
+            target: None,
+            target_text: None,
+        }
     }
     fn punct(s: impl Into<String>) -> Self {
-        Self { text: s.into(), kind: ChunkKind::Punct, target: None, target_text: None }
+        Self {
+            text: s.into(),
+            kind: ChunkKind::Punct,
+            target: None,
+            target_text: None,
+        }
     }
     fn reg(s: impl Into<String>) -> Self {
-        Self { text: s.into(), kind: ChunkKind::Register, target: None, target_text: None }
+        Self {
+            text: s.into(),
+            kind: ChunkKind::Register,
+            target: None,
+            target_text: None,
+        }
     }
     fn imm(s: impl Into<String>) -> Self {
-        Self { text: s.into(), kind: ChunkKind::Immediate, target: None, target_text: None }
+        Self {
+            text: s.into(),
+            kind: ChunkKind::Immediate,
+            target: None,
+            target_text: None,
+        }
     }
     fn addr(s: impl Into<String>, target: u64) -> Self {
         Self {
@@ -78,13 +98,28 @@ impl Chunk {
         }
     }
     fn shift(s: impl Into<String>) -> Self {
-        Self { text: s.into(), kind: ChunkKind::Shift, target: None, target_text: None }
+        Self {
+            text: s.into(),
+            kind: ChunkKind::Shift,
+            target: None,
+            target_text: None,
+        }
     }
     fn cond(s: impl Into<String>) -> Self {
-        Self { text: s.into(), kind: ChunkKind::Condition, target: None, target_text: None }
+        Self {
+            text: s.into(),
+            kind: ChunkKind::Condition,
+            target: None,
+            target_text: None,
+        }
     }
     fn mnemonic(s: impl Into<String>) -> Self {
-        Self { text: s.into(), kind: ChunkKind::Mnemonic, target: None, target_text: None }
+        Self {
+            text: s.into(),
+            kind: ChunkKind::Mnemonic,
+            target: None,
+            target_text: None,
+        }
     }
 }
 
@@ -341,11 +376,35 @@ pub fn is_terminator(m: Aarch64Mnemonic) -> bool {
     use Aarch64Mnemonic::*;
     matches!(
         m,
-        B | Br | Bl | Blr | Ret | Eret | Drps
-        | Beq | Bne | Bcs | Bcc | Bmi | Bpl | Bvs | Bvc | Bhi | Bls
-        | Bge | Blt | Bgt | Ble
-        | Cbz | Cbnz | Tbz | Tbnz
-        | Hvc | Smc | Svc | Brk | Hlt
+        B | Br
+            | Bl
+            | Blr
+            | Ret
+            | Eret
+            | Drps
+            | Beq
+            | Bne
+            | Bcs
+            | Bcc
+            | Bmi
+            | Bpl
+            | Bvs
+            | Bvc
+            | Bhi
+            | Bls
+            | Bge
+            | Blt
+            | Bgt
+            | Ble
+            | Cbz
+            | Cbnz
+            | Tbz
+            | Tbnz
+            | Hvc
+            | Smc
+            | Svc
+            | Brk
+            | Hlt
     )
 }
 
@@ -362,9 +421,23 @@ pub fn is_conditional_branch(m: Aarch64Mnemonic) -> bool {
     use Aarch64Mnemonic::*;
     matches!(
         m,
-        Beq | Bne | Bcs | Bcc | Bmi | Bpl | Bvs | Bvc | Bhi | Bls
-        | Bge | Blt | Bgt | Ble
-        | Cbz | Cbnz | Tbz | Tbnz
+        Beq | Bne
+            | Bcs
+            | Bcc
+            | Bmi
+            | Bpl
+            | Bvs
+            | Bvc
+            | Bhi
+            | Bls
+            | Bge
+            | Blt
+            | Bgt
+            | Ble
+            | Cbz
+            | Cbnz
+            | Tbz
+            | Tbnz
     )
 }
 
@@ -378,9 +451,7 @@ pub fn is_unconditional_direct_branch(m: Aarch64Mnemonic) -> bool {
 pub fn primary_address_operand(insn: &DecodedInstruction) -> Option<u64> {
     for op in &insn.operands {
         match op {
-            DecodedOperand::BranchTarget(a) | DecodedOperand::PageTarget(a) => {
-                return Some(*a)
-            }
+            DecodedOperand::BranchTarget(a) | DecodedOperand::PageTarget(a) => return Some(*a),
             _ => {}
         }
     }

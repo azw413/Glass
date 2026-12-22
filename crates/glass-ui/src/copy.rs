@@ -51,7 +51,9 @@ impl Shell {
                 if a != artifact {
                     continue;
                 }
-                let Some(paged) = tab.listing_paged.as_ref() else { continue };
+                let Some(paged) = tab.listing_paged.as_ref() else {
+                    continue;
+                };
                 if let Some(idx) = paged.row_for_addr(addr) {
                     if let Some((page, off)) = paged.page_for_row_blocking(idx) {
                         if let Some(row) = page.get(off) {
@@ -131,10 +133,7 @@ pub(crate) fn format_listing_row(row: &ListingRow) -> String {
             ..
         } => {
             let bytes_col = format_bytes_for_copy(bytes, *len);
-            let ops = operands
-                .iter()
-                .map(|c| c.text.as_str())
-                .collect::<String>();
+            let ops = operands.iter().map(|c| c.text.as_str()).collect::<String>();
             let mut out = format!("0x{address:x}  {bytes_col}  {mnemonic}");
             if !ops.is_empty() {
                 out.push(' ');

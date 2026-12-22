@@ -64,8 +64,7 @@ pub struct BundleRecordView {
 /// no record exists.
 pub fn annotations(path: impl AsRef<Path>) -> Result<AnnotationsResult> {
     let path = path.as_ref();
-    let bytes = std::fs::read(path)
-        .with_context(|| format!("reading {}", path.display()))?;
+    let bytes = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
     let aid = ArtifactId::from_bytes(&bytes);
     let db = Database::open(false).context("opening glass-db (read-only)")?;
     let mut entries: Vec<AnnotationEntry> = db
@@ -87,8 +86,7 @@ pub fn annotations(path: impl AsRef<Path>) -> Result<AnnotationsResult> {
 /// the bundle has never been opened.
 pub fn db_dump(path: impl AsRef<Path>) -> Result<DbDumpResult> {
     let path = path.as_ref();
-    let bytes = std::fs::read(path)
-        .with_context(|| format!("reading {}", path.display()))?;
+    let bytes = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
     let bid = BundleId::from_bytes(&bytes);
     let db = Database::open(false).context("opening glass-db (read-only)")?;
     let record = db.load_bundle(&bid)?.map(|rec| BundleRecordView {
@@ -231,7 +229,10 @@ pub fn set_colour(
     key: AnnotationKeyArgs<'_>,
     rgba: &str,
 ) -> Result<AnnotationWriteResult> {
-    let s = rgba.trim().trim_start_matches("0x").trim_start_matches("0X");
+    let s = rgba
+        .trim()
+        .trim_start_matches("0x")
+        .trim_start_matches("0X");
     let colour = u32::from_str_radix(s, 16)
         .with_context(|| format!("bad RGBA hex {rgba:?} — expected 8 hex digits"))?;
     merge_one(path, key, move |a| {
@@ -245,8 +246,7 @@ pub fn clear_annotation(
     key: AnnotationKeyArgs<'_>,
 ) -> Result<AnnotationClearResult> {
     let path = path.as_ref();
-    let bytes = std::fs::read(path)
-        .with_context(|| format!("reading {}", path.display()))?;
+    let bytes = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
     let aid = ArtifactId::from_bytes(&bytes);
     let parsed = key.parse()?;
     let db = Database::open(false).context("opening glass-db")?;
@@ -277,8 +277,7 @@ fn merge_one(
     mutate: impl FnOnce(&mut Annotation),
 ) -> Result<AnnotationWriteResult> {
     let path = path.as_ref();
-    let bytes = std::fs::read(path)
-        .with_context(|| format!("reading {}", path.display()))?;
+    let bytes = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
     let aid = ArtifactId::from_bytes(&bytes);
     let parsed = key.parse()?;
     let db = Database::open(false).context("opening glass-db")?;
@@ -304,13 +303,12 @@ fn stringify_key(key: &AnnotationKey) -> (&'static str, String) {
         AnnotationKey::Symbol(s) => ("symbol", s.clone()),
         AnnotationKey::Class(c) => ("class", c.clone()),
         AnnotationKey::Method(c, m) => ("method", format!("{c}->{m}")),
-        AnnotationKey::MethodLine(c, m, line) => {
-            ("method-line", format!("{c}->{m}#{line}"))
-        }
-        AnnotationKey::OpIndex { class_jni, method_decl, op_index } => (
-            "op-index",
-            format!("{class_jni}->{method_decl}#{op_index}"),
-        ),
+        AnnotationKey::MethodLine(c, m, line) => ("method-line", format!("{c}->{m}#{line}")),
+        AnnotationKey::OpIndex {
+            class_jni,
+            method_decl,
+            op_index,
+        } => ("op-index", format!("{class_jni}->{method_decl}#{op_index}")),
     }
 }
 

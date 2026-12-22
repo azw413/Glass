@@ -31,9 +31,7 @@ pub use disasm::{disassemble_function_at, precompute_section_insns};
 pub use facade::{DecodedInsn, FusionTarget, PageBaseTracker, RegKind, RegRef};
 pub use format::{Chunk, ChunkKind};
 pub use macho_fat::thin_slice_macho;
-pub use symbol_map::{
-    demangle as demangle_symbol, Symbol, SymbolKind, SymbolMap, SymbolSources,
-};
+pub use symbol_map::{demangle as demangle_symbol, Symbol, SymbolKind, SymbolMap, SymbolSources};
 
 pub struct Arm64Binary {
     pub path: std::path::PathBuf,
@@ -44,8 +42,7 @@ pub struct Arm64Binary {
 impl Arm64Binary {
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref().to_path_buf();
-        let bytes = std::fs::read(&path)
-            .with_context(|| format!("reading {}", path.display()))?;
+        let bytes = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
         Self::from_bytes(path, bytes)
     }
 
@@ -59,14 +56,18 @@ impl Arm64Binary {
             Ok(thin) => thin,
             Err(_) => bytes,
         };
-        let container = Container::from_bytes(&bytes)
-            .context("parsing native container (ELF/Mach-O/PE)")?;
+        let container =
+            Container::from_bytes(&bytes).context("parsing native container (ELF/Mach-O/PE)")?;
         // Note: mcforge's reader is deliberately lenient and parses
         // ELF/Mach-O/PE containers across its supported architectures.
         // We keep anything that parses — the file is still inspectable —
         // and let the UI route unsupported future architectures to the
         // hex viewer. See `glass_ui::loader::is_listable`.
-        Ok(Self { path, bytes, container })
+        Ok(Self {
+            path,
+            bytes,
+            container,
+        })
     }
 }
 
@@ -81,16 +82,16 @@ pub fn linear_sweep(container: &Container) -> Result<Vec<Row>> {
     for section in container.text_sections() {
         let base = section.address;
         let bytes = &section.bytes;
-        for (i, chunk) in bytes.chunks_exact(4).enumerate() {
+        for (i, chunk) in bytes.as_chunks::<4>().0.iter().enumerate() {
             let addr = base + (i as u64) * 4;
-            let word = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+            let word = u32::from_le_bytes(*chunk);
             let text = match mcforge::isa::aarch64::decode_instruction(addr, word) {
                 Ok(insn) => format!("{insn:?}"),
                 Err(_) => format!(".word 0x{word:08x}"),
             };
             rows.push(Row {
                 address: addr,
-                bytes: [chunk[0], chunk[1], chunk[2], chunk[3]],
+                bytes: *chunk,
                 text,
             });
         }

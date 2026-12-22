@@ -50,18 +50,11 @@ impl Bundle {
     /// Native-code callers / address-takes referencing `target_addr`
     /// inside `artifact_ref`'s text section(s). Includes direct
     /// branches and resolved ADRP/ADD pairs.
-    pub fn xref_addr(
-        &self,
-        artifact_ref: &str,
-        target_addr: u64,
-    ) -> Result<XrefResult> {
+    pub fn xref_addr(&self, artifact_ref: &str, target_addr: u64) -> Result<XrefResult> {
         let art = self
             .artifacts
             .iter()
-            .find(|a| {
-                a.label == artifact_ref
-                    || a.id.to_string().starts_with(artifact_ref)
-            })
+            .find(|a| a.label == artifact_ref || a.id.to_string().starts_with(artifact_ref))
             .with_context(|| format!("no artifact matches {artifact_ref:?}"))?;
         let symbols = SymbolMap::build(&art.binary.container);
         let sites = collect_native_sites(&art.binary.container, target_addr);
@@ -72,9 +65,7 @@ impl Bundle {
             .into_iter()
             .map(|addr| XrefSite {
                 address: format!("0x{addr:x}"),
-                function: symbols
-                    .covering(addr)
-                    .map(|s| s.display_name.clone()),
+                function: symbols.covering(addr).map(|s| s.display_name.clone()),
             })
             .collect();
         Ok(XrefResult {
@@ -87,18 +78,11 @@ impl Bundle {
 
     /// Same as `xref_addr` but accepts a symbol name (display or
     /// raw). Convenience wrapper for "who calls X?".
-    pub fn callers(
-        &self,
-        artifact_ref: &str,
-        symbol_name: &str,
-    ) -> Result<XrefResult> {
+    pub fn callers(&self, artifact_ref: &str, symbol_name: &str) -> Result<XrefResult> {
         let art = self
             .artifacts
             .iter()
-            .find(|a| {
-                a.label == artifact_ref
-                    || a.id.to_string().starts_with(artifact_ref)
-            })
+            .find(|a| a.label == artifact_ref || a.id.to_string().starts_with(artifact_ref))
             .with_context(|| format!("no artifact matches {artifact_ref:?}"))?;
         let symbols = SymbolMap::build(&art.binary.container);
         let entry = symbols
@@ -181,10 +165,7 @@ impl Bundle {
     }
 }
 
-fn collect_native_sites(
-    container: &mcforge::container::Container,
-    target: u64,
-) -> Vec<u64> {
+fn collect_native_sites(container: &mcforge::container::Container, target: u64) -> Vec<u64> {
     use mcforge::container::SectionKind;
     let mut sites = Vec::new();
     for section in &container.sections {

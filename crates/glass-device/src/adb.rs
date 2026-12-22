@@ -41,18 +41,15 @@ struct CachedProps {
 }
 
 impl AdbBackend {
-    pub fn with_override(
-        override_path: Option<PathBuf>,
-    ) -> Result<Self, DeviceError> {
-        let binary = path::discover_adb(override_path.as_deref())
-            .ok_or(DeviceError::AdbNotFound)?;
+    pub fn with_override(override_path: Option<PathBuf>) -> Result<Self, DeviceError> {
+        let binary =
+            path::discover_adb(override_path.as_deref()).ok_or(DeviceError::AdbNotFound)?;
         // Sanity-probe with `adb version`. If the binary exists
         // but the user's machine can't run it (Rosetta missing,
         // wrong arch, permissions), bail with a Backend error
         // rather than the misleading "not found".
-        let version = run_capture(&binary, &["version"]).map_err(|e| {
-            DeviceError::Backend(format!("`adb version` failed: {e}"))
-        })?;
+        let version = run_capture(&binary, &["version"])
+            .map_err(|e| DeviceError::Backend(format!("`adb version` failed: {e}")))?;
         // Trim to the first line for tidiness.
         let version = version
             .lines()
@@ -105,12 +102,7 @@ impl AdbBackend {
     }
 
     fn props_for(&self, serial: &str) -> CachedProps {
-        if let Some(cached) = self
-            .cache
-            .lock()
-            .ok()
-            .and_then(|c| c.get(serial).cloned())
-        {
+        if let Some(cached) = self.cache.lock().ok().and_then(|c| c.get(serial).cloned()) {
             return cached;
         }
         let mut props = CachedProps::default();
@@ -125,13 +117,7 @@ impl AdbBackend {
         }
         if let Ok(out) = run_capture(
             &self.binary,
-            &[
-                "-s",
-                serial,
-                "shell",
-                "getprop",
-                "ro.build.version.release",
-            ],
+            &["-s", serial, "shell", "getprop", "ro.build.version.release"],
         ) {
             let trimmed = out.trim();
             if !trimmed.is_empty() {
@@ -149,11 +135,7 @@ impl AdbBackend {
     /// device-side state without going through Frida — e.g.
     /// "is this package's process actually running" or "what's
     /// the gadget's listening port."
-    pub fn shell(
-        &self,
-        serial: &str,
-        args: &[&str],
-    ) -> Result<String, crate::DeviceError> {
+    pub fn shell(&self, serial: &str, args: &[&str]) -> Result<String, crate::DeviceError> {
         let mut full = vec!["-s", serial, "shell"];
         full.extend_from_slice(args);
         run_capture(&self.binary, &full).map_err(crate::DeviceError::Backend)
@@ -165,11 +147,7 @@ impl AdbBackend {
     /// isn't on PATH. Returns Ok(false) on missing-process,
     /// Err only on tool-level failures so callers can default
     /// to "not running" safely.
-    pub fn is_process_running(
-        &self,
-        serial: &str,
-        name: &str,
-    ) -> Result<bool, crate::DeviceError> {
+    pub fn is_process_running(&self, serial: &str, name: &str) -> Result<bool, crate::DeviceError> {
         // Three-pronged check, because Android process matching
         // is unexpectedly fiddly:
         //
@@ -186,9 +164,7 @@ impl AdbBackend {
         let output = std::process::Command::new(&self.binary)
             .args(["-s", serial, "shell", "pidof", name])
             .output()
-            .map_err(|e| {
-                crate::DeviceError::Backend(format!("spawning adb: {e}"))
-            })?;
+            .map_err(|e| crate::DeviceError::Backend(format!("spawning adb: {e}")))?;
         if output.status.success() {
             let stdout = String::from_utf8_lossy(&output.stdout);
             if !stdout.trim().is_empty() {
@@ -202,9 +178,7 @@ impl AdbBackend {
         let ps = std::process::Command::new(&self.binary)
             .args(["-s", serial, "shell", "ps", "-A", "-o", "NAME"])
             .output()
-            .map_err(|e| {
-                crate::DeviceError::Backend(format!("spawning adb: {e}"))
-            })?;
+            .map_err(|e| crate::DeviceError::Backend(format!("spawning adb: {e}")))?;
         if ps.status.success() {
             let stdout = String::from_utf8_lossy(&ps.stdout);
             let needle = comm_truncate(name);
@@ -222,9 +196,7 @@ impl AdbBackend {
         let cmd = std::process::Command::new(&self.binary)
             .args(["-s", serial, "shell", "ps", "-A", "-o", "CMDLINE"])
             .output()
-            .map_err(|e| {
-                crate::DeviceError::Backend(format!("spawning adb: {e}"))
-            })?;
+            .map_err(|e| crate::DeviceError::Backend(format!("spawning adb: {e}")))?;
         if cmd.status.success() {
             let stdout = String::from_utf8_lossy(&cmd.stdout);
             return Ok(stdout.lines().any(|l| {
@@ -241,17 +213,11 @@ impl AdbBackend {
     /// matches; `Err` only on adb-level failures (binary
     /// missing, device offline). MCP `device-pidof` uses this
     /// to feed a PID into `frida-attach`.
-    pub fn pidof(
-        &self,
-        serial: &str,
-        name: &str,
-    ) -> Result<Vec<u32>, crate::DeviceError> {
+    pub fn pidof(&self, serial: &str, name: &str) -> Result<Vec<u32>, crate::DeviceError> {
         let output = std::process::Command::new(&self.binary)
             .args(["-s", serial, "shell", "pidof", name])
             .output()
-            .map_err(|e| {
-                crate::DeviceError::Backend(format!("spawning adb: {e}"))
-            })?;
+            .map_err(|e| crate::DeviceError::Backend(format!("spawning adb: {e}")))?;
         if !output.status.success() {
             // `pidof` exits non-zero with empty stdout when no
             // process matches — treat as "no pids", not error.
@@ -303,11 +269,7 @@ impl AdbBackend {
     /// device's package manager kills all of the app's
     /// processes immediately, even ones that have been
     /// backgrounded for hours.
-    pub fn force_stop(
-        &self,
-        serial: &str,
-        package: &str,
-    ) -> Result<String, crate::DeviceError> {
+    pub fn force_stop(&self, serial: &str, package: &str) -> Result<String, crate::DeviceError> {
         run_capture_combined(
             &self.binary,
             &["-s", serial, "shell", "am", "force-stop", package],
@@ -343,19 +305,14 @@ impl AdbBackend {
     /// So: connect, send a byte, try to read with a short
     /// timeout. EOF → no gadget; timeout → gadget alive;
     /// data → gadget alive.
-    pub fn probe_gadget(
-        &self,
-        serial: &str,
-    ) -> Result<bool, crate::DeviceError> {
+    pub fn probe_gadget(&self, serial: &str) -> Result<bool, crate::DeviceError> {
         const HOST_PORT: u16 = 27442;
         let host_spec = format!("tcp:{HOST_PORT}");
         let device_spec = "tcp:27042";
         let output = std::process::Command::new(&self.binary)
             .args(["-s", serial, "forward", &host_spec, device_spec])
             .output()
-            .map_err(|e| {
-                crate::DeviceError::Backend(format!("spawning adb forward: {e}"))
-            })?;
+            .map_err(|e| crate::DeviceError::Backend(format!("spawning adb forward: {e}")))?;
         if !output.status.success() {
             return Err(crate::DeviceError::Backend(format!(
                 "adb forward failed: {}",
@@ -369,11 +326,10 @@ impl AdbBackend {
             Ok(a) => a,
             Err(_) => return Ok(false),
         };
-        let mut stream =
-            match TcpStream::connect_timeout(&addr, Duration::from_millis(500)) {
-                Ok(s) => s,
-                Err(_) => return Ok(false),
-            };
+        let mut stream = match TcpStream::connect_timeout(&addr, Duration::from_millis(500)) {
+            Ok(s) => s,
+            Err(_) => return Ok(false),
+        };
         // Generous read timeout — `adb forward`'s host-side
         // listener accepts connections immediately, regardless
         // of whether anything's listening on the device side.
@@ -426,8 +382,9 @@ impl AdbBackend {
             // holding the connection open (expected for
             // Frida's client-initiated protocol). Treat as
             // alive — but only as a last resort.
-            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock
-                || e.kind() == std::io::ErrorKind::TimedOut =>
+            Err(e)
+                if e.kind() == std::io::ErrorKind::WouldBlock
+                    || e.kind() == std::io::ErrorKind::TimedOut =>
             {
                 tracing::debug!(
                     serial,
@@ -482,16 +439,10 @@ impl AdbBackend {
         remote: &str,
     ) -> Result<String, crate::DeviceError> {
         let local_str = local.to_str().ok_or_else(|| {
-            crate::DeviceError::Backend(format!(
-                "non-UTF-8 local path: {}",
-                local.display(),
-            ))
+            crate::DeviceError::Backend(format!("non-UTF-8 local path: {}", local.display(),))
         })?;
-        run_capture_combined(
-            &self.binary,
-            &["-s", serial, "push", local_str, remote],
-        )
-        .map_err(crate::DeviceError::Backend)
+        run_capture_combined(&self.binary, &["-s", serial, "push", local_str, remote])
+            .map_err(crate::DeviceError::Backend)
     }
 
     /// Pull a file from the device to the host. Thin wrapper
@@ -507,16 +458,10 @@ impl AdbBackend {
         local: &Path,
     ) -> Result<String, crate::DeviceError> {
         let local_str = local.to_str().ok_or_else(|| {
-            crate::DeviceError::Backend(format!(
-                "non-UTF-8 local path: {}",
-                local.display(),
-            ))
+            crate::DeviceError::Backend(format!("non-UTF-8 local path: {}", local.display(),))
         })?;
-        run_capture_combined(
-            &self.binary,
-            &["-s", serial, "pull", remote, local_str],
-        )
-        .map_err(crate::DeviceError::Backend)
+        run_capture_combined(&self.binary, &["-s", serial, "pull", remote, local_str])
+            .map_err(crate::DeviceError::Backend)
     }
 
     /// Start `frida-server` on a rooted device, detached so it
@@ -539,32 +484,17 @@ impl AdbBackend {
         // shell exits; redirecting stdout+stderr is required
         // because adb shell keeps the channel open as long as
         // any descriptor is held.
-        let inner = format!(
-            "nohup {remote_path} >/dev/null 2>/dev/null </dev/null &",
-        );
-        run_capture_combined(
-            &self.binary,
-            &["-s", serial, "shell", "su", "-c", &inner],
-        )
-        .map_err(crate::DeviceError::Backend)
+        let inner = format!("nohup {remote_path} >/dev/null 2>/dev/null </dev/null &",);
+        run_capture_combined(&self.binary, &["-s", serial, "shell", "su", "-c", &inner])
+            .map_err(crate::DeviceError::Backend)
     }
 
-    pub fn install(
-        &self,
-        serial: &str,
-        apk_path: &Path,
-    ) -> Result<String, crate::DeviceError> {
+    pub fn install(&self, serial: &str, apk_path: &Path) -> Result<String, crate::DeviceError> {
         let apk_str = apk_path.to_str().ok_or_else(|| {
-            crate::DeviceError::Backend(format!(
-                "non-UTF-8 APK path: {}",
-                apk_path.display(),
-            ))
+            crate::DeviceError::Backend(format!("non-UTF-8 APK path: {}", apk_path.display(),))
         })?;
-        run_capture_combined(
-            &self.binary,
-            &["-s", serial, "install", "-r", apk_str],
-        )
-        .map_err(crate::DeviceError::Backend)
+        run_capture_combined(&self.binary, &["-s", serial, "install", "-r", apk_str])
+            .map_err(crate::DeviceError::Backend)
     }
 }
 
@@ -623,7 +553,11 @@ fn parse_devices(raw: &str) -> Vec<ParsedLine> {
                 model = Some(value.replace('_', " "));
             }
         }
-        out.push(ParsedLine { serial, state, model });
+        out.push(ParsedLine {
+            serial,
+            state,
+            model,
+        });
     }
     out
 }
@@ -633,10 +567,7 @@ fn parse_devices(raw: &str) -> Vec<ParsedLine> {
 /// `adb install` prints its summary ("Success") on stdout, and
 /// failure detail ("Failure [INSTALL_FAILED_…]") on stderr — we
 /// want both visible in the dialog status pane.
-fn run_capture_combined(
-    binary: &Path,
-    args: &[&str],
-) -> Result<String, String> {
+fn run_capture_combined(binary: &Path, args: &[&str]) -> Result<String, String> {
     let output = Command::new(binary)
         .args(args)
         .output()
@@ -651,11 +582,7 @@ fn run_capture_combined(
         combined.push_str(&stderr);
     }
     if !output.status.success() {
-        return Err(format!(
-            "adb exited {}: {}",
-            output.status,
-            combined.trim()
-        ));
+        return Err(format!("adb exited {}: {}", output.status, combined.trim()));
     }
     // `adb install` exits 0 on a "Failure [...]" too, so look
     // at the stdout content as well. If the user sees

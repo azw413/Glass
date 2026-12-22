@@ -100,8 +100,8 @@ impl Bundle {
 }
 
 fn open_apk(path: &Path) -> Result<ApkBundle> {
-    let apk = ApkFile::from_file(path)
-        .with_context(|| format!("opening APK {}", path.display()))?;
+    let apk =
+        ApkFile::from_file(path).with_context(|| format!("opening APK {}", path.display()))?;
 
     let mut dex_files = Vec::new();
     let mut native_libs = Vec::new();
@@ -132,7 +132,11 @@ fn open_apk(path: &Path) -> Result<ApkBundle> {
                 let lib_name = lib_name.to_string();
                 let bytes = entry.data.clone();
                 match Arm64Binary::from_bytes(PathBuf::from(&name), bytes) {
-                    Ok(binary) => native_libs.push(NativeLib { abi, name: lib_name, binary }),
+                    Ok(binary) => native_libs.push(NativeLib {
+                        abi,
+                        name: lib_name,
+                        binary,
+                    }),
                     Err(e) => {
                         // mcforge parses every ABI (AArch64, ARMv7,
                         // x86, x86_64), so non-ARM ones load too. We only
@@ -157,24 +161,24 @@ fn open_apk(path: &Path) -> Result<ApkBundle> {
 }
 
 fn open_ipa(path: &Path) -> Result<IpaBundle> {
-    let file = std::fs::File::open(path)
-        .with_context(|| format!("opening IPA {}", path.display()))?;
+    let file =
+        std::fs::File::open(path).with_context(|| format!("opening IPA {}", path.display()))?;
     let mut zip = zip::ZipArchive::new(file)
         .with_context(|| format!("reading IPA zip {}", path.display()))?;
 
     // Locate the .app folder under Payload/. There's always exactly one
     // for App Store builds; enterprise/ad-hoc IPAs follow the same
     // convention.
-    let app_dir = find_app_dir(&zip)
-        .ok_or_else(|| anyhow!("no Payload/<name>.app/ folder found in IPA"))?;
+    let app_dir =
+        find_app_dir(&zip).ok_or_else(|| anyhow!("no Payload/<name>.app/ folder found in IPA"))?;
     tracing::debug!("IPA app dir: {app_dir}");
 
     // Read Info.plist.
     let info_path = format!("{app_dir}/Info.plist");
-    let info_bytes = read_entry(&mut zip, &info_path)
-        .with_context(|| format!("reading {info_path}"))?;
-    let info = InfoPlist::from_bytes(&info_bytes)
-        .with_context(|| format!("parsing {info_path}"))?;
+    let info_bytes =
+        read_entry(&mut zip, &info_path).with_context(|| format!("reading {info_path}"))?;
+    let info =
+        InfoPlist::from_bytes(&info_bytes).with_context(|| format!("parsing {info_path}"))?;
 
     // Main executable. CFBundleExecutable names it; sits alongside
     // Info.plist. Arm64Binary slices fat Mach-Os transparently.
@@ -260,9 +264,7 @@ fn open_ipa(path: &Path) -> Result<IpaBundle> {
     })
 }
 
-fn find_app_dir<R: std::io::Read + std::io::Seek>(
-    zip: &zip::ZipArchive<R>,
-) -> Option<String> {
+fn find_app_dir<R: std::io::Read + std::io::Seek>(zip: &zip::ZipArchive<R>) -> Option<String> {
     for name in zip.file_names() {
         // Looking for `Payload/Foo.app/` — strip trailing slash if it's
         // a directory entry, else find the prefix from a deeper file.
@@ -283,7 +285,8 @@ fn read_entry<R: std::io::Read + std::io::Seek>(
     zip: &mut zip::ZipArchive<R>,
     name: &str,
 ) -> Result<Vec<u8>> {
-    let mut file = zip.by_name(name)
+    let mut file = zip
+        .by_name(name)
         .with_context(|| format!("zip entry {name} not found"))?;
     let mut buf = Vec::with_capacity(file.size() as usize);
     file.read_to_end(&mut buf)

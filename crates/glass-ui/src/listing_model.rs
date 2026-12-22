@@ -60,9 +60,7 @@ pub enum ListingRow {
     /// Horizontal rule drawn after a basic-block terminator. Carries
     /// any arrow segments that pass over it so the control-flow lines
     /// remain continuous across BB boundaries.
-    BasicBlockSeparator {
-        arrows: Arc<Vec<ArrowSegment>>,
-    },
+    BasicBlockSeparator { arrows: Arc<Vec<ArrowSegment>> },
 }
 
 /// One arrow segment in a listing row's gutter. Each direct branch
@@ -85,10 +83,16 @@ pub struct ArrowSegment {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ArrowStyle { Solid, Dotted }
+pub enum ArrowStyle {
+    Solid,
+    Dotted,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ArrowDirection { Down, Up }
+pub enum ArrowDirection {
+    Down,
+    Up,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ArrowRole {
@@ -230,7 +234,10 @@ impl DataPeek {
                 // `"de ad be ef ca fe ba be …"` (40 random bytes
                 // that happen to be printable).
                 let truncated = !hit_terminator && out.len() >= max_len;
-                return Some(PeekedString { text: out, truncated });
+                return Some(PeekedString {
+                    text: out,
+                    truncated,
+                });
             }
         }
         None
@@ -266,14 +273,7 @@ pub fn build_listing_rows(
     }
     let mut rows = Vec::with_capacity(n + n / 8);
     build_listing_rows_for_range_with_progress(
-        text,
-        symbols,
-        data,
-        0,
-        n as u32,
-        None,
-        &mut rows,
-        progress,
+        text, symbols, data, 0, n as u32, None, &mut rows, progress,
     );
     assign_arrows(&mut rows);
     if let Some(p) = progress {
@@ -339,9 +339,7 @@ pub fn build_listing_rows_for_range_with_progress(
     // instruction, producing a short page whose row count disagrees
     // with `PagedListing`'s prepass (→ index-out-of-bounds panic).
     if text.precomputed.is_some() {
-        build_listing_rows_precomputed_range(
-            text, symbols, data, first_insn, end_insn, rows,
-        );
+        build_listing_rows_precomputed_range(text, symbols, data, first_insn, end_insn, rows);
         return;
     }
     // Per-register origin-row bookkeeping is local to this call —
@@ -363,14 +361,16 @@ pub fn build_listing_rows_for_range_with_progress(
     let start_row = rows.len();
     for i in first_insn..end_insn {
         let i = i as usize;
-        if i % 1024 == 0 {
+        if i.is_multiple_of(1024) {
             if let Some(p) = progress {
                 if let Ok(mut p) = p.lock() {
                     p.current = i;
                 }
             }
         }
-        let Some((addr, bytes, word)) = text.word_at(i) else { break };
+        let Some((addr, bytes, word)) = text.word_at(i) else {
+            break;
+        };
 
         // Symbol header — if this address starts a named symbol.
         if let Some(sym) = symbols.at(addr) {
@@ -501,20 +501,18 @@ pub fn build_listing_rows_for_range_with_progress(
         // the legacy listing applied the same state changes AFTER
         // pushing the row, but the only consumer was the next
         // iteration so the order is observationally identical.
-        let wrapped = decoded.as_ref().cloned().map(glass_arch_arm::DecodedInsn::Aarch64);
+        let wrapped = decoded
+            .as_ref()
+            .cloned()
+            .map(glass_arch_arm::DecodedInsn::Aarch64);
         let fusion = wrapped.as_ref().and_then(|w| tracker.observe(w));
         let mut resolved_addr: Option<u64> = fusion.map(|f| f.target);
         let mut resolved_via_source: Option<u8> = fusion.map(|f| f.source_register);
         if resolved_addr.is_none() {
             if let Some(insn) = decoded.as_ref() {
-                if matches!(
-                    insn.mnemonic,
-                    mcforge::isa::aarch64::Aarch64Mnemonic::Adr
-                ) {
+                if matches!(insn.mnemonic, mcforge::isa::aarch64::Aarch64Mnemonic::Adr) {
                     resolved_addr = insn.operands.iter().find_map(|op| match op {
-                        mcforge::isa::aarch64::DecodedOperand::BranchTarget(a) => {
-                            Some(*a)
-                        }
+                        mcforge::isa::aarch64::DecodedOperand::BranchTarget(a) => Some(*a),
                         _ => None,
                     });
                     resolved_via_source = None;
@@ -570,12 +568,8 @@ pub fn build_listing_rows_for_range_with_progress(
         {
             let add_imm = insn_w.first_imm().unwrap_or(0);
             if add_imm > 0 {
-                if let Some(row_idx) =
-                    x_page_origin_row.get(src as usize).copied().flatten()
-                {
-                    if let Some(ListingRow::Instruction { operands, .. }) =
-                        rows.get_mut(row_idx)
-                    {
+                if let Some(row_idx) = x_page_origin_row.get(src as usize).copied().flatten() {
+                    if let Some(ListingRow::Instruction { operands, .. }) = rows.get_mut(row_idx) {
                         // Resolve target + page → section labels.
                         let target_section = data.section_containing(target);
                         let page = target.saturating_sub(add_imm as u64);
@@ -590,9 +584,7 @@ pub fn build_listing_rows_for_range_with_progress(
                                 // (page) to read "<dest>-0x<imm>".
                                 let ops_mut = Arc::make_mut(operands);
                                 for op in ops_mut.iter_mut() {
-                                    if op.kind
-                                        != glass_arch_arm::ChunkKind::Address
-                                    {
+                                    if op.kind != glass_arch_arm::ChunkKind::Address {
                                         continue;
                                     }
                                     op.text = format!("{tn}-0x{add_imm:x}");
@@ -700,7 +692,10 @@ fn assign_arrows(rows: &mut [ListingRow]) {
     let mut pending: Vec<PendingArrow> = Vec::new();
     for (lo, hi) in &ranges {
         for src_row in *lo..*hi {
-            let ListingRow::Instruction { address: _, bytes, .. } = &rows[src_row] else {
+            let ListingRow::Instruction {
+                address: _, bytes, ..
+            } = &rows[src_row]
+            else {
                 continue;
             };
             let word = u32::from_le_bytes(*bytes);
@@ -711,8 +706,7 @@ fn assign_arrows(rows: &mut [ListingRow]) {
             } else {
                 continue;
             };
-            let Ok(insn) = mcforge::isa::aarch64::decode_instruction(addr_of_row, word)
-            else {
+            let Ok(insn) = mcforge::isa::aarch64::decode_instruction(addr_of_row, word) else {
                 continue;
             };
             let style = if fmt::is_unconditional_direct_branch(insn.mnemonic) {
@@ -722,8 +716,12 @@ fn assign_arrows(rows: &mut [ListingRow]) {
             } else {
                 continue;
             };
-            let Some(target) = fmt::primary_address_operand(&insn) else { continue };
-            let Some(&tgt_row) = addr_to_row.get(&target) else { continue };
+            let Some(target) = fmt::primary_address_operand(&insn) else {
+                continue;
+            };
+            let Some(&tgt_row) = addr_to_row.get(&target) else {
+                continue;
+            };
             // "Within the function" — both endpoints inside the same
             // [lo, hi) range. Target row must be an Instruction (not a
             // separator) in that span. Since we only inserted
@@ -735,7 +733,11 @@ fn assign_arrows(rows: &mut [ListingRow]) {
             if tgt_row == src_row {
                 continue;
             }
-            pending.push(PendingArrow { src_row, tgt_row, style });
+            pending.push(PendingArrow {
+                src_row,
+                tgt_row,
+                style,
+            });
         }
     }
 
@@ -862,9 +864,7 @@ fn build_listing_rows_precomputed_range(
         let addr = insn.address();
         // Symbol header. Thumb symbol addresses carry the low-bit
         // marker, so check both forms.
-        let header = symbols
-            .at(addr)
-            .or_else(|| symbols.at(addr | 1));
+        let header = symbols.at(addr).or_else(|| symbols.at(addr | 1));
         if let Some(sym) = header {
             rows.push(ListingRow::SymbolHeader {
                 name: SharedString::from(sym.display_name.clone()),
@@ -1051,10 +1051,7 @@ fn build_listing_rows_armv7(
 /// `Vec<DecodedInsn>`'s `ControlFlow` classifications. Mirrors the
 /// shape of [`assign_arrows`] but skips the bytes-re-decode step
 /// (which is AArch64-only).
-fn assign_arrows_armv7(
-    rows: &mut [ListingRow],
-    precomputed: &[glass_arch_arm::DecodedInsn],
-) {
+fn assign_arrows_armv7(rows: &mut [ListingRow], precomputed: &[glass_arch_arm::DecodedInsn]) {
     use mcforge::mc::{ControlFlow, InstructionInfo};
     // address → row-index lookup; function ranges split at every
     // SymbolHeader (matches the AArch64 path's segmentation rule).
@@ -1101,19 +1098,26 @@ fn assign_arrows_armv7(
             _ => continue,
         };
         let src_addr = insn.address();
-        let Some(&src_row) = addr_to_row.get(&src_addr) else { continue };
-        let Some(&tgt_row) = addr_to_row.get(&target) else { continue };
+        let Some(&src_row) = addr_to_row.get(&src_addr) else {
+            continue;
+        };
+        let Some(&tgt_row) = addr_to_row.get(&target) else {
+            continue;
+        };
         // Inside-function check: source and target must share a
         // range. Walk the ranges list — small enough that linear
         // is fine.
         let same_fn = ranges
             .iter()
-            .any(|(lo, hi)| src_row >= *lo && src_row < *hi
-                && tgt_row >= *lo && tgt_row < *hi);
+            .any(|(lo, hi)| src_row >= *lo && src_row < *hi && tgt_row >= *lo && tgt_row < *hi);
         if !same_fn || src_row == tgt_row {
             continue;
         }
-        pending.push(PendingArrow { src_row, tgt_row, style });
+        pending.push(PendingArrow {
+            src_row,
+            tgt_row,
+            style,
+        });
     }
     pending.sort_by_key(|a| a.src_row);
 

@@ -29,8 +29,8 @@
 
 use gpui::{div, prelude::*, px, AnyElement, App, Context, SharedString};
 use smali::types::{
-    AnnotationElement, AnnotationValue, AnnotationVisibility, ObjectIdentifier,
-    SmaliAnnotation, TypeSignature,
+    AnnotationElement, AnnotationValue, AnnotationVisibility, ObjectIdentifier, SmaliAnnotation,
+    TypeSignature,
 };
 
 use crate::text_input::TextInput;
@@ -157,10 +157,7 @@ impl ValueKind {
 // ----- Conversions ---------------------------------------------------
 
 impl AnnotationFrame {
-    pub fn from_annotation(
-        ann: &SmaliAnnotation,
-        parent_element_index: Option<usize>,
-    ) -> Self {
+    pub fn from_annotation(ann: &SmaliAnnotation, parent_element_index: Option<usize>) -> Self {
         let elements = ann.elements.iter().map(element_to_draft).collect();
         Self {
             visibility: ann.visibility.clone(),
@@ -193,9 +190,7 @@ impl AnnotationFrame {
     pub fn focused_input_mut(&mut self) -> Option<&mut TextInput> {
         match self.focus {
             AnnotationFocus::Type => Some(&mut self.annotation_type),
-            AnnotationFocus::ElementName(i) => {
-                self.elements.get_mut(i).map(|e| &mut e.name)
-            }
+            AnnotationFocus::ElementName(i) => self.elements.get_mut(i).map(|e| &mut e.name),
             AnnotationFocus::ElementValueSingle(i) => {
                 self.elements.get_mut(i).and_then(|e| match &mut e.value {
                     AnnotationValueDraft::Single(t) => Some(t),
@@ -228,10 +223,7 @@ impl AnnotationFrame {
         if order.is_empty() {
             return;
         }
-        let cur = order
-            .iter()
-            .position(|f| *f == self.focus)
-            .unwrap_or(0);
+        let cur = order.iter().position(|f| *f == self.focus).unwrap_or(0);
         let next = if reverse {
             (cur + order.len() - 1) % order.len()
         } else {
@@ -245,9 +237,7 @@ impl AnnotationFrame {
         for (i, e) in self.elements.iter().enumerate() {
             out.push(AnnotationFocus::ElementName(i));
             match &e.value {
-                AnnotationValueDraft::Single(_) => {
-                    out.push(AnnotationFocus::ElementValueSingle(i))
-                }
+                AnnotationValueDraft::Single(_) => out.push(AnnotationFocus::ElementValueSingle(i)),
                 AnnotationValueDraft::Array(v) => {
                     for j in 0..v.len() {
                         out.push(AnnotationFocus::ElementValueArray(i, j));
@@ -266,8 +256,7 @@ impl AnnotationFrame {
     }
 
     pub fn validate(&self) -> Result<(), String> {
-        validate_jni_object_sig(self.annotation_type.text())
-            .map_err(|m| format!("Type: {m}"))?;
+        validate_jni_object_sig(self.annotation_type.text()).map_err(|m| format!("Type: {m}"))?;
         for (i, e) in self.elements.iter().enumerate() {
             validate_java_ident(e.name.text())
                 .map_err(|m| format!("Element {} name: {m}", i + 1))?;
@@ -289,14 +278,10 @@ impl AnnotationFrame {
                     }
                 }
                 AnnotationValueDraft::Enum { class_jni, name } => {
-                    validate_jni_object_sig(class_jni.text()).map_err(|m| {
-                        format!("Element {} enum class: {m}", i + 1)
-                    })?;
+                    validate_jni_object_sig(class_jni.text())
+                        .map_err(|m| format!("Element {} enum class: {m}", i + 1))?;
                     if name.text().trim().is_empty() {
-                        return Err(format!(
-                            "Element {} enum name is empty",
-                            i + 1
-                        ));
+                        return Err(format!("Element {} enum name is empty", i + 1));
                     }
                 }
                 AnnotationValueDraft::SubAnnotation(_) => {
@@ -313,12 +298,10 @@ impl AnnotationFrame {
 
 fn element_to_draft(e: &AnnotationElement) -> AnnotationElementDraft {
     let value = match &e.value {
-        AnnotationValue::Single(s) => {
-            AnnotationValueDraft::Single(TextInput::from_text(s.clone()))
+        AnnotationValue::Single(s) => AnnotationValueDraft::Single(TextInput::from_text(s.clone())),
+        AnnotationValue::Array(v) => {
+            AnnotationValueDraft::Array(v.iter().map(|s| TextInput::from_text(s.clone())).collect())
         }
-        AnnotationValue::Array(v) => AnnotationValueDraft::Array(
-            v.iter().map(|s| TextInput::from_text(s.clone())).collect(),
-        ),
         AnnotationValue::SubAnnotation(s) => {
             AnnotationValueDraft::SubAnnotation(Box::new(s.clone()))
         }
@@ -335,15 +318,11 @@ fn element_to_draft(e: &AnnotationElement) -> AnnotationElementDraft {
 
 fn draft_to_element(d: &AnnotationElementDraft) -> AnnotationElement {
     let value = match &d.value {
-        AnnotationValueDraft::Single(t) => {
-            AnnotationValue::Single(t.text().trim().to_string())
+        AnnotationValueDraft::Single(t) => AnnotationValue::Single(t.text().trim().to_string()),
+        AnnotationValueDraft::Array(v) => {
+            AnnotationValue::Array(v.iter().map(|t| t.text().trim().to_string()).collect())
         }
-        AnnotationValueDraft::Array(v) => AnnotationValue::Array(
-            v.iter().map(|t| t.text().trim().to_string()).collect(),
-        ),
-        AnnotationValueDraft::SubAnnotation(s) => {
-            AnnotationValue::SubAnnotation((**s).clone())
-        }
+        AnnotationValueDraft::SubAnnotation(s) => AnnotationValue::SubAnnotation((**s).clone()),
         AnnotationValueDraft::Enum { class_jni, name } => AnnotationValue::Enum(
             ObjectIdentifier::from_jni_type(class_jni.text().trim()),
             name.text().trim().to_string(),
@@ -452,12 +431,9 @@ pub fn render(
         .child(actions_row)
         .child(validation_msg)
         .child(footer)
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            |_ev, _w, cx: &mut App| {
-                cx.stop_propagation();
-            },
-        );
+        .on_mouse_down(gpui::MouseButton::Left, |_ev, _w, cx: &mut App| {
+            cx.stop_propagation();
+        });
 
     div()
         .absolute()
@@ -477,12 +453,7 @@ pub fn render(
         .into_any_element()
 }
 
-fn header_row(
-    fg: gpui::Rgba,
-    dim: gpui::Rgba,
-    depth: usize,
-    frame: &AnnotationFrame,
-) -> gpui::Div {
+fn header_row(fg: gpui::Rgba, dim: gpui::Rgba, depth: usize, frame: &AnnotationFrame) -> gpui::Div {
     let title = if depth == 0 {
         "Annotation".to_string()
     } else {
@@ -493,18 +464,23 @@ fn header_row(
         .flex_col()
         .gap_1()
         .child(
-            div().text_sm().text_color(fg).child(SharedString::from(title)),
+            div()
+                .text_sm()
+                .text_color(fg)
+                .child(SharedString::from(title)),
         )
         .child(
             div()
                 .text_xs()
                 .text_color(dim)
                 .font_family("Courier New")
-                .child(SharedString::from(if frame.annotation_type.text().is_empty() {
-                    "(type not set)".to_string()
-                } else {
-                    frame.annotation_type.text().to_string()
-                })),
+                .child(SharedString::from(
+                    if frame.annotation_type.text().is_empty() {
+                        "(type not set)".to_string()
+                    } else {
+                        frame.annotation_type.text().to_string()
+                    },
+                )),
         )
 }
 
@@ -534,20 +510,17 @@ fn visibility_row(
             .rounded_sm()
             .cursor_pointer()
             .child(SharedString::from(label))
-            .on_mouse_down(
-                gpui::MouseButton::Left,
-                move |_ev, _w, cx: &mut App| {
-                    let target = target.clone();
-                    cx.update_entity(&entity, move |shell, cx: &mut Context<Shell>| {
-                        if let Some(stack) = shell.annotation_stack.as_mut() {
-                            if let Some(frame) = stack.frames.last_mut() {
-                                frame.visibility = target;
-                                cx.notify();
-                            }
+            .on_mouse_down(gpui::MouseButton::Left, move |_ev, _w, cx: &mut App| {
+                let target = target.clone();
+                cx.update_entity(&entity, move |shell, cx: &mut Context<Shell>| {
+                    if let Some(stack) = shell.annotation_stack.as_mut() {
+                        if let Some(frame) = stack.frames.last_mut() {
+                            frame.visibility = target;
+                            cx.notify();
                         }
-                    });
-                },
-            )
+                    }
+                });
+            })
     };
     let cur = match frame.visibility {
         AnnotationVisibility::Build => 0,
@@ -558,14 +531,24 @@ fn visibility_row(
         .flex()
         .flex_col()
         .gap_1()
-        .child(div().text_xs().text_color(dim).child(SharedString::from("Visibility")))
+        .child(
+            div()
+                .text_xs()
+                .text_color(dim)
+                .child(SharedString::from("Visibility")),
+        )
         .child(
             div()
                 .flex()
                 .flex_row()
                 .gap_2()
                 .child(mk_pill(0, AnnotationVisibility::Build, "build", cur == 0))
-                .child(mk_pill(1, AnnotationVisibility::Runtime, "runtime", cur == 1))
+                .child(mk_pill(
+                    1,
+                    AnnotationVisibility::Runtime,
+                    "runtime",
+                    cur == 1,
+                ))
                 .child(mk_pill(2, AnnotationVisibility::System, "system", cur == 2)),
         )
 }
@@ -604,14 +587,23 @@ fn type_input_row(
         .flex()
         .flex_col()
         .gap_1()
-        .child(div().text_xs().text_color(dim).child(SharedString::from("Type (JNI)")))
+        .child(
+            div()
+                .text_xs()
+                .text_color(dim)
+                .child(SharedString::from("Type (JNI)")),
+        )
         .child(
             div()
                 .w_full()
                 .min_w(px(0.))
                 .overflow_x_hidden()
                 .border_1()
-                .border_color(if focused { accent } else { gpui::rgba(0x00000000) })
+                .border_color(if focused {
+                    accent
+                } else {
+                    gpui::rgba(0x00000000)
+                })
                 .rounded_sm()
                 .child(inner),
         )
@@ -624,52 +616,46 @@ fn elements_section(
     accent: gpui::Rgba,
     cx: &mut Context<Shell>,
 ) -> gpui::Div {
-    let mut col = div()
-        .flex()
-        .flex_col()
-        .gap_2()
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(dim)
-                        .child(SharedString::from("Elements")),
-                )
-                .child(
-                    div()
-                        .id("ann-add-element")
-                        .px_2()
-                        .py_0p5()
-                        .text_xs()
-                        .text_color(fg)
-                        .cursor_pointer()
-                        .hover(|s| s.underline())
-                        .child(SharedString::from("+ add element"))
-                        .on_mouse_down(
-                            gpui::MouseButton::Left,
-                            cx.listener(|shell, _ev, _w, cx| {
-                                if let Some(stack) = shell.annotation_stack.as_mut() {
-                                    if let Some(frame) = stack.frames.last_mut() {
-                                        frame.elements.push(AnnotationElementDraft {
-                                            name: TextInput::new(),
-                                            value: AnnotationValueDraft::Single(
-                                                TextInput::new(),
-                                            ),
-                                        });
-                                        let new_idx = frame.elements.len() - 1;
-                                        frame.focus = AnnotationFocus::ElementName(new_idx);
-                                        cx.notify();
-                                    }
+    let mut col = div().flex().flex_col().gap_2().child(
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .justify_between()
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(dim)
+                    .child(SharedString::from("Elements")),
+            )
+            .child(
+                div()
+                    .id("ann-add-element")
+                    .px_2()
+                    .py_0p5()
+                    .text_xs()
+                    .text_color(fg)
+                    .cursor_pointer()
+                    .hover(|s| s.underline())
+                    .child(SharedString::from("+ add element"))
+                    .on_mouse_down(
+                        gpui::MouseButton::Left,
+                        cx.listener(|shell, _ev, _w, cx| {
+                            if let Some(stack) = shell.annotation_stack.as_mut() {
+                                if let Some(frame) = stack.frames.last_mut() {
+                                    frame.elements.push(AnnotationElementDraft {
+                                        name: TextInput::new(),
+                                        value: AnnotationValueDraft::Single(TextInput::new()),
+                                    });
+                                    let new_idx = frame.elements.len() - 1;
+                                    frame.focus = AnnotationFocus::ElementName(new_idx);
+                                    cx.notify();
                                 }
-                            }),
-                        ),
-                ),
-        );
+                            }
+                        }),
+                    ),
+            ),
+    );
 
     if frame.elements.is_empty() {
         col = col.child(
@@ -714,28 +700,32 @@ fn element_row(
             }
         });
     };
-    let name_id: &'static str =
-        Box::leak(format!("ann-elem-name-{index}").into_boxed_str());
-    let name_input = elem
-        .name
-        .render_clickable(name_id, fg, dim, "name", "Courier New", on_name_click);
+    let name_id: &'static str = Box::leak(format!("ann-elem-name-{index}").into_boxed_str());
+    let name_input =
+        elem.name
+            .render_clickable(name_id, fg, dim, "name", "Courier New", on_name_click);
     let name_box = div()
         .w(px(180.))
         .border_1()
-        .border_color(if name_focused { accent } else { gpui::rgba(0x00000000) })
+        .border_color(if name_focused {
+            accent
+        } else {
+            gpui::rgba(0x00000000)
+        })
         .rounded_sm()
         .child(name_input);
 
     let kind_pills = value_kind_pills(index, elem.value.kind(), fg, dim, accent, cx);
 
     let value_block = match &elem.value {
-        AnnotationValueDraft::Single(t) => render_value_single(index, t, focus, fg, dim, accent, cx).into_any_element(),
+        AnnotationValueDraft::Single(t) => {
+            render_value_single(index, t, focus, fg, dim, accent, cx).into_any_element()
+        }
         AnnotationValueDraft::Array(items) => {
             render_value_array(index, items, focus, fg, dim, accent, cx).into_any_element()
         }
         AnnotationValueDraft::Enum { class_jni, name } => {
-            render_value_enum(index, class_jni, name, focus, fg, dim, accent, cx)
-                .into_any_element()
+            render_value_enum(index, class_jni, name, focus, fg, dim, accent, cx).into_any_element()
         }
         AnnotationValueDraft::SubAnnotation(s) => {
             render_value_subannotation(index, s, fg, dim, accent, cx).into_any_element()
@@ -779,7 +769,12 @@ fn element_row(
                 .items_center()
                 .gap_2()
                 .child(name_box)
-                .child(div().text_xs().text_color(dim).child(SharedString::from("="))),
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(dim)
+                        .child(SharedString::from("=")),
+                ),
         )
         .child(kind_pills)
         .child(value_block)
@@ -795,9 +790,8 @@ fn value_kind_pills(
     cx: &mut Context<Shell>,
 ) -> gpui::Div {
     let mk = move |kind: ValueKind, label: &'static str| -> gpui::Stateful<gpui::Div> {
-        let id: &'static str = Box::leak(
-            format!("ann-kind-{}-{}", elem_index, label).into_boxed_str(),
-        );
+        let id: &'static str =
+            Box::leak(format!("ann-kind-{}-{}", elem_index, label).into_boxed_str());
         let active = kind == current;
         div()
             .id(id)
@@ -817,17 +811,16 @@ fn value_kind_pills(
                         if let Some(frame) = stack.frames.last_mut() {
                             if let Some(e) = frame.elements.get_mut(elem_index) {
                                 e.value = match kind {
-                                    ValueKind::Single => AnnotationValueDraft::Single(
-                                        TextInput::new(),
-                                    ),
-                                    ValueKind::Array => AnnotationValueDraft::Array(vec![
-                                        TextInput::new(),
-                                    ]),
+                                    ValueKind::Single => {
+                                        AnnotationValueDraft::Single(TextInput::new())
+                                    }
+                                    ValueKind::Array => {
+                                        AnnotationValueDraft::Array(vec![TextInput::new()])
+                                    }
                                     ValueKind::SubAnnotation => {
                                         AnnotationValueDraft::SubAnnotation(Box::new(
                                             SmaliAnnotation {
-                                                visibility:
-                                                    AnnotationVisibility::Runtime,
+                                                visibility: AnnotationVisibility::Runtime,
                                                 annotation_type: TypeSignature::from_jni(
                                                     "Ljava/lang/Object;",
                                                 ),
@@ -856,7 +849,10 @@ fn value_kind_pills(
         .gap_2()
         .child(mk(ValueKind::Single, ValueKind::Single.label()))
         .child(mk(ValueKind::Array, ValueKind::Array.label()))
-        .child(mk(ValueKind::SubAnnotation, ValueKind::SubAnnotation.label()))
+        .child(mk(
+            ValueKind::SubAnnotation,
+            ValueKind::SubAnnotation.label(),
+        ))
         .child(mk(ValueKind::Enum, ValueKind::Enum.label()))
 }
 
@@ -870,8 +866,7 @@ fn render_value_single(
     accent: gpui::Rgba,
     cx: &mut Context<Shell>,
 ) -> gpui::Div {
-    let id: &'static str =
-        Box::leak(format!("ann-val-single-{elem_index}").into_boxed_str());
+    let id: &'static str = Box::leak(format!("ann-val-single-{elem_index}").into_boxed_str());
     let focused = focus == AnnotationFocus::ElementValueSingle(elem_index);
     let entity = cx.entity();
     let on_pos_click = move |byte: usize, shift: bool, cx: &mut gpui::App| {
@@ -893,7 +888,11 @@ fn render_value_single(
         .min_w(px(0.))
         .overflow_x_hidden()
         .border_1()
-        .border_color(if focused { accent } else { gpui::rgba(0x00000000) })
+        .border_color(if focused {
+            accent
+        } else {
+            gpui::rgba(0x00000000)
+        })
         .rounded_sm()
         .child(inner)
 }
@@ -910,8 +909,7 @@ fn render_value_array(
 ) -> gpui::Div {
     let mut col = div().flex().flex_col().gap_1();
     for (j, item) in items.iter().enumerate() {
-        let id: &'static str =
-            Box::leak(format!("ann-val-arr-{elem_index}-{j}").into_boxed_str());
+        let id: &'static str = Box::leak(format!("ann-val-arr-{elem_index}-{j}").into_boxed_str());
         let focused = focus == AnnotationFocus::ElementValueArray(elem_index, j);
         let entity = cx.entity();
         let on_pos_click = move |byte: usize, shift: bool, cx: &mut gpui::App| {
@@ -927,8 +925,7 @@ fn render_value_array(
                 }
             });
         };
-        let inner =
-            item.render_clickable(id, fg, dim, "entry", "Courier New", on_pos_click);
+        let inner = item.render_clickable(id, fg, dim, "entry", "Courier New", on_pos_click);
         let rm_id: &'static str =
             Box::leak(format!("ann-val-arr-rm-{elem_index}-{j}").into_boxed_str());
         let row = div()
@@ -942,7 +939,11 @@ fn render_value_array(
                     .min_w(px(0.))
                     .overflow_x_hidden()
                     .border_1()
-                    .border_color(if focused { accent } else { gpui::rgba(0x00000000) })
+                    .border_color(if focused {
+                        accent
+                    } else {
+                        gpui::rgba(0x00000000)
+                    })
                     .rounded_sm()
                     .child(inner),
             )
@@ -959,12 +960,8 @@ fn render_value_array(
                         cx.listener(move |shell, _ev, _w, cx| {
                             if let Some(stack) = shell.annotation_stack.as_mut() {
                                 if let Some(frame) = stack.frames.last_mut() {
-                                    if let Some(e) =
-                                        frame.elements.get_mut(elem_index)
-                                    {
-                                        if let AnnotationValueDraft::Array(v) =
-                                            &mut e.value
-                                        {
+                                    if let Some(e) = frame.elements.get_mut(elem_index) {
+                                        if let AnnotationValueDraft::Array(v) = &mut e.value {
                                             if j < v.len() {
                                                 v.remove(j);
                                                 frame.focus =
@@ -980,8 +977,7 @@ fn render_value_array(
             );
         col = col.child(row);
     }
-    let add_id: &'static str =
-        Box::leak(format!("ann-val-arr-add-{elem_index}").into_boxed_str());
+    let add_id: &'static str = Box::leak(format!("ann-val-arr-add-{elem_index}").into_boxed_str());
     col.child(
         div()
             .id(add_id)
@@ -1001,8 +997,7 @@ fn render_value_array(
                                 if let AnnotationValueDraft::Array(v) = &mut e.value {
                                     v.push(TextInput::new());
                                     let j = v.len() - 1;
-                                    frame.focus =
-                                        AnnotationFocus::ElementValueArray(elem_index, j);
+                                    frame.focus = AnnotationFocus::ElementValueArray(elem_index, j);
                                     cx.notify();
                                 }
                             }
@@ -1058,10 +1053,15 @@ fn render_value_enum(
             }
         });
     };
-    let class_inner =
-        class_jni.render_clickable(class_id, fg, dim, "Lcom/Enum;", "Courier New", on_class_click);
-    let name_inner =
-        name.render_clickable(name_id, fg, dim, "NAME", "Courier New", on_name_click);
+    let class_inner = class_jni.render_clickable(
+        class_id,
+        fg,
+        dim,
+        "Lcom/Enum;",
+        "Courier New",
+        on_class_click,
+    );
+    let name_inner = name.render_clickable(name_id, fg, dim, "NAME", "Courier New", on_name_click);
     div()
         .flex()
         .flex_row()
@@ -1072,18 +1072,31 @@ fn render_value_enum(
                 .min_w(px(0.))
                 .overflow_x_hidden()
                 .border_1()
-                .border_color(if class_focused { accent } else { gpui::rgba(0x00000000) })
+                .border_color(if class_focused {
+                    accent
+                } else {
+                    gpui::rgba(0x00000000)
+                })
                 .rounded_sm()
                 .child(class_inner),
         )
-        .child(div().text_xs().text_color(dim).child(SharedString::from("->")))
+        .child(
+            div()
+                .text_xs()
+                .text_color(dim)
+                .child(SharedString::from("->")),
+        )
         .child(
             div()
                 .w(px(160.))
                 .min_w(px(0.))
                 .overflow_x_hidden()
                 .border_1()
-                .border_color(if name_focused { accent } else { gpui::rgba(0x00000000) })
+                .border_color(if name_focused {
+                    accent
+                } else {
+                    gpui::rgba(0x00000000)
+                })
                 .rounded_sm()
                 .child(name_inner),
         )
@@ -1104,7 +1117,11 @@ fn render_value_subannotation(
         snapshot.visibility.to_str(),
         snapshot.annotation_type.to_jni(),
         snapshot.elements.len(),
-        if snapshot.elements.len() == 1 { "" } else { "s" }
+        if snapshot.elements.len() == 1 {
+            ""
+        } else {
+            "s"
+        }
     );
     div()
         .flex()
@@ -1177,9 +1194,10 @@ fn bottom_actions(
 
 fn validation_row(err: Option<String>, dim: gpui::Rgba) -> gpui::Div {
     match err {
-        Some(msg) => div().text_xs().text_color(
-            crate::theme::current().errors.highlight.rgba(),
-        ).child(SharedString::from(msg)),
+        Some(msg) => div()
+            .text_xs()
+            .text_color(crate::theme::current().errors.highlight.rgba())
+            .child(SharedString::from(msg)),
         None => div().text_xs().text_color(dim).child(SharedString::from(
             "Enter saves · Esc cancels · Tab cycles.",
         )),
@@ -1232,7 +1250,13 @@ fn footer_row(
                 shell.cancel_annotation_frame(cx);
             }),
         );
-    div().flex().flex_row().gap_2().justify_end().child(cancel).child(save)
+    div()
+        .flex()
+        .flex_row()
+        .gap_2()
+        .justify_end()
+        .child(cancel)
+        .child(save)
 }
 
 // ----- Key routing --------------------------------------------------

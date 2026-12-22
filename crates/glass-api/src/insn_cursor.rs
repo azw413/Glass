@@ -53,8 +53,7 @@ pub struct CursorContext {
 /// target. Anything in this set drives `BranchTargetSlot` once
 /// the cursor lands past the mnemonic.
 const BRANCH_MNEMONICS: &[&str] = &[
-    "b", "bl", "br", "blr", "ret", "cbz", "cbnz", "tbz", "tbnz",
-    "adr", "adrp",
+    "b", "bl", "br", "blr", "ret", "cbz", "cbnz", "tbz", "tbnz", "adr", "adrp",
 ];
 
 /// Classify the cursor at `cursor` (byte offset into `input`).
@@ -144,7 +143,9 @@ fn in_brackets(input: &str, cursor: usize) -> bool {
 fn looks_immediate(s: &str) -> bool {
     let s = s.trim_start_matches('#');
     let s = s.trim_start_matches('-');
-    s.starts_with("0x") || s.starts_with("0X") || s.chars().next().is_some_and(|c| c.is_ascii_digit())
+    s.starts_with("0x")
+        || s.starts_with("0X")
+        || s.chars().next().is_some_and(|c| c.is_ascii_digit())
 }
 
 fn looks_like_register(s: &str) -> bool {
@@ -156,7 +157,13 @@ fn looks_like_register(s: &str) -> bool {
         return false;
     }
     let first = bytes[0] | 0x20;
-    if first != b'w' && first != b'x' && first != b'v' && first != b'q' && first != b'd' && first != b's' {
+    if first != b'w'
+        && first != b'x'
+        && first != b'v'
+        && first != b'q'
+        && first != b'd'
+        && first != b's'
+    {
         return false;
     }
     bytes[1..].iter().all(|b| b.is_ascii_digit())

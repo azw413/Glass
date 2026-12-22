@@ -152,10 +152,7 @@ impl TraceRegistry {
             method_signature: method_signature.to_string(),
         };
         match self.by_key.get(&probe) {
-            Some(entry) => matches!(
-                entry.status,
-                TraceStatus::Pending | TraceStatus::Active
-            ),
+            Some(entry) => matches!(entry.status, TraceStatus::Pending | TraceStatus::Active),
             None => false,
         }
     }
@@ -163,18 +160,11 @@ impl TraceRegistry {
     /// Whether any method on this class is currently traced.
     /// Faster than walking every method when rendering class
     /// headers in the smali view.
-    pub fn class_has_trace(
-        &self,
-        artifact: &glass_db::ArtifactId,
-        class_jni: &str,
-    ) -> bool {
+    pub fn class_has_trace(&self, artifact: &glass_db::ArtifactId, class_jni: &str) -> bool {
         self.by_key.iter().any(|(k, e)| {
             k.artifact == *artifact
                 && k.class_jni == class_jni
-                && matches!(
-                    e.status,
-                    TraceStatus::Pending | TraceStatus::Active
-                )
+                && matches!(e.status, TraceStatus::Pending | TraceStatus::Active)
         })
     }
 
@@ -188,8 +178,7 @@ impl TraceRegistry {
             return;
         };
         if entry.invocations.len() >= MAX_INVOCATIONS_PER_TRACE {
-            let drop_count =
-                entry.invocations.len() - MAX_INVOCATIONS_PER_TRACE + 1;
+            let drop_count = entry.invocations.len() - MAX_INVOCATIONS_PER_TRACE + 1;
             entry.invocations.drain(..drop_count);
         }
         entry.invocations.push(inv);
@@ -244,18 +233,8 @@ mod tests {
         let mut reg = TraceRegistry::new();
         let key = mk_key("bar");
         reg.insert(mk_entry(key.clone()));
-        assert!(reg.is_traced(
-            &key.artifact,
-            &key.class_jni,
-            "bar",
-            "()V"
-        ));
-        assert!(!reg.is_traced(
-            &key.artifact,
-            &key.class_jni,
-            "baz",
-            "()V"
-        ));
+        assert!(reg.is_traced(&key.artifact, &key.class_jni, "bar", "()V"));
+        assert!(!reg.is_traced(&key.artifact, &key.class_jni, "baz", "()V"));
     }
 
     #[test]
@@ -287,7 +266,12 @@ mod tests {
         let entry = reg.get(&key).unwrap();
         assert_eq!(entry.invocations.len(), MAX_INVOCATIONS_PER_TRACE);
         // Oldest should be #50, newest #1049.
-        assert!(entry.invocations.first().unwrap().summary.starts_with("#50"));
+        assert!(entry
+            .invocations
+            .first()
+            .unwrap()
+            .summary
+            .starts_with("#50"));
         assert!(entry
             .invocations
             .last()
@@ -303,9 +287,6 @@ mod tests {
         reg.insert(mk_entry(key.clone()));
         reg.mark_active(&key, 42);
         assert_eq!(reg.key_for_script(42), Some(&key));
-        assert!(matches!(
-            reg.get(&key).unwrap().status,
-            TraceStatus::Active
-        ));
+        assert!(matches!(reg.get(&key).unwrap().status, TraceStatus::Active));
     }
 }

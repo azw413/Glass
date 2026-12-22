@@ -64,10 +64,7 @@ impl MethodEditState {
         class: &SmaliClass,
         method: &SmaliMethod,
     ) -> Self {
-        let registers_text = method
-            .registers
-            .map(|r| r.to_string())
-            .unwrap_or_default();
+        let registers_text = method.registers.map(|r| r.to_string()).unwrap_or_default();
         Self {
             artifact,
             class_jni,
@@ -92,7 +89,11 @@ impl MethodEditState {
     }
 
     pub fn cycle_focus(&mut self, reverse: bool) {
-        let order = [MethodFocus::Name, MethodFocus::Signature, MethodFocus::Registers];
+        let order = [
+            MethodFocus::Name,
+            MethodFocus::Signature,
+            MethodFocus::Registers,
+        ];
         let cur = order.iter().position(|f| *f == self.focus).unwrap_or(0);
         let next = if reverse {
             (cur + order.len() - 1) % order.len()
@@ -103,10 +104,8 @@ impl MethodEditState {
     }
 
     pub fn validate(&self) -> Result<(), String> {
-        validate_method_name(self.name.text())
-            .map_err(|m| format!("Name: {m}"))?;
-        validate_method_signature(self.signature.text())
-            .map_err(|m| format!("Signature: {m}"))?;
+        validate_method_name(self.name.text()).map_err(|m| format!("Name: {m}"))?;
+        validate_method_signature(self.signature.text()).map_err(|m| format!("Signature: {m}"))?;
         let r = self.registers.text().trim();
         if !r.is_empty() {
             r.parse::<u32>()
@@ -119,9 +118,7 @@ impl MethodEditState {
         if self.constructor {
             let nm = self.name.text().trim();
             if nm != "<init>" && nm != "<clinit>" {
-                return Err(
-                    "Constructor must be named `<init>` or `<clinit>`".into(),
-                );
+                return Err("Constructor must be named `<init>` or `<clinit>`".into());
             }
         }
         Ok(())
@@ -134,12 +131,15 @@ impl MethodEditState {
     pub fn build_modified(&self, original_class: &SmaliClass) -> Option<SmaliClass> {
         let mut out = original_class.clone();
         let idx = out.methods.iter().position(|m| {
-            m.name == self.original_name
-                && m.signature.to_jni() == self.original_signature_jni
+            m.name == self.original_name && m.signature.to_jni() == self.original_signature_jni
         })?;
         let registers_value: Option<u32> = {
             let r = self.registers.text().trim();
-            if r.is_empty() { None } else { r.parse().ok() }
+            if r.is_empty() {
+                None
+            } else {
+                r.parse().ok()
+            }
         };
         let new_signature = MethodSignature::from_jni(self.signature.text().trim());
         let original = out.methods[idx].clone();
@@ -261,15 +261,11 @@ fn parse_one_jni_type(s: &str, allow_void: bool) -> Result<(usize, ()), &'static
                 }
                 let f = part.chars().next().unwrap();
                 if !f.is_ascii_alphabetic() && f != '_' && f != '$' {
-                    return Err(
-                        "object type path component must start with a letter, `_` or `$`",
-                    );
+                    return Err("object type path component must start with a letter, `_` or `$`");
                 }
                 for ch in part.chars() {
                     if !(ch.is_ascii_alphanumeric() || ch == '_' || ch == '$') {
-                        return Err(
-                            "object type path component has invalid character",
-                        );
+                        return Err("object type path component has invalid character");
                     }
                 }
             }
@@ -367,12 +363,9 @@ pub fn render(
         .child(annotations_section(state, annotations, fg, dim, accent, cx))
         .child(validation_row(validation.err(), dim))
         .child(footer_row(save_enabled, fg, dim, border, accent, cx))
-        .on_mouse_down(
-            gpui::MouseButton::Left,
-            |_ev, _w, cx: &mut App| {
-                cx.stop_propagation();
-            },
-        );
+        .on_mouse_down(gpui::MouseButton::Left, |_ev, _w, cx: &mut App| {
+            cx.stop_propagation();
+        });
 
     div()
         .absolute()
@@ -478,7 +471,11 @@ fn constructor_row(
         .border_1()
         .border_color(if checked { accent } else { dim })
         .rounded_sm()
-        .bg(if checked { accent } else { gpui::rgba(0x00000000) })
+        .bg(if checked {
+            accent
+        } else {
+            gpui::rgba(0x00000000)
+        })
         .cursor_pointer()
         .on_mouse_down(
             gpui::MouseButton::Left,
@@ -505,9 +502,7 @@ fn constructor_row(
             div()
                 .text_xs()
                 .text_color(dim)
-                .child(SharedString::from(
-                    "(name must be `<init>` or `<clinit>`)",
-                )),
+                .child(SharedString::from("(name must be `<init>` or `<clinit>`)")),
         )
 }
 
@@ -537,8 +532,7 @@ fn labelled_input(
             }
         });
     };
-    let inner =
-        input.render_clickable(id, fg, dim, placeholder, "Courier New", on_pos_click);
+    let inner = input.render_clickable(id, fg, dim, placeholder, "Courier New", on_pos_click);
     div()
         .flex()
         .flex_col()
@@ -555,7 +549,11 @@ fn labelled_input(
                 .min_w(px(0.))
                 .overflow_x_hidden()
                 .border_1()
-                .border_color(if focused { accent } else { gpui::rgba(0x00000000) })
+                .border_color(if focused {
+                    accent
+                } else {
+                    gpui::rgba(0x00000000)
+                })
                 .rounded_sm()
                 .child(inner),
         )
@@ -573,51 +571,47 @@ fn annotations_section(
     let class_jni = state.class_jni.clone();
     let method_name = state.original_name.clone();
     let method_sig = state.original_signature_jni.clone();
-    let mut col = div()
-        .flex()
-        .flex_col()
-        .gap_1()
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(dim)
-                        .child(SharedString::from("Annotations")),
-                )
-                .child({
-                    let a = artifact.clone();
-                    let c = class_jni.clone();
-                    let n = method_name.clone();
-                    let s = method_sig.clone();
-                    div()
-                        .id("method-add-annotation")
-                        .px_2()
-                        .py_0p5()
-                        .text_xs()
-                        .text_color(fg)
-                        .cursor_pointer()
-                        .hover(|s| s.underline())
-                        .child(SharedString::from("+ add"))
-                        .on_mouse_down(
-                            gpui::MouseButton::Left,
-                            cx.listener(move |shell, _ev, _w, cx| {
-                                shell.open_method_annotation_editor(
-                                    a.clone(),
-                                    c.clone(),
-                                    n.clone(),
-                                    s.clone(),
-                                    None,
-                                    cx,
-                                );
-                            }),
-                        )
-                }),
-        );
+    let mut col = div().flex().flex_col().gap_1().child(
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .justify_between()
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(dim)
+                    .child(SharedString::from("Annotations")),
+            )
+            .child({
+                let a = artifact.clone();
+                let c = class_jni.clone();
+                let n = method_name.clone();
+                let s = method_sig.clone();
+                div()
+                    .id("method-add-annotation")
+                    .px_2()
+                    .py_0p5()
+                    .text_xs()
+                    .text_color(fg)
+                    .cursor_pointer()
+                    .hover(|s| s.underline())
+                    .child(SharedString::from("+ add"))
+                    .on_mouse_down(
+                        gpui::MouseButton::Left,
+                        cx.listener(move |shell, _ev, _w, cx| {
+                            shell.open_method_annotation_editor(
+                                a.clone(),
+                                c.clone(),
+                                n.clone(),
+                                s.clone(),
+                                None,
+                                cx,
+                            );
+                        }),
+                    )
+            }),
+    );
     if summaries.is_empty() {
         col = col.child(
             div()
@@ -629,8 +623,17 @@ fn annotations_section(
     } else {
         for (i, (vis, jni)) in summaries.iter().enumerate() {
             col = col.child(method_annotation_row(
-                i, vis, jni, artifact.clone(), class_jni.clone(),
-                method_name.clone(), method_sig.clone(), fg, dim, accent, cx,
+                i,
+                vis,
+                jni,
+                artifact.clone(),
+                class_jni.clone(),
+                method_name.clone(),
+                method_sig.clone(),
+                fg,
+                dim,
+                accent,
+                cx,
             ));
         }
     }
@@ -651,12 +654,10 @@ fn method_annotation_row(
     _accent: gpui::Rgba,
     cx: &mut Context<Shell>,
 ) -> gpui::Stateful<gpui::Div> {
-    let row_id: &'static str =
-        Box::leak(format!("method-annotation-{index}").into_boxed_str());
+    let row_id: &'static str = Box::leak(format!("method-annotation-{index}").into_boxed_str());
     let edit_id: &'static str =
         Box::leak(format!("method-annotation-edit-{index}").into_boxed_str());
-    let rm_id: &'static str =
-        Box::leak(format!("method-annotation-rm-{index}").into_boxed_str());
+    let rm_id: &'static str = Box::leak(format!("method-annotation-rm-{index}").into_boxed_str());
     let summary = format!("{vis} {jni}");
     let ea = artifact.clone();
     let ec = class_jni.clone();
@@ -731,12 +732,14 @@ fn method_annotation_row(
 
 fn validation_row(err: Option<String>, dim: gpui::Rgba) -> gpui::Div {
     match err {
-        Some(msg) => div().text_xs().text_color(
-            crate::theme::current().errors.highlight.rgba(),
-        ).child(SharedString::from(msg)),
-        None => div().text_xs().text_color(dim).child(SharedString::from(
-            "Enter saves · Esc cancels.",
-        )),
+        Some(msg) => div()
+            .text_xs()
+            .text_color(crate::theme::current().errors.highlight.rgba())
+            .child(SharedString::from(msg)),
+        None => div()
+            .text_xs()
+            .text_color(dim)
+            .child(SharedString::from("Enter saves · Esc cancels.")),
     }
 }
 

@@ -27,9 +27,7 @@
 use std::num::NonZeroU64;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use gpui::{
-    div, list, prelude::*, px, App, Context, ListAlignment, ListState, SharedString,
-};
+use gpui::{div, list, prelude::*, px, App, Context, ListAlignment, ListState, SharedString};
 
 use crate::Shell;
 
@@ -140,16 +138,10 @@ pub(crate) enum MemberId {
     /// `.method` block, identified by `name(sig)return` for use
     /// with `revert_smali_method_edit`. `method_signature_jni`
     /// is the JNI-form sig — the underlying revert keys on it.
-    Method {
-        name: String,
-        signature_jni: String,
-    },
+    Method { name: String, signature_jni: String },
     /// `.field` line. Same shape as methods, used with
     /// `revert_smali_field_edit`.
-    Field {
-        name: String,
-        signature_jni: String,
-    },
+    Field { name: String, signature_jni: String },
 }
 
 /// Per-language highlighter selection. Line-local for v1: each
@@ -176,11 +168,7 @@ impl CodeEditor {
     /// endings to `\n` internally; we keep the user-visible end-of-
     /// file behaviour identical to what they typed.
     pub fn from_string(text: impl Into<String>) -> Self {
-        let buffer = text::Buffer::new(
-            text::ReplicaId::LOCAL,
-            next_buffer_id(),
-            text,
-        );
+        let buffer = text::Buffer::new(text::ReplicaId::LOCAL, next_buffer_id(), text);
         let snap = buffer.snapshot();
         let row_count = snap.row_count() as usize;
         let cached_max_line_bytes = compute_max_line_bytes(snap);
@@ -203,9 +191,7 @@ impl CodeEditor {
             last_reparse_at: None,
             changed_rows: std::collections::HashSet::new(),
             bad_rows: std::collections::HashSet::new(),
-            resolvable_classes: std::sync::Arc::new(
-                std::collections::HashSet::new(),
-            ),
+            resolvable_classes: std::sync::Arc::new(std::collections::HashSet::new()),
         }
     }
 
@@ -282,7 +268,8 @@ impl CodeEditor {
         // told anything beyond "still N rows".
         match new_count.cmp(&old_count) {
             std::cmp::Ordering::Greater => {
-                self.list_state.splice(old_count..old_count, new_count - old_count);
+                self.list_state
+                    .splice(old_count..old_count, new_count - old_count);
             }
             std::cmp::Ordering::Less => {
                 self.list_state.splice(new_count..old_count, 0);
@@ -351,7 +338,9 @@ impl CodeEditor {
     /// most-recent edit is at least `min_idle` old. Used by the
     /// reparse loop to debounce.
     pub fn is_reparse_due(&self, min_idle: std::time::Duration) -> bool {
-        let Some(edit) = self.last_edit_at else { return false };
+        let Some(edit) = self.last_edit_at else {
+            return false;
+        };
         if let Some(last) = self.last_reparse_at {
             if last >= edit {
                 return false;
@@ -688,10 +677,7 @@ impl CodeEditor {
     /// actual length so a click past the end snaps to end-of-
     /// line, and a click inside the gutter snaps to col 0 of the
     /// corresponding row.
-    pub fn offset_for_window_point(
-        &self,
-        point: gpui::Point<gpui::Pixels>,
-    ) -> Option<usize> {
+    pub fn offset_for_window_point(&self, point: gpui::Point<gpui::Pixels>) -> Option<usize> {
         use gpui::Pixels;
         let b = self.body_bounds;
         if b.size.width <= Pixels::from(0.) || b.size.height <= Pixels::from(0.) {
@@ -713,8 +699,7 @@ impl CodeEditor {
         // add back the horizontal scroll so a click on the
         // visible line maps to the absolute column.
         let h: f32 = self.h_offset.into();
-        let text_x =
-            (local_x - self.gutter_width_px() - TEXT_INSET_PX).max(0.0) + h;
+        let text_x = (local_x - self.gutter_width_px() - TEXT_INSET_PX).max(0.0) + h;
 
         // Visible-row index → buffer-row index via the list's
         // logical scroll top. ListState exposes the top item +
@@ -895,11 +880,7 @@ impl CodeEditor {
         let snap = self.buffer.snapshot();
         self.cached_row_count = snap.row_count() as usize;
         self.cached_max_line_bytes = compute_max_line_bytes(snap);
-        self.list_state = ListState::new(
-            self.cached_row_count,
-            ListAlignment::Top,
-            px(2000.),
-        );
+        self.list_state = ListState::new(self.cached_row_count, ListAlignment::Top, px(2000.));
     }
 
     /// Surface a save / parse error to the user. Cleared on the
@@ -939,10 +920,7 @@ impl CodeEditor {
 /// Test-only thin wrapper; production code calls
 /// `member_at_row_with_offset` directly.
 #[cfg(test)]
-pub(crate) fn member_at_row(
-    buffer_text: &str,
-    row: u32,
-) -> Option<MemberId> {
+pub(crate) fn member_at_row(buffer_text: &str, row: u32) -> Option<MemberId> {
     member_at_row_with_offset(buffer_text, row).map(|(m, _)| m)
 }
 
@@ -951,10 +929,7 @@ pub(crate) fn member_at_row(
 /// itself, 1 = first body line, etc.). Used by the editor's
 /// context-menu builder to translate buffer rows to per-op
 /// annotation keys.
-pub(crate) fn member_at_row_with_offset(
-    buffer_text: &str,
-    row: u32,
-) -> Option<(MemberId, u32)> {
+pub(crate) fn member_at_row_with_offset(buffer_text: &str, row: u32) -> Option<(MemberId, u32)> {
     let row_usize = row as usize;
     let lines: Vec<&str> = buffer_text.lines().collect();
     let mut i = 0;
@@ -1030,11 +1005,7 @@ pub(crate) fn compute_changed_rows(
     // `name(sig)return`; fields on `name:sig`.
     let mut orig_methods: HashMap<String, String> = HashMap::new();
     for m in &original.methods {
-        let key = format!(
-            "{}{}",
-            m.name,
-            m.signature.to_jni(),
-        );
+        let key = format!("{}{}", m.name, m.signature.to_jni(),);
         // Rendered method text — what the buffer should match
         // when unchanged.
         orig_methods.insert(key, format!("{m}"));
@@ -1064,9 +1035,7 @@ pub(crate) fn compute_changed_rows(
             let key = method_key_from_decl(rest);
             let buf_text = lines[block_start..=block_end].join("\n");
             let differs = match key.as_ref().and_then(|k| orig_methods.get(k)) {
-                Some(orig_text) => {
-                    normalise_member(orig_text) != normalise_member(&buf_text)
-                }
+                Some(orig_text) => normalise_member(orig_text) != normalise_member(&buf_text),
                 None => true, // new method or unrecognised decl → changed
             };
             if differs {
@@ -1080,9 +1049,7 @@ pub(crate) fn compute_changed_rows(
         if let Some(rest) = trimmed.strip_prefix(".field ") {
             let key = field_key_from_decl(rest);
             let differs = match key.as_ref().and_then(|k| orig_fields.get(k)) {
-                Some(orig_text) => {
-                    normalise_member(orig_text) != normalise_member(line)
-                }
+                Some(orig_text) => normalise_member(orig_text) != normalise_member(line),
                 None => true,
             };
             if differs {
@@ -1178,9 +1145,7 @@ pub(crate) fn compute_bad_rows(buffer_text: &str) -> std::collections::HashSet<u
             in_annotation = true;
             continue;
         }
-        if trimmed.starts_with(".end annotation")
-            || trimmed.starts_with(".end subannotation")
-        {
+        if trimmed.starts_with(".end annotation") || trimmed.starts_with(".end subannotation") {
             in_annotation = false;
             continue;
         }
@@ -1506,8 +1471,7 @@ pub fn render_code_editor(
         }
     });
 
-    let scrollbar =
-        crate::scrollbar::list_scrollbar(&editor.list_state, border, dim);
+    let scrollbar = crate::scrollbar::list_scrollbar(&editor.list_state, border, dim);
 
     // Bounds-capture canvas — fills the body region, calls back
     // into Shell with its own measured bounds so click handlers
@@ -1561,9 +1525,7 @@ pub fn render_code_editor(
                     let cmd = ev.modifiers.platform || ev.modifiers.control;
                     let click_count = ev.click_count;
                     cx.update_entity(&entity, |shell, cx| {
-                        shell.code_editor_mouse_down(
-                            pos, extend, cmd, click_count, cx,
-                        );
+                        shell.code_editor_mouse_down(pos, extend, cmd, click_count, cx);
                     });
                 }
             },
@@ -1590,16 +1552,13 @@ pub fn render_code_editor(
                 });
             }
         })
-        .on_mouse_up(
-            gpui::MouseButton::Left,
-            move |_ev, _w, cx: &mut App| {
-                if let Some(entity) = weak_mu.upgrade() {
-                    cx.update_entity(&entity, |shell, cx| {
-                        shell.code_editor_mouse_up(cx);
-                    });
-                }
-            },
-        )
+        .on_mouse_up(gpui::MouseButton::Left, move |_ev, _w, cx: &mut App| {
+            if let Some(entity) = weak_mu.upgrade() {
+                cx.update_entity(&entity, |shell, cx| {
+                    shell.code_editor_mouse_up(cx);
+                });
+            }
+        })
         .on_scroll(move |ev: &gpui::ScrollEvent, _w, cx: &mut App| {
             // Horizontal scroll only — vertical is handled by
             // the inner list. Trackpad delta is fine to forward
@@ -1618,12 +1577,8 @@ pub fn render_code_editor(
             }
         });
 
-    let h_scrollbar = crate::scrollbar::horizontal_scrollbar_offset(
-        editor.h_offset,
-        max_h,
-        border,
-        dim,
-    );
+    let h_scrollbar =
+        crate::scrollbar::horizontal_scrollbar_offset(editor.h_offset, max_h, border, dim);
 
     div()
         .size_full()
@@ -1644,17 +1599,16 @@ pub fn render_code_editor(
                     // the error highlight colour so it's
                     // impossible to miss.
                     let theme = crate::theme::current();
-                    let (right_text, right_colour) =
-                        if let Some(err) = editor.save_error() {
-                            (
-                                SharedString::from(err.to_string()),
-                                theme.errors.highlight.rgba(),
-                            )
-                        } else if editor.dirty {
-                            (SharedString::from("● modified"), dim)
-                        } else {
-                            (SharedString::from("saved"), dim)
-                        };
+                    let (right_text, right_colour) = if let Some(err) = editor.save_error() {
+                        (
+                            SharedString::from(err.to_string()),
+                            theme.errors.highlight.rgba(),
+                        )
+                    } else if editor.dirty {
+                        (SharedString::from("● modified"), dim)
+                    } else {
+                        (SharedString::from("saved"), dim)
+                    };
                     div()
                         .h(px(20.))
                         .w_full()
@@ -1669,11 +1623,7 @@ pub fn render_code_editor(
                         .border_t_1()
                         .border_color(border)
                         .child(SharedString::from(format!("{row_count} lines")))
-                        .child(
-                            gpui::div()
-                                .text_color(right_colour)
-                                .child(right_text),
-                        )
+                        .child(gpui::div().text_color(right_colour).child(right_text))
                 }),
         )
         .child(scrollbar)
@@ -1702,8 +1652,16 @@ fn render_line_body(
         if row < start.row || row > end.row {
             return None;
         }
-        let s = if row == start.row { start.column as usize } else { 0 };
-        let e = if row == end.row { end.column as usize } else { line_len_bytes };
+        let s = if row == start.row {
+            start.column as usize
+        } else {
+            0
+        };
+        let e = if row == end.row {
+            end.column as usize
+        } else {
+            line_len_bytes
+        };
         Some((s.min(line_len_bytes), e.min(line_len_bytes)))
     });
     let caret_col = if row == cursor.row {
@@ -1760,16 +1718,15 @@ fn render_line_body(
                         // (method) or `Lcom/Foo;->name:Sig` (field).
                         // Extract the class JNI prefix and check
                         // membership.
-                        c.target_text.as_deref().and_then(|t| {
-                            t.split("->").next()
-                        }).map(|cls| resolvable_classes.contains(cls))
+                        c.target_text
+                            .as_deref()
+                            .and_then(|t| t.split("->").next())
+                            .map(|cls| resolvable_classes.contains(cls))
                             .unwrap_or(false)
                     }
-                    glass_arch_arm::ChunkKind::Type => {
-                        crate::smali::extract_class_jni(&c.text)
-                            .map(|jni| resolvable_classes.contains(jni))
-                            .unwrap_or(false)
-                    }
+                    glass_arch_arm::ChunkKind::Type => crate::smali::extract_class_jni(&c.text)
+                        .map(|jni| resolvable_classes.contains(jni))
+                        .unwrap_or(false),
                     _ => false,
                 };
                 spans.push((at, at + len, colour, is_link));
@@ -1856,16 +1813,9 @@ fn render_line_body(
                     // and dispatches via `try_follow_smali_link_at`,
                     // so we don't add a per-span click handler —
                     // the row-level handler is sufficient.
-                    let id = SharedString::from(format!(
-                        "code-link-{row}-{link_id_counter}",
-                    ));
+                    let id = SharedString::from(format!("code-link-{row}-{link_id_counter}",));
                     link_id_counter += 1;
-                    row_el = row_el.child(
-                        child
-                            .id(id)
-                            .cursor_pointer()
-                            .hover(|s| s.underline()),
-                    );
+                    row_el = row_el.child(child.id(id).cursor_pointer().hover(|s| s.underline()));
                 } else {
                     row_el = row_el.child(child);
                 }
@@ -1877,12 +1827,7 @@ fn render_line_body(
     // a thin highlight strip so the user can see the line is
     // selected. (The token loop emits nothing for an empty line.)
     if text.is_empty() && sel_range.is_some() {
-        row_el = row_el.child(
-            gpui::div()
-                .w(px(GLYPH_WIDTH))
-                .h_full()
-                .bg(selection_colour),
-        );
+        row_el = row_el.child(gpui::div().w(px(GLYPH_WIDTH)).h_full().bg(selection_colour));
     }
 
     // Caret — same as before, positioned absolutely inside the
@@ -1899,11 +1844,7 @@ fn render_line_body(
                 .bg(caret_colour),
         );
     }
-    gpui::div()
-        .relative()
-        .h_full()
-        .w_full()
-        .child(row_el)
+    gpui::div().relative().h_full().w_full().child(row_el)
 }
 
 /// UTF-8 safe slice — clamps the requested byte range to char
@@ -2024,24 +1965,25 @@ fn tokenize_xml_line(text: &str) -> Vec<XmlSpan> {
     // recent emitted span.
     let mut last_end = 0usize;
 
-    let push = |spans: &mut Vec<XmlSpan>,
-                    last_end: &mut usize,
-                    s: usize,
-                    e: usize,
-                    k: ChunkKind| {
-        if e <= s {
-            return;
-        }
-        if *last_end < s {
+    let push =
+        |spans: &mut Vec<XmlSpan>, last_end: &mut usize, s: usize, e: usize, k: ChunkKind| {
+            if e <= s {
+                return;
+            }
+            if *last_end < s {
+                spans.push(XmlSpan {
+                    start: *last_end,
+                    end: s,
+                    kind: ChunkKind::Plain,
+                });
+            }
             spans.push(XmlSpan {
-                start: *last_end,
-                end: s,
-                kind: ChunkKind::Plain,
+                start: s,
+                end: e,
+                kind: k,
             });
-        }
-        spans.push(XmlSpan { start: s, end: e, kind: k });
-        *last_end = e;
-    };
+            *last_end = e;
+        };
 
     while i < n {
         let b = bytes[i];
@@ -2065,12 +2007,16 @@ fn tokenize_xml_line(text: &str) -> Vec<XmlSpan> {
             // Absorb leading `/` (closing tag) or `?` (XML decl)
             // or `!` (DOCTYPE) so the tag-name highlight starts
             // at the next letter.
-            if tag_punct_end < n
-                && matches!(bytes[tag_punct_end], b'/' | b'?' | b'!')
-            {
+            if tag_punct_end < n && matches!(bytes[tag_punct_end], b'/' | b'?' | b'!') {
                 tag_punct_end += 1;
             }
-            push(&mut spans, &mut last_end, i, tag_punct_end, ChunkKind::Punct);
+            push(
+                &mut spans,
+                &mut last_end,
+                i,
+                tag_punct_end,
+                ChunkKind::Punct,
+            );
             i = tag_punct_end;
             in_tag = true;
             want_tag_name = true;
@@ -2120,10 +2066,8 @@ fn tokenize_xml_line(text: &str) -> Vec<XmlSpan> {
         }
         // Identifier-ish run: tag name, attribute name, or
         // text-between-tags.
-        let is_name_byte = |c: u8| -> bool {
-            c.is_ascii_alphanumeric()
-                || matches!(c, b':' | b'-' | b'_' | b'.')
-        };
+        let is_name_byte =
+            |c: u8| -> bool { c.is_ascii_alphanumeric() || matches!(c, b':' | b'-' | b'_' | b'.') };
         if is_name_byte(b) {
             let start = i;
             let mut j = i;
@@ -2253,9 +2197,9 @@ mod xml_tokeniser_tests {
         let spans = kinds(r#"<plist version="1.0">"#);
         // There must be at least one whitespace-only span
         // between `plist` and `version`.
-        let has_ws = spans.iter().any(|(k, t)| {
-            *k == "plain" && !t.is_empty() && t.chars().all(|c| c.is_whitespace())
-        });
+        let has_ws = spans
+            .iter()
+            .any(|(k, t)| *k == "plain" && !t.is_empty() && t.chars().all(|c| c.is_whitespace()));
         assert!(has_ws, "expected a whitespace span, got {spans:?}");
     }
 }
@@ -2281,10 +2225,10 @@ mod tests {
     fn nth_line_returns_each_line() {
         let e = CodeEditor::from_string("alpha\nbeta\ngamma");
         let snap = e.buffer.snapshot();
-        assert_eq!(nth_line(&snap, 0), "alpha");
-        assert_eq!(nth_line(&snap, 1), "beta");
-        assert_eq!(nth_line(&snap, 2), "gamma");
-        assert_eq!(nth_line(&snap, 3), "");
+        assert_eq!(nth_line(snap, 0), "alpha");
+        assert_eq!(nth_line(snap, 1), "beta");
+        assert_eq!(nth_line(snap, 2), "gamma");
+        assert_eq!(nth_line(snap, 3), "");
     }
 
     #[test]
@@ -2597,7 +2541,7 @@ mod tests {
     #[test]
     fn click_hit_test_accounts_for_h_offset() {
         use gpui::{Bounds, Pixels, Point, Size};
-        let mut e = CodeEditor::from_string(&"x".repeat(200));
+        let mut e = CodeEditor::from_string("x".repeat(200));
         e.body_bounds = Bounds {
             origin: Point {
                 x: Pixels::from(0.),
@@ -2639,7 +2583,7 @@ mod tests {
     fn select_word_at_punctuation_is_noop() {
         let mut e = CodeEditor::from_string("foo + bar");
         e.cursor = 5; // start of "bar"
-        // Click on the space (offset 4).
+                      // Click on the space (offset 4).
         e.select_word_at(4);
         // Cursor unchanged; no selection started.
         assert_eq!(e.cursor(), 5);
@@ -2699,7 +2643,10 @@ mod tests {
         for row in 1..=3 {
             let m = member_at_row(body, row).expect("method here");
             match m {
-                MemberId::Method { name, signature_jni } => {
+                MemberId::Method {
+                    name,
+                    signature_jni,
+                } => {
                     assert_eq!(name, "foo");
                     assert_eq!(signature_jni, "(I)V");
                 }
@@ -2715,7 +2662,10 @@ mod tests {
         let body = ".class Lcom/A;\n.field count:I\n.method foo()V\n.end method\n";
         let f = member_at_row(body, 1).expect("field here");
         match f {
-            MemberId::Field { name, signature_jni } => {
+            MemberId::Field {
+                name,
+                signature_jni,
+            } => {
                 assert_eq!(name, "count");
                 assert_eq!(signature_jni, "I");
             }
@@ -2764,16 +2714,12 @@ mod tests {
     #[test]
     fn format_parse_error_strips_prefix() {
         let raw = "parsing smali body: something completely different";
-        assert_eq!(
-            format_parse_error(raw),
-            "something completely different",
-        );
+        assert_eq!(format_parse_error(raw), "something completely different",);
     }
 
     #[test]
     fn format_parse_error_caps_at_max_length() {
-        let raw =
-            format!("parsing smali body: {}", "x".repeat(500));
+        let raw = format!("parsing smali body: {}", "x".repeat(500));
         let formatted = format_parse_error(&raw);
         // The ellipsis is 3 bytes but 1 char in UTF-8 — count
         // chars so the assertion reads naturally.
@@ -2784,7 +2730,7 @@ mod tests {
     #[test]
     fn gutter_width_floors_at_four_digits() {
         let short = CodeEditor::from_string("one");
-        let long = CodeEditor::from_string(&"x\n".repeat(99_999));
+        let long = CodeEditor::from_string("x\n".repeat(99_999));
         // Width grows with digit count but never below the 4-digit
         // floor.
         let w_short = short.gutter_width_px();

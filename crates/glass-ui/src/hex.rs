@@ -11,7 +11,9 @@ use gpui::SharedString;
 /// One precomputed row in a Hex tab's row list.
 #[derive(Clone, Debug)]
 pub enum HexRow {
-    SymbolHeader { name: SharedString },
+    SymbolHeader {
+        name: SharedString,
+    },
     Bytes {
         /// Absolute address of the first byte in the row.
         address: u64,
@@ -69,4 +71,3 @@ pub fn hex_row_for_addr(rows: &[HexRow], addr: u64) -> Option<usize> {
     }
     best
 }
-

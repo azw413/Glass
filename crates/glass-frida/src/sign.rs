@@ -79,10 +79,7 @@ impl SignerTools {
         }
         if let Some(parent) = self.keystore_path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| {
-                SignError::KeystoreGenFailed(format!(
-                    "creating {}: {e}",
-                    parent.display()
-                ))
+                SignError::KeystoreGenFailed(format!("creating {}: {e}", parent.display()))
             })?;
         }
         // `-genkeypair` with conservative defaults. Validity
@@ -111,9 +108,7 @@ impl SignerTools {
                 "CN=Glass Debug, OU=Glass, O=Glass, L=Local, ST=Local, C=US",
             ])
             .output()
-            .map_err(|e| {
-                SignError::KeystoreGenFailed(format!("spawning keytool: {e}"))
-            })?;
+            .map_err(|e| SignError::KeystoreGenFailed(format!("spawning keytool: {e}")))?;
         if !output.status.success() {
             return Err(SignError::KeystoreGenFailed(format!(
                 "keytool exited {}: {}",
@@ -131,10 +126,7 @@ impl SignerTools {
     /// effect.
     pub fn sign(&self, apk_path: &Path) -> Result<String, SignError> {
         let apk = apk_path.to_str().ok_or_else(|| {
-            SignError::ApksignerFailed(format!(
-                "non-UTF-8 APK path: {}",
-                apk_path.display()
-            ))
+            SignError::ApksignerFailed(format!("non-UTF-8 APK path: {}", apk_path.display()))
         })?;
         let output = Command::new(&self.apksigner)
             .args([
@@ -150,9 +142,7 @@ impl SignerTools {
                 apk,
             ])
             .output()
-            .map_err(|e| {
-                SignError::ApksignerFailed(format!("spawning apksigner: {e}"))
-            })?;
+            .map_err(|e| SignError::ApksignerFailed(format!("spawning apksigner: {e}")))?;
         let combined = format!(
             "{}{}",
             String::from_utf8_lossy(&output.stdout),
@@ -170,14 +160,20 @@ impl SignerTools {
 }
 
 fn find_keytool() -> Option<PathBuf> {
-    if let Some(p) = scan_path(if cfg!(windows) { "keytool.exe" } else { "keytool" }) {
+    if let Some(p) = scan_path(if cfg!(windows) {
+        "keytool.exe"
+    } else {
+        "keytool"
+    }) {
         return Some(p);
     }
     // `$JAVA_HOME/bin/keytool` is the standard JDK layout.
     if let Some(java_home) = std::env::var_os("JAVA_HOME") {
-        let candidate = PathBuf::from(java_home).join("bin").join(
-            if cfg!(windows) { "keytool.exe" } else { "keytool" },
-        );
+        let candidate = PathBuf::from(java_home).join("bin").join(if cfg!(windows) {
+            "keytool.exe"
+        } else {
+            "keytool"
+        });
         if candidate.is_file() {
             return Some(candidate);
         }
@@ -193,8 +189,11 @@ fn find_keytool() -> Option<PathBuf> {
 }
 
 fn find_apksigner() -> Option<PathBuf> {
-    let name =
-        if cfg!(windows) { "apksigner.bat" } else { "apksigner" };
+    let name = if cfg!(windows) {
+        "apksigner.bat"
+    } else {
+        "apksigner"
+    };
     if let Some(p) = scan_path(name) {
         return Some(p);
     }

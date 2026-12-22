@@ -58,7 +58,8 @@ pub fn pretty_class_name(raw: &str) -> String {
 /// isn't in any recognised shape.
 fn demangle_legacy_swift(raw: &str) -> Option<String> {
     // Strip the `_Tt[CPVO]` prefix.
-    let rest = raw.strip_prefix("_TtC")
+    let rest = raw
+        .strip_prefix("_TtC")
         .or_else(|| raw.strip_prefix("_TtP"))
         .or_else(|| raw.strip_prefix("_TtV"))
         .or_else(|| raw.strip_prefix("_TtO"))?;

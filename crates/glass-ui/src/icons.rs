@@ -55,10 +55,7 @@ impl AssetSource for IconAssets {
 /// the source extension (from `SmaliClass.source` — typically
 /// `Foo.java` / `Foo.kt`) selects between the Java and Kotlin
 /// variants; missing or unrecognised → generic smali icon.
-pub fn icon_path_for_leaf(
-    kind: &crate::LeafKind,
-    source_hint: Option<&str>,
-) -> &'static str {
+pub fn icon_path_for_leaf(kind: &crate::LeafKind, source_hint: Option<&str>) -> &'static str {
     use crate::LeafKind as L;
     match kind {
         L::SmaliClass { .. } => source_kind_icon(source_hint),
@@ -99,7 +96,9 @@ pub fn leaf_icons_for(
 }
 
 fn source_kind_icon(source: Option<&str>) -> &'static str {
-    let Some(s) = source else { return "icons/smali.svg" };
+    let Some(s) = source else {
+        return "icons/smali.svg";
+    };
     let lower = s.to_ascii_lowercase();
     if lower.ends_with(".kt") {
         "icons/kotlin.svg"

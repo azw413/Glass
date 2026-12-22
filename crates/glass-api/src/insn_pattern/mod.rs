@@ -75,9 +75,7 @@ impl Bundle {
         let art = self
             .artifacts
             .iter()
-            .find(|a| {
-                a.label == artifact_ref || a.id.to_string().starts_with(artifact_ref)
-            })
+            .find(|a| a.label == artifact_ref || a.id.to_string().starts_with(artifact_ref))
             .with_context(|| format!("no artifact matches {artifact_ref:?}"))?;
         let arch = art.binary.container.architecture;
         let atoms = compile_insn_atoms_for_arch(pattern, arch)
@@ -88,13 +86,8 @@ impl Bundle {
         let bytes_hex = shared::atoms_to_hex(&atoms);
         // Reuse the bin-search backend so navigation, previews,
         // and section filtering all behave identically.
-        let bin = self.bin_search_with_atoms(
-            artifact_ref,
-            &bytes_hex,
-            &atoms,
-            section_filter,
-            limit,
-        )?;
+        let bin =
+            self.bin_search_with_atoms(artifact_ref, &bytes_hex, &atoms, section_filter, limit)?;
         Ok(InsnSearchResult {
             artifact: bin.artifact,
             pattern: pattern.to_string(),
@@ -119,9 +112,7 @@ impl Bundle {
         let art = self
             .artifacts
             .iter()
-            .find(|a| {
-                a.label == artifact_ref || a.id.to_string().starts_with(artifact_ref)
-            })
+            .find(|a| a.label == artifact_ref || a.id.to_string().starts_with(artifact_ref))
             .with_context(|| format!("no artifact matches {artifact_ref:?}"))?;
         let container = &art.binary.container;
         let arch = container.architecture;
@@ -246,8 +237,10 @@ mod tests {
     fn insn_search_finds_matches_in_armv7_fixture() {
         let fixture = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("..")
-            .join("glass-arch-arm")
+            .join("..")
             .join("tests")
+            .join("corpus")
+            .join("armv7")
             .join("libtool-checker.so");
         if !fixture.exists() {
             eprintln!("skipping: fixture not found at {}", fixture.display());
@@ -258,6 +251,10 @@ mod tests {
         let res = bundle
             .insn_search(&label, "bx lr", None, Some(64))
             .expect("insn_search");
-        assert!(res.total > 0, "expected matches for 'bx lr', got {}", res.total);
+        assert!(
+            res.total > 0,
+            "expected matches for 'bx lr', got {}",
+            res.total
+        );
     }
 }

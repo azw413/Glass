@@ -85,7 +85,7 @@ impl PlistEditRegistry {
         let mut out: Vec<&PlistEdit> = self.by_artifact.values().collect();
         // Stable order by artifact id string — same convention
         // as the other registries.
-        out.sort_by(|a, b| a.artifact.to_string().cmp(&b.artifact.to_string()));
+        out.sort_by_key(|a| a.artifact.to_string());
         out
     }
 }
@@ -121,8 +121,7 @@ pub fn load_as_xml(bytes: &[u8]) -> Result<(String, PlistFormat), String> {
     let opts = plist::XmlWriteOptions::default().indent(b' ', 4);
     plist::to_writer_xml_with_options(&mut buf, &value, &opts)
         .map_err(|e| format!("serialising plist to XML: {e}"))?;
-    let text =
-        String::from_utf8(buf).map_err(|e| format!("plist XML wasn't UTF-8: {e}"))?;
+    let text = String::from_utf8(buf).map_err(|e| format!("plist XML wasn't UTF-8: {e}"))?;
     Ok((text, format))
 }
 
@@ -139,10 +138,7 @@ pub fn validate_xml(text: &str) -> Result<(), String> {
 /// The text must already pass `validate_xml`; this is the
 /// commit-time hot path that produces the bytes the export
 /// flow will splice in.
-pub fn serialise_to_bytes(
-    text: &str,
-    format: PlistFormat,
-) -> Result<Vec<u8>, String> {
+pub fn serialise_to_bytes(text: &str, format: PlistFormat) -> Result<Vec<u8>, String> {
     let value = plist::Value::from_reader_xml(std::io::Cursor::new(text.as_bytes()))
         .map_err(|e| format!("parsing plist: {e}"))?;
     let mut buf: Vec<u8> = Vec::with_capacity(text.len());
@@ -153,8 +149,7 @@ pub fn serialise_to_bytes(
             // Match the indentation the editor displays
             // (4 spaces) so re-loading after save shows the
             // same shape the user just looked at.
-            let opts =
-                plist::XmlWriteOptions::default().indent(b' ', 4);
+            let opts = plist::XmlWriteOptions::default().indent(b' ', 4);
             plist::to_writer_xml_with_options(&mut buf, &value, &opts)
                 .map_err(|e| format!("serialising XML plist: {e}"))?;
         }
@@ -196,8 +191,7 @@ mod tests {
         let bytes = serialise_to_bytes(&text, PlistFormat::Xml).expect("write");
         // Parsing the written bytes back should yield the same
         // root key set.
-        let v = plist::Value::from_reader(std::io::Cursor::new(&bytes))
-            .expect("reparse");
+        let v = plist::Value::from_reader(std::io::Cursor::new(&bytes)).expect("reparse");
         let dict = v.as_dictionary().expect("dict");
         assert!(dict.contains_key("CFBundleIdentifier"));
     }

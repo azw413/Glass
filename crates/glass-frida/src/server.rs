@@ -60,7 +60,9 @@ impl AndroidServerArch {
 /// can stash one in its install-state model.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum ServerStageError {
-    #[error("Frida version unknown — build.rs failed to read FRIDA_VERSION from frida-sys's checkout")]
+    #[error(
+        "Frida version unknown — build.rs failed to read FRIDA_VERSION from frida-sys's checkout"
+    )]
     VersionUnknown,
     #[error("device ABI {0:?} has no published frida-server binary")]
     UnsupportedAbi(String),
@@ -120,7 +122,10 @@ pub enum StageProgress {
     CacheHit,
     /// Downloading the `.xz` from GitHub. `bytes_so_far` and the
     /// optional `total` together drive a progress bar.
-    Downloading { bytes_so_far: u64, total: Option<u64> },
+    Downloading {
+        bytes_so_far: u64,
+        total: Option<u64>,
+    },
     /// Decompressing the cached tarball.
     Decompressing,
     /// Finished — the path is the decompressed binary the caller
@@ -162,11 +167,7 @@ where
     Ok(bin_path)
 }
 
-fn download<F>(
-    url: &str,
-    out_path: &Path,
-    on_progress: &mut F,
-) -> Result<(), ServerStageError>
+fn download<F>(url: &str, out_path: &Path, on_progress: &mut F) -> Result<(), ServerStageError>
 where
     F: FnMut(StageProgress),
 {
@@ -176,13 +177,10 @@ where
         .timeout_connect(std::time::Duration::from_secs(15))
         .timeout_read(std::time::Duration::from_secs(120))
         .build();
-    let resp = agent
-        .get(url)
-        .call()
-        .map_err(|e| ServerStageError::Http {
-            url: url.to_string(),
-            cause: e.to_string(),
-        })?;
+    let resp = agent.get(url).call().map_err(|e| ServerStageError::Http {
+        url: url.to_string(),
+        cause: e.to_string(),
+    })?;
     let total = resp
         .header("Content-Length")
         .and_then(|s| s.parse::<u64>().ok());
@@ -202,14 +200,15 @@ where
         if n == 0 {
             break;
         }
-        std::io::Write::write_all(&mut file, &buf[..n]).map_err(|e| {
-            ServerStageError::Write {
-                path: tmp.display().to_string(),
-                cause: e.to_string(),
-            }
+        std::io::Write::write_all(&mut file, &buf[..n]).map_err(|e| ServerStageError::Write {
+            path: tmp.display().to_string(),
+            cause: e.to_string(),
         })?;
         bytes_so_far += n as u64;
-        on_progress(StageProgress::Downloading { bytes_so_far, total });
+        on_progress(StageProgress::Downloading {
+            bytes_so_far,
+            total,
+        });
     }
     drop(file);
     fs::rename(&tmp, out_path).map_err(|e| ServerStageError::Write {
@@ -219,10 +218,7 @@ where
     Ok(())
 }
 
-fn decompress_xz(
-    xz_path: &Path,
-    out_path: &Path,
-) -> Result<(), ServerStageError> {
+fn decompress_xz(xz_path: &Path, out_path: &Path) -> Result<(), ServerStageError> {
     let raw = fs::read(xz_path).map_err(|e| ServerStageError::Decompress {
         path: xz_path.display().to_string(),
         cause: e.to_string(),
@@ -265,7 +261,10 @@ mod tests {
             AndroidServerArch::from_abi("x86_64"),
             Some(AndroidServerArch::X86_64),
         );
-        assert_eq!(AndroidServerArch::from_abi("x86"), Some(AndroidServerArch::X86));
+        assert_eq!(
+            AndroidServerArch::from_abi("x86"),
+            Some(AndroidServerArch::X86)
+        );
         assert_eq!(AndroidServerArch::from_abi("mips"), None);
     }
 

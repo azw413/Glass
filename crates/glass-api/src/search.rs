@@ -69,12 +69,7 @@ impl Bundle {
                         kind: "method",
                         label: format!("{}.{}", java, m.name),
                         context: m.signature.to_jni(),
-                        jump: format!(
-                            "{}->{}{}",
-                            jni,
-                            m.name,
-                            m.signature.to_jni()
-                        ),
+                        jump: format!("{}->{}{}", jni, m.name, m.signature.to_jni()),
                     });
                 }
             }

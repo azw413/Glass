@@ -51,18 +51,12 @@ impl Bundle {
         let art = self
             .artifacts
             .iter()
-            .find(|a| {
-                a.label == artifact_ref
-                    || a.id.to_string().starts_with(artifact_ref)
-            })
+            .find(|a| a.label == artifact_ref || a.id.to_string().starts_with(artifact_ref))
             .with_context(|| format!("no artifact matches {artifact_ref:?}"))?;
         let container = &art.binary.container;
         if !matches!(
             container.architecture,
-            Architecture::Aarch64
-                | Architecture::Arm
-                | Architecture::X86_64
-                | Architecture::X86
+            Architecture::Aarch64 | Architecture::Arm | Architecture::X86_64 | Architecture::X86
         ) {
             anyhow::bail!(
                 "artifact {:?} is an architecture Glass can't disassemble \
@@ -71,8 +65,8 @@ impl Bundle {
                 art.label,
             );
         }
-        let (section_index, section) = pick_text_section(container, section_filter)
-            .with_context(|| {
+        let (section_index, section) =
+            pick_text_section(container, section_filter).with_context(|| {
                 if let Some(name) = section_filter {
                     format!("section {name:?} not found / not text")
                 } else {
@@ -86,13 +80,9 @@ impl Bundle {
                 let total = section.bytes.len() / 4;
                 (total, sweep_section_aarch64(section, &symbols, cap))
             }
-            Architecture::Arm => sweep_section_armv7(
-                container,
-                section_index,
-                section,
-                &symbols,
-                cap,
-            ),
+            Architecture::Arm => {
+                sweep_section_armv7(container, section_index, section, &symbols, cap)
+            }
             Architecture::X86_64 | Architecture::X86 => {
                 sweep_section_x86(container.architecture, section, &symbols, cap)
             }
@@ -142,9 +132,7 @@ fn sweep_section_aarch64(
             bytes[i * 4 + 2],
             bytes[i * 4 + 3],
         ]);
-        let symbol = symbols
-            .at(addr)
-            .map(|s| s.display_name.clone());
+        let symbol = symbols.at(addr).map(|s| s.display_name.clone());
         match aarch64::decode_instruction(addr, word) {
             Ok(insn) => {
                 let mnemonic = fmt::mnemonic_chunk(&insn).text;
@@ -293,11 +281,7 @@ fn decoded_insn_row(
 /// branch targets are real instruction addresses with that bit clear;
 /// when `armv7_mode_bits` is set, check both forms and report offsets
 /// from the real entry address.
-fn symbol_comment(
-    symbols: &SymbolMap,
-    target: u64,
-    armv7_mode_bits: bool,
-) -> Option<String> {
+fn symbol_comment(symbols: &SymbolMap, target: u64, armv7_mode_bits: bool) -> Option<String> {
     let exact = if armv7_mode_bits {
         symbols.at(target).or_else(|| symbols.at(target | 1))
     } else {
@@ -414,8 +398,10 @@ mod tests {
     fn armv7_fixture_path() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("..")
-            .join("glass-arch-arm")
+            .join("..")
             .join("tests")
+            .join("corpus")
+            .join("armv7")
             .join("libtool-checker.so")
     }
 

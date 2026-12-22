@@ -28,7 +28,10 @@ fn parse_mov_r1_r7_thumb_concrete() {
     let atoms = compile_armv7_to_atoms("mov r1, r7").expect("compile");
     let (word, mask) = atoms_to_word_thumb16(&atoms);
     assert_eq!(mask, 0xffff, "concrete operands -> fully-fixed mask");
-    assert_eq!(word, 0x4639, "expected mov r1, r7 = 0x4639, got 0x{word:04x}");
+    assert_eq!(
+        word, 0x4639,
+        "expected mov r1, r7 = 0x4639, got 0x{word:04x}"
+    );
 }
 
 #[test]
@@ -87,8 +90,7 @@ fn compile_armv7_at_thumb_16bit_returns_two_bytes() {
 
 #[test]
 fn compile_armv7_at_thumb_32bit_returns_four_bytes() {
-    let bytes =
-        compile_armv7_at("movw r3, #0x1234", 0x1000, true, None).expect("compile movw");
+    let bytes = compile_armv7_at("movw r3, #0x1234", 0x1000, true, None).expect("compile movw");
     assert_eq!(bytes.len(), 4);
 }
 
@@ -111,26 +113,17 @@ fn compile_armv7_at_rejects_multi_instruction() {
 
 #[test]
 fn bl_resolves_symbol_in_thumb_mode() {
-    let lookup = |name: &str| -> Option<u64> {
-        (name == "pthread_mutex_init").then_some(0x2000)
-    };
-    let bytes = compile_armv7_at(
-        "bl pthread_mutex_init",
-        0x1000,
-        true,
-        Some(&lookup),
-    )
-    .expect("compile bl with symbol");
+    let lookup = |name: &str| -> Option<u64> { (name == "pthread_mutex_init").then_some(0x2000) };
+    let bytes = compile_armv7_at("bl pthread_mutex_init", 0x1000, true, Some(&lookup))
+        .expect("compile bl with symbol");
     assert_eq!(bytes.len(), 4, "Thumb-2 BL is 4 bytes");
 }
 
 #[test]
 fn bl_resolves_symbol_in_arm_mode() {
-    let lookup = |name: &str| -> Option<u64> {
-        (name == "_start").then_some(0x8004)
-    };
-    let bytes = compile_armv7_at("bl _start", 0x8000, false, Some(&lookup))
-        .expect("compile arm bl");
+    let lookup = |name: &str| -> Option<u64> { (name == "_start").then_some(0x8004) };
+    let bytes =
+        compile_armv7_at("bl _start", 0x8000, false, Some(&lookup)).expect("compile arm bl");
     assert_eq!(bytes.len(), 4);
 }
 
@@ -144,11 +137,9 @@ fn unknown_symbol_errors() {
 
 #[test]
 fn symbol_with_no_resolver_errors() {
-    let err = compile_armv7_at("bl decode_packet", 0x1000, true, None)
-        .expect_err("no resolver");
+    let err = compile_armv7_at("bl decode_packet", 0x1000, true, None).expect_err("no resolver");
     assert!(
-        format!("{err:#}").contains("resolver")
-            || format!("{err:#}").contains("symbol"),
+        format!("{err:#}").contains("resolver") || format!("{err:#}").contains("symbol"),
         "msg: {err:#}"
     );
 }

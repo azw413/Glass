@@ -31,8 +31,8 @@ mod insn_cursor;
 mod insn_matcher;
 mod insn_pattern;
 mod insn_variants;
-mod patch_file;
 mod inspect;
+mod patch_file;
 mod scripts;
 mod search;
 mod skills;
@@ -47,8 +47,7 @@ pub use annotations::{
     AnnotationsResult, BundleRecordView, DbDumpResult,
 };
 pub use bin_search::{
-    build_preview, parse_pattern, scan_section, Atom, BinMatch, BinSearchResult,
-    DEFAULT_GAP_MAX,
+    build_preview, parse_pattern, scan_section, Atom, BinMatch, BinSearchResult, DEFAULT_GAP_MAX,
 };
 pub use bundle::{open, Bundle, BundleKind, DexGroup};
 pub use export::{
@@ -84,8 +83,7 @@ thread_local! {
 pub fn install_suppressible_panic_hook() {
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        let suppressed =
-            SUPPRESS_PANIC_OUTPUT.with(|cell| cell.get());
+        let suppressed = SUPPRESS_PANIC_OUTPUT.with(|cell| cell.get());
         if !suppressed {
             prev(info);
         }
@@ -169,48 +167,44 @@ mod parse_smali_class_tests {
 }
 pub use cfg::{CallSiteInfo, CallsFromResult, CfgBlock, CfgEdge, CfgResult};
 pub use dex::{
-    ClassInfo, ClassListing, FieldInfo, FieldListing, MethodCallSite,
-    MethodCallsResult, MethodInfo, MethodListing, SmaliBody,
+    ClassInfo, ClassListing, FieldInfo, FieldListing, MethodCallSite, MethodCallsResult,
+    MethodInfo, MethodListing, SmaliBody,
 };
 pub use disasm::{decode_word, DecodeResult, DisasmListing, DisasmRow};
+pub use insn_cursor::{classify as classify_insn_cursor, CursorContext, CursorKind};
+pub use insn_matcher::{
+    match_variants as match_insn_variants, match_variants_for_isa as match_insn_variants_for_isa,
+    MatchCandidate,
+};
+pub use insn_pattern::armv7::{
+    compile_armv7_at, compile_armv7_to_atoms, compile_armv7_to_atoms_with,
+};
 pub use insn_pattern::{
     compile as compile_insn_pattern, compile_at as compile_insn_at,
     compile_insn_atoms_for_all_arches, compile_insn_atoms_for_arch,
     compile_to_atoms as compile_insn_atoms, InsnSearchResult,
 };
-pub use insn_pattern::armv7::{
-    compile_armv7_at, compile_armv7_to_atoms, compile_armv7_to_atoms_with,
-};
-pub use insn_cursor::{classify as classify_insn_cursor, CursorContext, CursorKind};
-pub use insn_matcher::{
-    match_variants as match_insn_variants,
-    match_variants_for_isa as match_insn_variants_for_isa,
-    MatchCandidate,
-};
 pub use insn_variants::{variants as insn_variants, SlotSpec, Variant, VariantIsa};
 pub use inspect::{
-    ArtifactInfo, ArtifactKind, ArtifactSections, BinaryInfo, BundleInspection,
-    SectionInfo,
-};
-pub use symbols::{
-    demangle, DemangleResult, SymbolInfo, SymbolKindName, SymbolListing, SymbolQuery,
-};
-pub use types::{
-    ObjcCategoryDetail, ObjcClassDetail, ObjcIvarEntry, ObjcMethodEntry,
-    ObjcPropertyEntry, SwiftFieldEntry, SwiftTypeDetail, SwiftVtableEntryDetail,
-    TypeDetail, TypeEntry, TypeKind, TypesResult,
+    ArtifactInfo, ArtifactKind, ArtifactSections, BinaryInfo, BundleInspection, SectionInfo,
 };
 pub use scripts::{
-    delete_script, enabled_scripts, read_script, scripts, scripts_for_bundle,
-    set_script_enabled, write_script, EnabledScriptsResult, ScriptDeleteResult,
-    ScriptEnableResult, ScriptInfo, ScriptReadResult, ScriptWriteResult, ScriptsResult,
+    delete_script, enabled_scripts, read_script, scripts, scripts_for_bundle, set_script_enabled,
+    write_script, EnabledScriptsResult, ScriptDeleteResult, ScriptEnableResult, ScriptInfo,
+    ScriptReadResult, ScriptWriteResult, ScriptsResult,
 };
 pub use search::{SearchHit, SearchResult};
 pub use skills::{catalog as skill_catalog, Skill, SkillCatalog};
 pub use strings::{StringHit, StringsListing};
-pub use xref::{
-    DexCallersResult, FieldRefsResult, XrefResult, XrefSite,
+pub use symbols::{
+    demangle, DemangleResult, SymbolInfo, SymbolKindName, SymbolListing, SymbolQuery,
 };
+pub use types::{
+    ObjcCategoryDetail, ObjcClassDetail, ObjcIvarEntry, ObjcMethodEntry, ObjcPropertyEntry,
+    SwiftFieldEntry, SwiftTypeDetail, SwiftVtableEntryDetail, TypeDetail, TypeEntry, TypeKind,
+    TypesResult,
+};
+pub use xref::{DexCallersResult, FieldRefsResult, XrefResult, XrefSite};
 
 use anyhow::{Context, Result};
 use std::path::Path;
@@ -228,8 +222,7 @@ pub struct HashResult {
 
 pub fn hash_file(path: impl AsRef<Path>) -> Result<HashResult> {
     let path = path.as_ref();
-    let bytes = std::fs::read(path)
-        .with_context(|| format!("reading {}", path.display()))?;
+    let bytes = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
     let start = Instant::now();
     let id = glass_db::ArtifactId::from_bytes(&bytes);
     let duration_ms = start.elapsed().as_millis();
@@ -242,5 +235,5 @@ pub fn hash_file(path: impl AsRef<Path>) -> Result<HashResult> {
 
 // Re-export the underlying domain types so consumers depend on
 // glass-api only, not the whole crate graph.
-pub use glass_db::{ArtifactId, BundleId};
 pub use glass_arch_arm::{Symbol, SymbolKind, SymbolMap, SymbolSources};
+pub use glass_db::{ArtifactId, BundleId};

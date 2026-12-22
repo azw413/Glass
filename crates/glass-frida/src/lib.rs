@@ -19,26 +19,23 @@ pub mod session;
 pub mod sign;
 pub mod stalker_js;
 pub mod trace_js;
-pub use server::{
-    asset_name as frida_server_asset_name, asset_url as frida_server_asset_url,
-    stage_server, AndroidServerArch, ServerStageError, StageProgress,
-    FRIDA_VERSION,
-};
 pub use gadgets::{
-    android_gadget_config_listen, for_android_abi, GadgetBinary,
-    ANDROID_GADGET_CONFIG_FILENAME,
+    android_gadget_config_listen, for_android_abi, GadgetBinary, ANDROID_GADGET_CONFIG_FILENAME,
 };
 pub use injection::{
-    plan_injection, InjectionPlan, PatchMethod, PatchTarget, PlanError, PlanInputs,
-    PlanWarning,
+    plan_injection, InjectionPlan, PatchMethod, PatchTarget, PlanError, PlanInputs, PlanWarning,
 };
 pub use patch::{apply_plan, PatchError, GADGET_LIBRARY_NAME};
+pub use server::{
+    asset_name as frida_server_asset_name, asset_url as frida_server_asset_url, stage_server,
+    AndroidServerArch, ServerStageError, StageProgress, FRIDA_VERSION,
+};
 pub use session::{AttachReport, ScriptId, Session, SessionEvent, SpawnReport};
+pub use sign::{SignError, SignerTools};
 pub use stalker_js::render_coverage_script;
 pub use trace_js::{
     build_bridged_script, render_hook_script, render_trace_script, HookBody, JsRenderError,
 };
-pub use sign::{SignError, SignerTools};
 
 /// Cloneable error type surfaced through the GUI.
 #[derive(Clone, Debug, thiserror::Error)]
@@ -144,10 +141,8 @@ impl FridaRuntime {
         // died but its host-side state hasn't cleaned up
         // yet. Treat any panic as "unreachable" rather
         // than crashing the GUI thread.
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            Self::probe_inner(device)
-        }))
-        .unwrap_or(Err(FridaError::ServerUnreachable))
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| Self::probe_inner(device)))
+            .unwrap_or(Err(FridaError::ServerUnreachable))
     }
 
     fn probe_inner(device: &DeviceId) -> Result<ProbeReport, FridaError> {
@@ -161,10 +156,7 @@ impl FridaRuntime {
         // to host-side Frida and show as "reachable".
         let target = devices
             .iter()
-            .find(|d| {
-                d.get_id() == device.serial
-                    && matches!(d.get_type(), frida::DeviceType::USB)
-            })
+            .find(|d| d.get_id() == device.serial && matches!(d.get_type(), frida::DeviceType::USB))
             .ok_or_else(|| FridaError::DeviceNotFound(device.serial.clone()))?;
         // Frida-core's `enumerate_processes` returns the
         // device's whole `ps` table on any reachable Android,
@@ -178,13 +170,11 @@ impl FridaRuntime {
         //     (glass-ui) does an independent gadget-port
         //     probe (`adb forward` to 27042) and upgrades to
         //     Gadget if the port answers.
-        let processes = std::panic::catch_unwind(
-            std::panic::AssertUnwindSafe(|| target.enumerate_processes()),
-        )
+        let processes = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            target.enumerate_processes()
+        }))
         .map_err(|_| FridaError::ServerUnreachable)?;
-        let server_entry = processes
-            .iter()
-            .find(|p| p.get_name() == "frida-server");
+        let server_entry = processes.iter().find(|p| p.get_name() == "frida-server");
         let kind = if server_entry.is_some() {
             FridaKind::Server
         } else {

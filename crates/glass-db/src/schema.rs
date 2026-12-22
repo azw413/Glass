@@ -122,9 +122,7 @@ pub enum TabState {
         scroll_top: u64,
     },
     /// Section map (default view for a native lib).
-    SectionMap {
-        artifact: ArtifactId,
-    },
+    SectionMap { artifact: ArtifactId },
     /// Symbol table, optionally filtered.
     Symbols {
         artifact: ArtifactId,
@@ -209,11 +207,7 @@ pub enum TabState {
     /// itself is rebuilt deterministically at load, so we
     /// only have to persist the camera; world coordinates
     /// are stable across reopens of the same bundle.
-    CoverageMap {
-        pan_x: f32,
-        pan_y: f32,
-        zoom: f32,
-    },
+    CoverageMap { pan_x: f32, pan_y: f32, zoom: f32 },
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]

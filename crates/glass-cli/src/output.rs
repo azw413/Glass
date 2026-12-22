@@ -32,7 +32,11 @@ pub enum Format {
 
 impl Format {
     pub fn from_flag(text: bool) -> Self {
-        if text { Format::Text } else { Format::Json }
+        if text {
+            Format::Text
+        } else {
+            Format::Json
+        }
     }
 }
 
@@ -66,12 +70,11 @@ where
             writeln!(&mut out)?;
         }
         Format::Text => {
-            text_renderer(&envelope.data, &mut out)
-                .or_else(|_| {
-                    let pretty = serde_json::to_string_pretty(&envelope)?;
-                    writeln!(&mut out, "{}", pretty)?;
-                    Ok::<_, std::io::Error>(())
-                })?;
+            text_renderer(&envelope.data, &mut out).or_else(|_| {
+                let pretty = serde_json::to_string_pretty(&envelope)?;
+                writeln!(&mut out, "{}", pretty)?;
+                Ok::<_, std::io::Error>(())
+            })?;
         }
     }
     Ok(())
@@ -114,8 +117,7 @@ pub fn emit_error(err: &anyhow::Error, format: Format) -> i32 {
     let mut out = stderr.lock();
     match format {
         Format::Json => {
-            let _ =
-                serde_json::to_writer(&mut out, &ErrorEnvelope { error: body });
+            let _ = serde_json::to_writer(&mut out, &ErrorEnvelope { error: body });
             let _ = writeln!(&mut out);
         }
         Format::Text => {

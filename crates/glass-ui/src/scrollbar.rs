@@ -35,10 +35,7 @@ pub fn horizontal_scrollbar_offset(
     let current = h_offset.clamp(px(0.), max_offset);
 
     if max_offset <= px(0.) || viewport <= px(0.) {
-        return div()
-            .h(px(SCROLLBAR_WIDTH))
-            .w_full()
-            .flex_shrink_0();
+        return div().h(px(SCROLLBAR_WIDTH)).w_full().flex_shrink_0();
     }
 
     let total = viewport + max_offset;

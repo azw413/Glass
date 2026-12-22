@@ -61,10 +61,7 @@ pub fn render_debug_dock(
 /// the pointer can travel anywhere during a drag without
 /// leaving this 6px hit zone — a flick that exceeded 6px/event
 /// otherwise dropped the gesture.
-fn drag_handle(
-    border: gpui::Rgba,
-    cx: &mut Context<Shell>,
-) -> gpui::Stateful<gpui::Div> {
+fn drag_handle(border: gpui::Rgba, cx: &mut Context<Shell>) -> gpui::Stateful<gpui::Div> {
     div()
         .id("debug-dock-handle")
         .h(px(DOCK_HANDLE_PX))

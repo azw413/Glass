@@ -18,11 +18,10 @@ use mcforge::isa::aarch64::{
     InstructionTemplate, MemoryOffset, MemoryOperand, Register, RegisterClass,
 };
 
-use crate::bin_search::Atom;
 use super::shared::{
-    looks_like_symbol, tokenize_operand_strings, try_parse_immediate, CompileOptions,
-    SymbolLookup,
+    looks_like_symbol, tokenize_operand_strings, try_parse_immediate, CompileOptions, SymbolLookup,
 };
+use crate::bin_search::Atom;
 
 /// Compile a pattern to concrete bytes (no wildcards). Errors
 /// if the pattern contains any wildcard tokens. Kept for the
@@ -49,10 +48,7 @@ pub fn compile_to_atoms(pattern: &str) -> Result<Vec<Atom>> {
 /// Compile-with-options variant. `;`-separated instructions
 /// land at `options.address + 4 * i`. Wildcarded bits flow
 /// through unchanged.
-pub fn compile_to_atoms_with(
-    pattern: &str,
-    options: &CompileOptions,
-) -> Result<Vec<Atom>> {
+pub fn compile_to_atoms_with(pattern: &str, options: &CompileOptions) -> Result<Vec<Atom>> {
     let mut out = Vec::new();
     for (i, s) in super::shared::split_instructions(pattern) {
         let addr = options.address + (i as u64) * 4;
@@ -109,11 +105,7 @@ pub fn compile_at(
 /// first successful encoding wins. We then know exactly which
 /// opcode we're dealing with and use `operand_bit_ranges()` to
 /// build the byte mask without a second lookup.
-fn compile_one(
-    s: &str,
-    address: u64,
-    symbol_lookup: Option<SymbolLookup>,
-) -> Result<(u32, u32)> {
+fn compile_one(s: &str, address: u64, symbol_lookup: Option<SymbolLookup>) -> Result<(u32, u32)> {
     use mcforge::isa::aarch64::Aarch64Opnd;
 
     let (mnem_str, rest) = split_mnemonic(s);
@@ -125,13 +117,9 @@ fn compile_one(
     for tok in tokens.iter_mut() {
         if let OperandToken::Symbol(name) = tok {
             let Some(lookup) = symbol_lookup else {
-                anyhow::bail!(
-                    "operand {name:?} looks like a symbol but no resolver was provided"
-                );
+                anyhow::bail!("operand {name:?} looks like a symbol but no resolver was provided");
             };
-            let abs = lookup(name).ok_or_else(|| {
-                anyhow!("unknown symbol {name:?}")
-            })?;
+            let abs = lookup(name).ok_or_else(|| anyhow!("unknown symbol {name:?}"))?;
             // The exact operand kind (BranchTarget vs PageTarget
             // vs plain Immediate) depends on the opcode slot we
             // land in — we don't know it yet. Stash the absolute
@@ -183,8 +171,7 @@ fn compile_one(
                     use mcforge::isa::aarch64::Aarch64Opnd::*;
                     if matches!(
                         kind,
-                        AddrPcrel14 | AddrPcrel19 | AddrPcrel21 | AddrPcrel26
-                            | AddrAdrp
+                        AddrPcrel14 | AddrPcrel19 | AddrPcrel21 | AddrPcrel26 | AddrAdrp
                     ) {
                         score += 2;
                     }
@@ -194,7 +181,7 @@ fn compile_one(
         }
         candidates.push((score, *op));
     }
-    candidates.sort_by(|a, b| b.0.cmp(&a.0));
+    candidates.sort_by_key(|candidate| std::cmp::Reverse(candidate.0));
     for (_, op) in candidates {
         let slot_kinds: Vec<Aarch64Opnd> = op
             .operands()
@@ -220,9 +207,7 @@ fn compile_one(
                     // a compile error if we still see one.
                     Err("unresolved-symbol")
                 }
-                OperandToken::ResolvedSymbol(abs) => {
-                    Ok(resolved_symbol_operand(*kind, *abs))
-                }
+                OperandToken::ResolvedSymbol(abs) => Ok(resolved_symbol_operand(*kind, *abs)),
             })
             .collect();
         let operands = match operands_result {
@@ -268,8 +253,12 @@ fn compile_one(
             if !matches!(token, OperandToken::Wildcard(_)) {
                 continue;
             }
-            let Some(&slot_idx) = slot_indices.get(tok_idx) else { continue };
-            let Some(slot_ranges) = ranges.get(slot_idx) else { continue };
+            let Some(&slot_idx) = slot_indices.get(tok_idx) else {
+                continue;
+            };
+            let Some(slot_ranges) = ranges.get(slot_idx) else {
+                continue;
+            };
             for r in slot_ranges {
                 for bit in r.start..r.end {
                     mask &= !(1u32 << bit);
@@ -290,23 +279,38 @@ fn compile_one(
 /// rank otherwise-tied opcode candidates so `<imm>` lands on an
 /// immediate-encoded form, not the alias that hides an
 /// immediate inside a different operand kind.
-fn wildcard_prefers_kind(
-    w: WildcardKind,
-    k: mcforge::isa::aarch64::Aarch64Opnd,
-) -> bool {
+fn wildcard_prefers_kind(w: WildcardKind, k: mcforge::isa::aarch64::Aarch64Opnd) -> bool {
     use mcforge::isa::aarch64::Aarch64Opnd::*;
     match w {
         WildcardKind::Any => false,
         WildcardKind::Imm => matches!(
             k,
-            Imm | Immr | Imms | Width | BitNum | Aimm | Limm | Half | Fbits | ImmMov
-                | Imm0 | Uimm3Op1 | Uimm3Op2 | Uimm4 | Uimm7 | Exc | CcmpImm | Nzcv
-                | AddrPcrel14 | AddrPcrel19 | AddrPcrel21 | AddrPcrel26 | AddrAdrp
+            Imm | Immr
+                | Imms
+                | Width
+                | BitNum
+                | Aimm
+                | Limm
+                | Half
+                | Fbits
+                | ImmMov
+                | Imm0
+                | Uimm3Op1
+                | Uimm3Op2
+                | Uimm4
+                | Uimm7
+                | Exc
+                | CcmpImm
+                | Nzcv
+                | AddrPcrel14
+                | AddrPcrel19
+                | AddrPcrel21
+                | AddrPcrel26
+                | AddrAdrp
         ),
-        WildcardKind::RegW | WildcardKind::RegX => matches!(
-            k,
-            Rd | Rn | Rm | Rt | Rt2 | Rs | Ra | RtSys | RdSp | RnSp
-        ),
+        WildcardKind::RegW | WildcardKind::RegX => {
+            matches!(k, Rd | Rn | Rm | Rt | Rt2 | Rs | Ra | RtSys | RdSp | RnSp)
+        }
     }
 }
 
@@ -315,23 +319,35 @@ fn wildcard_prefers_kind(
 /// out — but it must satisfy the encoder so we get the right
 /// `word` to mask. Returns `Err(kind_name)` for slot kinds
 /// we can't synthesise a placeholder for.
-fn placeholder_for_kind(kind: mcforge::isa::aarch64::Aarch64Opnd) -> Result<DecodedOperand, &'static str> {
+fn placeholder_for_kind(
+    kind: mcforge::isa::aarch64::Aarch64Opnd,
+) -> Result<DecodedOperand, &'static str> {
     use mcforge::isa::aarch64::Aarch64Opnd::*;
-    let x0 = Register { class: RegisterClass::X, index: 0 };
-    let w0 = Register { class: RegisterClass::W, index: 0 };
-    let sp = Register { class: RegisterClass::XOrSp, index: 31 };
-    let wsp = Register { class: RegisterClass::WOrSp, index: 31 };
+    let x0 = Register {
+        class: RegisterClass::X,
+        index: 0,
+    };
+    let w0 = Register {
+        class: RegisterClass::W,
+        index: 0,
+    };
+    let sp = Register {
+        class: RegisterClass::XOrSp,
+        index: 31,
+    };
+    let wsp = Register {
+        class: RegisterClass::WOrSp,
+        index: 31,
+    };
     Ok(match kind {
         Rd | Rn | Rm | Rt | Rt2 | Rs | Ra | RtSys => DecodedOperand::Register(x0),
         RdSp | RnSp => DecodedOperand::Register(sp),
         Fd | Fn | Fm | Fa | Ft | Ft2 | Sd | Sn | Sm => DecodedOperand::Register(x0),
-        Imm | Immr | Imms | Width | BitNum | Aimm | Limm | Half | Fbits | ImmMov
-        | Imm0 | Uimm3Op1 | Uimm3Op2 | Uimm4 | Uimm7 | Exc | CcmpImm | Nzcv => {
+        Imm | Immr | Imms | Width | BitNum | Aimm | Limm | Half | Fbits | ImmMov | Imm0
+        | Uimm3Op1 | Uimm3Op2 | Uimm4 | Uimm7 | Exc | CcmpImm | Nzcv => {
             DecodedOperand::Immediate(0)
         }
-        AddrPcrel14 | AddrPcrel19 | AddrPcrel21 | AddrPcrel26 => {
-            DecodedOperand::BranchTarget(0)
-        }
+        AddrPcrel14 | AddrPcrel19 | AddrPcrel21 | AddrPcrel26 => DecodedOperand::BranchTarget(0),
         AddrAdrp => DecodedOperand::PageTarget(0),
         AddrSimple => DecodedOperand::Memory(MemoryOperand {
             base: sp,
@@ -387,15 +403,10 @@ enum OperandToken {
 /// wants `PageTarget`; anything else (e.g. an immediate slot
 /// the user typed a label into for whatever reason) gets a
 /// plain `Immediate` and the encoder validates from there.
-fn resolved_symbol_operand(
-    kind: mcforge::isa::aarch64::Aarch64Opnd,
-    abs: u64,
-) -> DecodedOperand {
+fn resolved_symbol_operand(kind: mcforge::isa::aarch64::Aarch64Opnd, abs: u64) -> DecodedOperand {
     use mcforge::isa::aarch64::Aarch64Opnd::*;
     match kind {
-        AddrPcrel14 | AddrPcrel19 | AddrPcrel21 | AddrPcrel26 => {
-            DecodedOperand::BranchTarget(abs)
-        }
+        AddrPcrel14 | AddrPcrel19 | AddrPcrel21 | AddrPcrel26 => DecodedOperand::BranchTarget(abs),
         AddrAdrp => DecodedOperand::PageTarget(abs),
         _ => DecodedOperand::Immediate(abs as i64),
     }
@@ -499,9 +510,7 @@ fn parse_operand_token(s: &str) -> Result<OperandToken> {
         _ => {}
     }
     // Bracketed wildcard: `<...>` or `#<...>`.
-    let unwild = unhashed
-        .strip_prefix('<')
-        .and_then(|t| t.strip_suffix('>'));
+    let unwild = unhashed.strip_prefix('<').and_then(|t| t.strip_suffix('>'));
     if let Some(inner) = unwild {
         return Ok(OperandToken::Wildcard(classify_wildcard(inner)));
     }
@@ -546,16 +555,28 @@ fn classify_wildcard(hint: &str) -> WildcardKind {
 fn try_parse_register(s: &str) -> Option<Register> {
     let s = s.trim();
     if s.eq_ignore_ascii_case("sp") {
-        return Some(Register { class: RegisterClass::XOrSp, index: 31 });
+        return Some(Register {
+            class: RegisterClass::XOrSp,
+            index: 31,
+        });
     }
     if s.eq_ignore_ascii_case("wsp") {
-        return Some(Register { class: RegisterClass::WOrSp, index: 31 });
+        return Some(Register {
+            class: RegisterClass::WOrSp,
+            index: 31,
+        });
     }
     if s.eq_ignore_ascii_case("xzr") {
-        return Some(Register { class: RegisterClass::X, index: 31 });
+        return Some(Register {
+            class: RegisterClass::X,
+            index: 31,
+        });
     }
     if s.eq_ignore_ascii_case("wzr") {
-        return Some(Register { class: RegisterClass::W, index: 31 });
+        return Some(Register {
+            class: RegisterClass::W,
+            index: 31,
+        });
     }
     let bytes = s.as_bytes();
     if bytes.len() < 2 {
@@ -595,16 +616,16 @@ fn parse_memory(s: &str) -> Result<DecodedOperand> {
     if parts.is_empty() || parts[0].is_empty() {
         anyhow::bail!("empty memory operand");
     }
-    let base = try_parse_register(parts[0])
-        .ok_or_else(|| anyhow!("bad base register {:?}", parts[0]))?;
+    let base =
+        try_parse_register(parts[0]).ok_or_else(|| anyhow!("bad base register {:?}", parts[0]))?;
     if base.class != RegisterClass::X && base.class != RegisterClass::XOrSp {
         anyhow::bail!("memory base must be X / XSP, got {:?}", parts[0]);
     }
     let offset = if parts.len() == 1 {
         MemoryOffset::None
     } else if parts.len() == 2 {
-        let imm = try_parse_immediate(parts[1])
-            .ok_or_else(|| anyhow!("bad offset {:?}", parts[1]))?;
+        let imm =
+            try_parse_immediate(parts[1]).ok_or_else(|| anyhow!("bad offset {:?}", parts[1]))?;
         MemoryOffset::Immediate(imm)
     } else {
         anyhow::bail!("memory operand has too many components: {s:?}");
@@ -624,19 +645,31 @@ mod tests {
     fn registers() {
         assert_eq!(
             try_parse_register("w0"),
-            Some(Register { class: RegisterClass::W, index: 0 })
+            Some(Register {
+                class: RegisterClass::W,
+                index: 0
+            })
         );
         assert_eq!(
             try_parse_register("X29"),
-            Some(Register { class: RegisterClass::X, index: 29 })
+            Some(Register {
+                class: RegisterClass::X,
+                index: 29
+            })
         );
         assert_eq!(
             try_parse_register("sp"),
-            Some(Register { class: RegisterClass::XOrSp, index: 31 })
+            Some(Register {
+                class: RegisterClass::XOrSp,
+                index: 31
+            })
         );
         assert_eq!(
             try_parse_register("xzr"),
-            Some(Register { class: RegisterClass::X, index: 31 })
+            Some(Register {
+                class: RegisterClass::X,
+                index: 31
+            })
         );
         assert!(try_parse_register("z0").is_none());
         assert!(try_parse_register("w99").is_none());
@@ -670,10 +703,7 @@ mod tests {
     #[test]
     fn compile_two_insns() {
         let bytes = compile("mov x0, #0 ; ret").unwrap();
-        assert_eq!(
-            bytes,
-            vec![0x00, 0x00, 0x80, 0xd2, 0xc0, 0x03, 0x5f, 0xd6]
-        );
+        assert_eq!(bytes, vec![0x00, 0x00, 0x80, 0xd2, 0xc0, 0x03, 0x5f, 0xd6]);
     }
 
     #[test]
@@ -683,7 +713,10 @@ mod tests {
         let has_partial = atoms
             .iter()
             .any(|a| matches!(a, Atom::Mask { mask, .. } if *mask != 0xff));
-        assert!(has_partial, "wildcard should produce at least one partial-mask byte");
+        assert!(
+            has_partial,
+            "wildcard should produce at least one partial-mask byte"
+        );
     }
 
     #[test]
@@ -706,15 +739,10 @@ mod tests {
 
     #[test]
     fn bl_resolves_symbol_to_pc_relative() {
-        let lookup = |name: &str| -> Option<u64> {
-            (name == "decode_packet").then_some(0x100000010)
-        };
-        let bytes = compile_at(
-            "bl decode_packet",
-            0x100000000,
-            Some(&lookup),
-        )
-        .expect("compile bl symbol");
+        let lookup =
+            |name: &str| -> Option<u64> { (name == "decode_packet").then_some(0x100000010) };
+        let bytes =
+            compile_at("bl decode_packet", 0x100000000, Some(&lookup)).expect("compile bl symbol");
         let word = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
         assert_eq!(word & 0xfc000000, 0x94000000, "BL opcode bits");
         assert_eq!(word & 0x03ffffff, 4, "delta-in-words");
@@ -723,8 +751,8 @@ mod tests {
     #[test]
     fn unknown_symbol_errors() {
         let lookup = |_: &str| -> Option<u64> { None };
-        let err = compile_at("bl mystery_func", 0, Some(&lookup))
-            .expect_err("should fail to resolve");
+        let err =
+            compile_at("bl mystery_func", 0, Some(&lookup)).expect_err("should fail to resolve");
         assert!(format!("{err:#}").contains("mystery_func"));
     }
 

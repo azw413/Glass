@@ -51,14 +51,11 @@ impl Shell {
 
         let Some(body) = body else { return };
         let mut tab = crate::Tab::new(kind);
-        let mut editor = CodeEditor::from_string(body)
-            .with_highlight(HighlightMode::Xml);
+        let mut editor = CodeEditor::from_string(body).with_highlight(HighlightMode::Xml);
         // Run an initial validation pass so the editor surfaces
         // a syntax error immediately if the source plist itself
         // is malformed (rare, but worth flagging).
-        if let Err(msg) =
-            plist_edits::validate_xml(&editor.text())
-        {
+        if let Err(msg) = plist_edits::validate_xml(&editor.text()) {
             editor.set_save_error(msg);
         }
         tab.code_editor = Some(editor);
@@ -73,10 +70,7 @@ impl Shell {
     /// `save_error` on the editor (renderer paints the chip),
     /// successes stage into `bundle.plist_edits` and mark the
     /// editor clean.
-    pub(crate) fn reparse_idle_plist_editors(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn reparse_idle_plist_editors(&mut self, cx: &mut Context<Self>) {
         use std::time::Duration;
         const IDLE_MS: u64 = 350;
 
@@ -89,7 +83,9 @@ impl Shell {
                 crate::TabKind::PlistEditor { artifact } => artifact.clone(),
                 _ => continue,
             };
-            let Some(editor) = tab.code_editor.as_mut() else { continue };
+            let Some(editor) = tab.code_editor.as_mut() else {
+                continue;
+            };
             if !editor.is_reparse_due(Duration::from_millis(IDLE_MS)) {
                 continue;
             }

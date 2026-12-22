@@ -18,9 +18,7 @@ use std::sync::Arc;
 
 use gpui::Context;
 
-use crate::coverage_view::{
-    CoverageRecording, CoverageRecordingState,
-};
+use crate::coverage_view::{CoverageRecording, CoverageRecordingState};
 use crate::Shell;
 
 impl Shell {
@@ -28,15 +26,8 @@ impl Shell {
     /// no Frida session is attached. Sets `coverage_recording`
     /// to `Recording`; the pump will flip it to `Loaded` once
     /// the script's final `send` arrives.
-    pub(crate) fn start_coverage_recording(
-        &mut self,
-        duration_ms: u64,
-        cx: &mut Context<Self>,
-    ) {
-        let session = self
-            .debug_dock
-            .as_ref()
-            .and_then(|d| d.session.clone());
+    pub(crate) fn start_coverage_recording(&mut self, duration_ms: u64, cx: &mut Context<Self>) {
+        let session = self.debug_dock.as_ref().and_then(|d| d.session.clone());
         let Some(session) = session else {
             self.coverage_recording = CoverageRecordingState::Failed(
                 "no Frida session attached — open the device dock and \
@@ -57,8 +48,7 @@ impl Shell {
         // uses. Empty `modules` ⇒ filter to *all* loaded modules
         // (we'll keep what we can resolve via the bundle).
         // Empty `tids` ⇒ follow the target's main thread.
-        let source =
-            glass_frida::render_coverage_script(&[], &[], duration_ms);
+        let source = glass_frida::render_coverage_script(&[], &[], duration_ms);
         let name = "glass-ui-coverage";
         let script_id = session.alloc_script_id();
         self.coverage_recording = CoverageRecordingState::Recording {
@@ -76,17 +66,13 @@ impl Shell {
                 .background_executor()
                 .spawn({
                     let session = session.clone();
-                    async move {
-                        session.create_script(script_id, name, source)
-                    }
+                    async move { session.create_script(script_id, name, source) }
                 })
                 .await;
             if let Err(e) = res {
                 let _ = this.update(cx, |shell, cx| {
                     shell.coverage_recording =
-                        CoverageRecordingState::Failed(format!(
-                            "create_script: {e}"
-                        ));
+                        CoverageRecordingState::Failed(format!("create_script: {e}"));
                     cx.notify();
                 });
             }
@@ -129,9 +115,8 @@ impl Shell {
                 // either way; flip state to Failed so the user
                 // isn't stuck looking at "recording…" forever.
                 // Return Some(ev) so the dock log still gets it.
-                self.coverage_recording = CoverageRecordingState::Failed(
-                    format!("session detached: {reason}"),
-                );
+                self.coverage_recording =
+                    CoverageRecordingState::Failed(format!("session detached: {reason}"));
             }
             return Some(ev);
         }
@@ -147,10 +132,7 @@ impl Shell {
                     }
                     Some("stalker-coverage") => {
                         let duration_ms = match &self.coverage_recording {
-                            CoverageRecordingState::Recording {
-                                duration_ms,
-                                ..
-                            } => *duration_ms,
+                            CoverageRecordingState::Recording { duration_ms, .. } => *duration_ms,
                             _ => 0,
                         };
                         let rows: Vec<serde_json::Value> = payload
@@ -159,21 +141,15 @@ impl Shell {
                             .cloned()
                             .unwrap_or_default();
                         let recording = match self.bundle() {
-                            Some(b) => CoverageRecording::from_rows(
-                                duration_ms, &rows, b,
-                            ),
+                            Some(b) => CoverageRecording::from_rows(duration_ms, &rows, b),
                             None => {
                                 self.coverage_recording =
-                                    CoverageRecordingState::Failed(
-                                        "no bundle loaded".into(),
-                                    );
+                                    CoverageRecordingState::Failed("no bundle loaded".into());
                                 return None;
                             }
                         };
                         self.coverage_recording =
-                            CoverageRecordingState::Loaded(Arc::new(
-                                recording,
-                            ));
+                            CoverageRecordingState::Loaded(Arc::new(recording));
                         // No script-unload here. Spawning a
                         // detached `std::thread` to call
                         // `unload_script` from outside the
@@ -193,9 +169,7 @@ impl Shell {
                 }
             }
             glass_frida::SessionEvent::ScriptError { description, .. } => {
-                self.coverage_recording = CoverageRecordingState::Failed(
-                    description,
-                );
+                self.coverage_recording = CoverageRecordingState::Failed(description);
                 None
             }
             // ScriptLog never reaches here (didn't match
@@ -224,17 +198,13 @@ impl Shell {
         // duration + 30s grace. Stalker teardown on a big
         // module set genuinely takes seconds; the watchdog is
         // for "the target died" not "Stalker is just slow".
-        let deadline = std::time::Duration::from_millis(
-            duration_ms.saturating_add(30_000),
-        );
+        let deadline = std::time::Duration::from_millis(duration_ms.saturating_add(30_000));
         if started_at.elapsed() >= deadline {
-            self.coverage_recording = CoverageRecordingState::Failed(
-                format!(
-                    "no result within {}ms (target may have crashed under \
+            self.coverage_recording = CoverageRecordingState::Failed(format!(
+                "no result within {}ms (target may have crashed under \
                      Stalker, or the session detached silently)",
-                    duration_ms.saturating_add(30_000)
-                ),
-            );
+                duration_ms.saturating_add(30_000)
+            ));
             true
         } else {
             false

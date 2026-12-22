@@ -71,10 +71,7 @@ impl McpState {
         // `./app.apk` and `/abs/app.apk` are treated as the
         // same target. Fall back to lexical equality when
         // canonicalize fails (e.g. file deleted between calls).
-        let same = match (
-            open.source_path.canonicalize(),
-            path.canonicalize(),
-        ) {
+        let same = match (open.source_path.canonicalize(), path.canonicalize()) {
             (Ok(a), Ok(b)) => a == b,
             _ => open.source_path == path,
         };
