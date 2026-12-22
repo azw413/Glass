@@ -168,6 +168,12 @@ fn open_apk(path: &Path, label: String) -> Result<Bundle> {
         glass_mobile::Bundle::Apk(a) => a,
         _ => anyhow::bail!("expected APK at {}", path.display()),
     };
+    if apk.dex_files.is_empty() && apk.native_libs.is_empty() {
+        anyhow::bail!(
+            "APK {} contains no loadable DEX files or native libraries",
+            path.display()
+        );
+    }
     let is_aab = path
         .extension()
         .and_then(|e| e.to_str())
