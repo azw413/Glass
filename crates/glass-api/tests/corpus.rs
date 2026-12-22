@@ -34,6 +34,12 @@ struct CorpusCase {
     required_artifacts: Vec<String>,
     #[serde(default)]
     dex: Option<DexExpectation>,
+    #[serde(default)]
+    native_xref_probes: Vec<NativeXrefProbe>,
+    #[serde(default)]
+    dex_caller_probes: Vec<DexCallerProbe>,
+    #[serde(default)]
+    field_ref_probes: Vec<FieldRefProbe>,
     disassembly: Vec<DisassemblyExpectation>,
     symbols: Vec<SymbolExpectation>,
     types: TypesExpectation,
@@ -120,6 +126,31 @@ struct DexMethodExpectation {
 struct DexFieldExpectation {
     name: String,
     type_jni: String,
+}
+
+#[derive(Deserialize)]
+struct NativeXrefProbe {
+    target: String,
+    target_symbol: String,
+    sites: Vec<NativeXrefSite>,
+}
+
+#[derive(Deserialize)]
+struct NativeXrefSite {
+    address: String,
+    function: String,
+}
+
+#[derive(Deserialize)]
+struct DexCallerProbe {
+    method_key: String,
+    callers: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct FieldRefProbe {
+    field_ref: String,
+    methods: Vec<String>,
 }
 
 fn workspace_root() -> PathBuf {
@@ -363,6 +394,54 @@ fn corpus_cases_match_manifest_contract() {
                     );
                 }
             }
+        }
+
+        for probe in &case.native_xref_probes {
+            let target = u64::from_str_radix(probe.target.trim_start_matches("0x"), 16)
+                .unwrap_or_else(|e| panic!("{}: bad xref target {}: {e}", case.id, probe.target));
+            let xrefs = bundle
+                .xref_addr(&artifact.label, target)
+                .unwrap_or_else(|e| panic!("{}: xref lookup {}: {e:#}", case.id, probe.target));
+            assert_eq!(
+                xrefs.target_symbol.as_deref(),
+                Some(probe.target_symbol.as_str()),
+                "{}: xref target symbol changed",
+                case.id
+            );
+            assert_eq!(
+                xrefs.sites.len(),
+                probe.sites.len(),
+                "{}: xref site count changed for {}",
+                case.id,
+                probe.target
+            );
+            for (actual, expected) in xrefs.sites.iter().zip(&probe.sites) {
+                assert_eq!(actual.address, expected.address, "{}", case.id);
+                assert_eq!(
+                    actual.function.as_deref(),
+                    Some(expected.function.as_str()),
+                    "{}: xref site function changed",
+                    case.id
+                );
+            }
+        }
+
+        for probe in &case.dex_caller_probes {
+            let actual = bundle.dex_callers(&probe.method_key);
+            assert_eq!(
+                actual.callers, probe.callers,
+                "{}: DEX callers changed for {}",
+                case.id, probe.method_key
+            );
+        }
+
+        for probe in &case.field_ref_probes {
+            let actual = bundle.field_refs(&probe.field_ref);
+            assert_eq!(
+                actual.methods, probe.methods,
+                "{}: DEX field references changed for {}",
+                case.id, probe.field_ref
+            );
         }
 
         let mut disasm_ms = 0;

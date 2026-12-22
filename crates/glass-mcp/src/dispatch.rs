@@ -1170,6 +1170,67 @@ mod parity_tests {
         );
     }
 
+    fn workspace_root() -> std::path::PathBuf {
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    fn golden(name: &str) -> serde_json::Value {
+        let path = workspace_root().join("tests/golden").join(name);
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("reading {}: {e}", path.display()));
+        serde_json::from_str(&text).unwrap_or_else(|e| panic!("parsing {}: {e}", path.display()))
+    }
+
+    fn assert_call_golden(verb: &str, args: serde_json::Value, golden_name: &str) {
+        let state = crate::state::new_state();
+        let text = super::call(verb, &args, &state)
+            .unwrap_or_else(|e| panic!("MCP dispatch {verb} failed: {e:?}"));
+        let envelope: serde_json::Value = serde_json::from_str(&text)
+            .unwrap_or_else(|e| panic!("parsing MCP envelope for {verb}: {e}"));
+        assert!(
+            envelope["meta"]["duration_ms"].is_number(),
+            "MCP envelope lacks numeric duration_ms for {verb}"
+        );
+        assert_eq!(
+            envelope["data"],
+            golden(golden_name),
+            "MCP data payload drifted for {verb}"
+        );
+    }
+
+    #[test]
+    fn json_payloads_match_cli_goldens() {
+        let apk = workspace_root()
+            .join("tests/corpus/android/glass_fixture.apk")
+            .display()
+            .to_string();
+        assert_call_golden(
+            "dex-callers",
+            serde_json::json!({
+                "path": apk,
+                "method": "Lcom/example/Greeter;->greet()Ljava/lang/String;",
+            }),
+            "dex-callers.json",
+        );
+        assert_call_golden(
+            "field-refs",
+            serde_json::json!({
+                "path": apk,
+                "field": "Lcom/example/Greeter;->message:Ljava/lang/String;",
+            }),
+            "field-refs.json",
+        );
+        let pe = workspace_root()
+            .join("tests/corpus/pe/glass_pe.dll")
+            .display()
+            .to_string();
+        assert_call_golden(
+            "binary-info",
+            serde_json::json!({ "path": pe }),
+            "pe-binary-info.json",
+        );
+    }
+
     #[test]
     fn parser_finds_expected_arm_count() {
         // Sanity check on the source parser itself: if it silently

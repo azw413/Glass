@@ -264,7 +264,29 @@
         "open": 2000,
         "disassembly": 3000,
         "cfg": 1000
-      }
+      },
+      "native_xref_probes": [
+        {
+          "target": "0x106c",
+          "target_symbol": "task_future_wait_resume_adapter",
+          "sites": [
+            {
+              "address": "0xfb8",
+              "function": "swift::swift56override_swift_task_future_wait"
+            }
+          ]
+        },
+        {
+          "target": "0x1dfc",
+          "target_symbol": "swift::adoptTaskVoucher",
+          "sites": [
+            {
+              "address": "0xf48",
+              "function": "swift::AsyncTask::waitFuture"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "pe-glass-dll",
@@ -425,7 +447,29 @@
         "open": 2000,
         "disassembly": 3000,
         "cfg": 1000
-      }
+      },
+      "dex_caller_probes": [
+        {
+          "method_key": "Lcom/example/Greeter;->greet()Ljava/lang/String;",
+          "callers": [
+            "Lcom/example/fixture/MainActivity;->onCreate(Landroid/os/Bundle;)V"
+          ]
+        },
+        {
+          "method_key": "Ljava/lang/Object;-><init>()V",
+          "callers": [
+            "Lcom/example/Greeter;-><init>()V"
+          ]
+        }
+      ],
+      "field_ref_probes": [
+        {
+          "field_ref": "Lcom/example/Greeter;->message:Ljava/lang/String;",
+          "methods": [
+            "Lcom/example/Greeter;->greet()Ljava/lang/String;"
+          ]
+        }
+      ]
     },
     {
       "id": "aab-base-layout-native-dex",
@@ -538,7 +582,29 @@
         "open": 2000,
         "disassembly": 3000,
         "cfg": 1000
-      }
+      },
+      "dex_caller_probes": [
+        {
+          "method_key": "Lcom/example/Greeter;->greet()Ljava/lang/String;",
+          "callers": [
+            "Lcom/example/fixture/MainActivity;->onCreate(Landroid/os/Bundle;)V"
+          ]
+        },
+        {
+          "method_key": "Ljava/lang/Object;-><init>()V",
+          "callers": [
+            "Lcom/example/Greeter;-><init>()V"
+          ]
+        }
+      ],
+      "field_ref_probes": [
+        {
+          "field_ref": "Lcom/example/Greeter;->message:Ljava/lang/String;",
+          "methods": [
+            "Lcom/example/Greeter;->greet()Ljava/lang/String;"
+          ]
+        }
+      ]
     },
     {
       "id": "ipa-objc-main-swift-framework",

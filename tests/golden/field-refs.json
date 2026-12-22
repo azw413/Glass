@@ -1,0 +1,6 @@
+{
+  "field_ref": "Lcom/example/Greeter;->message:Ljava/lang/String;",
+  "methods": [
+    "Lcom/example/Greeter;->greet()Ljava/lang/String;"
+  ]
+}

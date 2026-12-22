@@ -1,0 +1,6 @@
+{
+  "method_key": "Lcom/example/Greeter;->greet()Ljava/lang/String;",
+  "callers": [
+    "Lcom/example/fixture/MainActivity;->onCreate(Landroid/os/Bundle;)V"
+  ]
+}

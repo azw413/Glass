@@ -1,0 +1,11 @@
+[
+  {
+    "artifact": "6ca982d5…",
+    "label": "glass_pe.dll",
+    "architecture": "X86_64",
+    "format": "pe",
+    "size_bytes": 3072,
+    "symbol_count_hint": 4,
+    "section_count": 3
+  }
+]
