@@ -100,6 +100,10 @@ impl Bundle {
 }
 
 fn open_apk(path: &Path) -> Result<ApkBundle> {
+    let is_aab = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e == "aab");
     let apk =
         ApkFile::from_file(path).with_context(|| format!("opening APK {}", path.display()))?;
 
@@ -107,14 +111,25 @@ fn open_apk(path: &Path) -> Result<ApkBundle> {
     let mut native_libs = Vec::new();
     let mut manifest = None;
     let mut manifest_bytes: Option<Vec<u8>> = None;
-    if let Some(entry) = apk.entry("AndroidManifest.xml") {
+    let manifest_archive_path = if is_aab {
+        smali::android::aab::MANIFEST_PATH
+    } else {
+        "AndroidManifest.xml"
+    };
+    if let Some(entry) = apk.entry(manifest_archive_path) {
         manifest_bytes = Some(entry.data.clone());
-        match smali::android::binary_xml::AndroidManifest::from_apk_entry(entry) {
+        let parsed = if is_aab {
+            smali::android::aab::decode_manifest(&entry.data)
+        } else {
+            smali::android::binary_xml::AndroidManifest::from_apk_entry(entry)
+        };
+        match parsed {
             Ok(m) => manifest = Some(m),
-            Err(e) => tracing::warn!("AndroidManifest.xml parse failed: {e}"),
+            Err(e) => tracing::warn!("{manifest_archive_path} parse failed: {e}"),
         }
     }
 
+    let lib_prefix = if is_aab { "base/lib/" } else { "lib/" };
     let names: Vec<String> = apk.entry_names().map(|s| s.to_string()).collect();
     for name in names {
         let entry = match apk.entry(&name) {
@@ -123,7 +138,7 @@ fn open_apk(path: &Path) -> Result<ApkBundle> {
         };
         if name.ends_with(".dex") {
             dex_files.push(DexBinary::from_bytes(name.clone(), &entry.data)?);
-        } else if let Some(rest) = name.strip_prefix("lib/") {
+        } else if let Some(rest) = name.strip_prefix(lib_prefix) {
             if !name.ends_with(".so") {
                 continue;
             }
@@ -156,7 +171,7 @@ fn open_apk(path: &Path) -> Result<ApkBundle> {
         native_libs,
         manifest,
         manifest_bytes,
-        manifest_archive_path: "AndroidManifest.xml".to_string(),
+        manifest_archive_path: manifest_archive_path.to_string(),
     })
 }
 

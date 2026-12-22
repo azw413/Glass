@@ -333,11 +333,13 @@ fn collect_native_overrides(
             .iter()
             .find(|a| &a.id == artifact_id)
             .ok_or_else(|| anyhow!("artifact for edit not found in bundle"))?;
-        let entry_name = if artifact.label.starts_with("lib/") {
-            artifact.label.clone()
-        } else {
-            format!("lib/{}", artifact.label)
-        };
+        let entry_name = artifact.archive_path.clone().unwrap_or_else(|| {
+            if artifact.label.starts_with("lib/") || artifact.label.starts_with("base/lib/") {
+                artifact.label.clone()
+            } else {
+                format!("lib/{}", artifact.label)
+            }
+        });
         let new_bytes = export_native_artifact(&artifact.binary.bytes, patches)
             .with_context(|| format!("re-serialising {entry_name}"))?;
         out.push((entry_name, new_bytes));

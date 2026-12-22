@@ -169,12 +169,11 @@ impl Bundle {
         self.artifacts
             .iter()
             .map(|a| {
-                let format = if a.binary.container.elf_image.is_some() {
-                    "elf"
-                } else if a.binary.container.macho_image.is_some() {
-                    "macho"
-                } else {
-                    "unknown"
+                let format = match a.binary.container.format {
+                    mcforge::container::BinaryFormat::Elf => "elf",
+                    mcforge::container::BinaryFormat::Macho => "macho",
+                    mcforge::container::BinaryFormat::Pe => "pe",
+                    _ => "unknown",
                 };
                 BinaryInfo {
                     artifact: a.id.to_string(),

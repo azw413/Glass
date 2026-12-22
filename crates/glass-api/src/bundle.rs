@@ -168,11 +168,16 @@ fn open_apk(path: &Path, label: String) -> Result<Bundle> {
         glass_mobile::Bundle::Apk(a) => a,
         _ => anyhow::bail!("expected APK at {}", path.display()),
     };
+    let is_aab = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e == "aab");
+    let lib_prefix = if is_aab { "base/lib" } else { "lib" };
     let mut artifacts = Vec::with_capacity(apk.native_libs.len());
     for lib in apk.native_libs {
         let id = ArtifactId::from_bytes(&lib.binary.bytes);
         let label = format!("{}/{}", lib.abi, lib.name);
-        let archive_path = format!("lib/{label}");
+        let archive_path = format!("{lib_prefix}/{label}");
         artifacts.push(ParsedArtifact {
             id,
             label,

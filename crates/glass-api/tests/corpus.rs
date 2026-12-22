@@ -28,6 +28,12 @@ struct CorpusCase {
     size_bytes: usize,
     section_count: usize,
     text_section: String,
+    #[serde(default)]
+    primary_artifact: Option<String>,
+    #[serde(default)]
+    required_artifacts: Vec<String>,
+    #[serde(default)]
+    dex: Option<DexExpectation>,
     disassembly: Vec<DisassemblyExpectation>,
     symbols: Vec<SymbolExpectation>,
     types: TypesExpectation,
@@ -83,6 +89,37 @@ struct PerformanceBudget {
     open: u64,
     disassembly: u64,
     cfg: u64,
+}
+
+#[derive(Deserialize)]
+struct DexExpectation {
+    total: usize,
+    classes: Vec<DexClassExpectation>,
+}
+
+#[derive(Deserialize)]
+struct DexClassExpectation {
+    jni: String,
+    java: String,
+    super_class: String,
+    field_count: usize,
+    method_count: usize,
+    methods: Vec<DexMethodExpectation>,
+    fields: Vec<DexFieldExpectation>,
+}
+
+#[derive(Deserialize)]
+struct DexMethodExpectation {
+    name: String,
+    descriptor: String,
+    constructor: bool,
+    op_count: usize,
+}
+
+#[derive(Deserialize)]
+struct DexFieldExpectation {
+    name: String,
+    type_jni: String,
 }
 
 fn workspace_root() -> PathBuf {
@@ -150,17 +187,38 @@ fn corpus_cases_match_manifest_contract() {
         let inspect = bundle.inspect();
         assert_eq!(inspect.kind, case.bundle_kind, "{}", case.id);
         assert_eq!(inspect.artifacts.len(), case.artifact_count, "{}", case.id);
-        let artifact = inspect
-            .artifacts
-            .first()
-            .unwrap_or_else(|| panic!("{}: no artifacts", case.id));
+        let artifact = match &case.primary_artifact {
+            Some(label) => inspect
+                .artifacts
+                .iter()
+                .find(|artifact| artifact.label == *label)
+                .unwrap_or_else(|| panic!("{}: primary artifact {label} not found", case.id)),
+            None => inspect
+                .artifacts
+                .first()
+                .unwrap_or_else(|| panic!("{}: no artifacts", case.id)),
+        };
+        for label in &case.required_artifacts {
+            assert!(
+                inspect
+                    .artifacts
+                    .iter()
+                    .any(|artifact| artifact.label == *label),
+                "{}: required artifact {label} not found",
+                case.id
+            );
+        }
         assert_eq!(artifact.architecture, case.architecture, "{}", case.id);
         assert_eq!(artifact.size_bytes, case.size_bytes, "{}", case.id);
         assert_eq!(artifact.section_count, case.section_count, "{}", case.id);
 
         let binary_info = bundle.binary_info();
         assert_eq!(binary_info.len(), case.artifact_count, "{}", case.id);
-        assert_eq!(binary_info[0].format, case.format, "{}", case.id);
+        let primary_info = binary_info
+            .iter()
+            .find(|info| info.label == artifact.label)
+            .unwrap_or_else(|| panic!("{}: binary info for {} not found", case.id, artifact.label));
+        assert_eq!(primary_info.format, case.format, "{}", case.id);
 
         let sections = bundle.sections(Some(&artifact.label));
         assert_eq!(sections.len(), 1, "{}", case.id);
@@ -220,6 +278,91 @@ fn corpus_cases_match_manifest_contract() {
                 "{}: type {} field count changed",
                 case.id, expected.name
             );
+        }
+
+        if let Some(expected_dex) = &case.dex {
+            let classes = bundle.classes(None);
+            assert_eq!(
+                classes.total, expected_dex.total,
+                "{}: DEX class count changed",
+                case.id
+            );
+            for expected_class in &expected_dex.classes {
+                let class = classes
+                    .classes
+                    .iter()
+                    .find(|class| class.jni == expected_class.jni)
+                    .unwrap_or_else(|| {
+                        panic!("{}: DEX class {} not found", case.id, expected_class.jni)
+                    });
+                assert_eq!(class.java, expected_class.java, "{}", case.id);
+                assert_eq!(class.super_class, expected_class.super_class, "{}", case.id);
+                assert_eq!(class.field_count, expected_class.field_count, "{}", case.id);
+                assert_eq!(
+                    class.method_count, expected_class.method_count,
+                    "{}",
+                    case.id
+                );
+
+                let methods = bundle.methods(&expected_class.jni).unwrap_or_else(|e| {
+                    panic!("{}: methods for {}: {e:#}", case.id, expected_class.jni)
+                });
+                assert_eq!(
+                    methods.methods.len(),
+                    expected_class.methods.len(),
+                    "{}: DEX method list length changed for {}",
+                    case.id,
+                    expected_class.jni
+                );
+                for expected_method in &expected_class.methods {
+                    let method = methods
+                        .methods
+                        .iter()
+                        .find(|method| {
+                            method.name == expected_method.name
+                                && method.descriptor == expected_method.descriptor
+                        })
+                        .unwrap_or_else(|| {
+                            panic!(
+                                "{}: DEX method {}{} not found",
+                                case.id, expected_method.name, expected_method.descriptor
+                            )
+                        });
+                    assert_eq!(
+                        method.constructor, expected_method.constructor,
+                        "{}: DEX method {} constructor flag changed",
+                        case.id, expected_method.name
+                    );
+                    assert_eq!(
+                        method.op_count, expected_method.op_count,
+                        "{}: DEX method {} opcode count changed",
+                        case.id, expected_method.name
+                    );
+                }
+
+                let fields = bundle.fields(&expected_class.jni).unwrap_or_else(|e| {
+                    panic!("{}: fields for {}: {e:#}", case.id, expected_class.jni)
+                });
+                assert_eq!(
+                    fields.fields.len(),
+                    expected_class.fields.len(),
+                    "{}: DEX field list length changed for {}",
+                    case.id,
+                    expected_class.jni
+                );
+                for expected_field in &expected_class.fields {
+                    assert!(
+                        fields.fields.iter().any(|field| {
+                            field.name == expected_field.name
+                                && field.type_jni == expected_field.type_jni
+                        }),
+                        "{}: DEX field {}:{} not found",
+                        case.id,
+                        expected_field.name,
+                        expected_field.type_jni
+                    );
+                }
+            }
         }
 
         let mut disasm_ms = 0;

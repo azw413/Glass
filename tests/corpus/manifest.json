@@ -265,6 +265,348 @@
         "disassembly": 3000,
         "cfg": 1000
       }
+    },
+    {
+      "id": "pe-glass-dll",
+      "source": "tests/corpus/pe/glass_pe.c",
+      "path": "pe/glass_pe.dll",
+      "blake3": "6ca982d5d6c93cf4be78c1e24f68584a2b993f8065979cb4703229f6700d2753",
+      "bundle_kind": "native",
+      "artifact_count": 1,
+      "architecture": "X86_64",
+      "format": "pe",
+      "size_bytes": 3072,
+      "section_count": 3,
+      "text_section": ".text",
+      "disassembly": [
+        {
+          "section": ".text",
+          "instruction_count": 39,
+          "first_bytes": "8d 04 11",
+          "first_mnemonic": "lea"
+        }
+      ],
+      "symbols": [
+        {
+          "name": "glass_add",
+          "demangled": "glass_add"
+        },
+        {
+          "name": "glass_branch",
+          "demangled": "glass_branch"
+        }
+      ],
+      "types": {
+        "total": 0,
+        "entries": []
+      },
+      "cfg_probes": [
+        {
+          "function": "glass_loop",
+          "min_blocks": 8,
+          "min_edges": 6
+        }
+      ],
+      "instruction_probes": [],
+      "performance_budget_ms": {
+        "open": 2000,
+        "disassembly": 3000,
+        "cfg": 1000
+      }
+    },
+    {
+      "id": "apk-multidex-native-dex",
+      "source": "crates/glass-api/examples/generate_corpus.rs + tests/corpus/android/smali",
+      "path": "android/glass_fixture.apk",
+      "blake3": "42adbe198927026cce58f46e5d3a670413ef50ffaf15be79768a645b79cb2f0c",
+      "bundle_kind": "apk",
+      "artifact_count": 2,
+      "primary_artifact": "x86_64/libglass.so",
+      "required_artifacts": [
+        "armeabi-v7a/libglass.so",
+        "x86_64/libglass.so"
+      ],
+      "dex": {
+        "total": 2,
+        "classes": [
+          {
+            "jni": "Lcom/example/Greeter;",
+            "java": "com.example.Greeter",
+            "super_class": "Ljava/lang/Object;",
+            "field_count": 1,
+            "method_count": 3,
+            "methods": [
+              {
+                "name": "<init>",
+                "descriptor": "()V",
+                "constructor": true,
+                "op_count": 2
+              },
+              {
+                "name": "branch",
+                "descriptor": "(I)I",
+                "constructor": false,
+                "op_count": 6
+              },
+              {
+                "name": "greet",
+                "descriptor": "()Ljava/lang/String;",
+                "constructor": false,
+                "op_count": 2
+              }
+            ],
+            "fields": [
+              {
+                "name": "message",
+                "type_jni": "Ljava/lang/String;"
+              }
+            ]
+          },
+          {
+            "jni": "Lcom/example/fixture/MainActivity;",
+            "java": "com.example.fixture.MainActivity",
+            "super_class": "Landroid/app/Activity;",
+            "field_count": 0,
+            "method_count": 2,
+            "methods": [
+              {
+                "name": "<init>",
+                "descriptor": "()V",
+                "constructor": true,
+                "op_count": 2
+              },
+              {
+                "name": "onCreate",
+                "descriptor": "(Landroid/os/Bundle;)V",
+                "constructor": false,
+                "op_count": 4
+              }
+            ],
+            "fields": []
+          }
+        ]
+      },
+      "architecture": "X86_64",
+      "format": "elf",
+      "size_bytes": 15256,
+      "section_count": 25,
+      "text_section": ".text",
+      "disassembly": [
+        {
+          "section": ".text",
+          "instruction_count": 58,
+          "first_bytes": "48 8d 3d c1 2f 00 00",
+          "first_mnemonic": "lea"
+        }
+      ],
+      "symbols": [
+        {
+          "name": "glass_add",
+          "demangled": "glass_add"
+        },
+        {
+          "name": "glass_branch",
+          "demangled": "glass_branch"
+        }
+      ],
+      "types": {
+        "total": 0,
+        "entries": []
+      },
+      "cfg_probes": [
+        {
+          "function": "glass_branch",
+          "min_blocks": 4,
+          "min_edges": 3
+        }
+      ],
+      "instruction_probes": [],
+      "performance_budget_ms": {
+        "open": 2000,
+        "disassembly": 3000,
+        "cfg": 1000
+      }
+    },
+    {
+      "id": "aab-base-layout-native-dex",
+      "source": "crates/glass-api/examples/generate_corpus.rs + tests/corpus/android/smali",
+      "path": "android/glass_fixture.aab",
+      "blake3": "337d05316e20ec101a28387912266087d6740eedf7c058b60fe3713c79c9fd35",
+      "bundle_kind": "apk",
+      "artifact_count": 2,
+      "primary_artifact": "x86_64/libglass.so",
+      "required_artifacts": [
+        "armeabi-v7a/libglass.so",
+        "x86_64/libglass.so"
+      ],
+      "dex": {
+        "total": 2,
+        "classes": [
+          {
+            "jni": "Lcom/example/Greeter;",
+            "java": "com.example.Greeter",
+            "super_class": "Ljava/lang/Object;",
+            "field_count": 1,
+            "method_count": 3,
+            "methods": [
+              {
+                "name": "<init>",
+                "descriptor": "()V",
+                "constructor": true,
+                "op_count": 2
+              },
+              {
+                "name": "branch",
+                "descriptor": "(I)I",
+                "constructor": false,
+                "op_count": 6
+              },
+              {
+                "name": "greet",
+                "descriptor": "()Ljava/lang/String;",
+                "constructor": false,
+                "op_count": 2
+              }
+            ],
+            "fields": [
+              {
+                "name": "message",
+                "type_jni": "Ljava/lang/String;"
+              }
+            ]
+          },
+          {
+            "jni": "Lcom/example/fixture/MainActivity;",
+            "java": "com.example.fixture.MainActivity",
+            "super_class": "Landroid/app/Activity;",
+            "field_count": 0,
+            "method_count": 2,
+            "methods": [
+              {
+                "name": "<init>",
+                "descriptor": "()V",
+                "constructor": true,
+                "op_count": 2
+              },
+              {
+                "name": "onCreate",
+                "descriptor": "(Landroid/os/Bundle;)V",
+                "constructor": false,
+                "op_count": 4
+              }
+            ],
+            "fields": []
+          }
+        ]
+      },
+      "architecture": "X86_64",
+      "format": "elf",
+      "size_bytes": 15256,
+      "section_count": 25,
+      "text_section": ".text",
+      "disassembly": [
+        {
+          "section": ".text",
+          "instruction_count": 58,
+          "first_bytes": "48 8d 3d c1 2f 00 00",
+          "first_mnemonic": "lea"
+        }
+      ],
+      "symbols": [
+        {
+          "name": "glass_add",
+          "demangled": "glass_add"
+        },
+        {
+          "name": "glass_branch",
+          "demangled": "glass_branch"
+        }
+      ],
+      "types": {
+        "total": 0,
+        "entries": []
+      },
+      "cfg_probes": [
+        {
+          "function": "glass_branch",
+          "min_blocks": 4,
+          "min_edges": 3
+        }
+      ],
+      "instruction_probes": [],
+      "performance_budget_ms": {
+        "open": 2000,
+        "disassembly": 3000,
+        "cfg": 1000
+      }
+    },
+    {
+      "id": "ipa-objc-main-swift-framework",
+      "source": "crates/glass-api/examples/generate_corpus.rs + tests/corpus/macho fixtures",
+      "path": "ipa/GlassFixture.ipa",
+      "blake3": "1b09fbc010e3c8c1766a40bc3222fe2ccb130e3ae7b9b87e9b379a237cbaea83",
+      "bundle_kind": "ipa",
+      "artifact_count": 2,
+      "primary_artifact": "GlassFixture",
+      "required_artifacts": [
+        "GlassFixture",
+        "GlassKit.framework"
+      ],
+      "architecture": "Aarch64",
+      "format": "macho",
+      "size_bytes": 51136,
+      "section_count": 15,
+      "text_section": "__text",
+      "disassembly": [
+        {
+          "section": "__text",
+          "instruction_count": 46,
+          "first_bytes": "ff 43 00 d1",
+          "first_mnemonic": "sub"
+        }
+      ],
+      "symbols": [
+        {
+          "name": "-[Greet hello]",
+          "demangled": "-[Greet hello]"
+        }
+      ],
+      "types": {
+        "total": 2,
+        "entries": [
+          {
+            "kind": "ObjcClass",
+            "name": "Greet",
+            "method_count": 5,
+            "field_count": 1
+          },
+          {
+            "kind": "ObjcCategory",
+            "name": "NSObject(Util)",
+            "method_count": 1,
+            "field_count": 0
+          }
+        ]
+      },
+      "cfg_probes": [
+        {
+          "function": "0x818",
+          "min_blocks": 1,
+          "min_edges": 0
+        }
+      ],
+      "instruction_probes": [
+        {
+          "pattern": "ret",
+          "bytes_hex": "c0 03 5f d6",
+          "min_matches": 1
+        }
+      ],
+      "performance_budget_ms": {
+        "open": 2000,
+        "disassembly": 3000,
+        "cfg": 1000
+      }
     }
   ]
 }
