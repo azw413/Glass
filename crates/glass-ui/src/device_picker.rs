@@ -1,5 +1,5 @@
 //! Toolbar chip + dropdown for the cross-platform device
-//! picker. Reads `Shell.device_snapshot` (populated by the
+//! picker. Reads `Shell.device.snapshot` (populated by the
 //! poll task in `app.rs`) and renders:
 //!
 //!   * A small chip in the header showing the selected device
@@ -25,9 +25,9 @@ pub(crate) fn render_chip(
 ) -> gpui::Stateful<gpui::Div> {
     let theme = crate::theme::current();
     let border = theme.shell.border.rgba();
-    let (label, secondary, state_tint) = match shell.selected_device.as_ref() {
+    let (label, secondary, state_tint) = match shell.device.selected.as_ref() {
         Some(id) => {
-            let info = shell.device_snapshot.iter().find(|d| &d.id == id);
+            let info = shell.device.snapshot.iter().find(|d| &d.id == id);
             let label = info
                 .and_then(|i| i.model.clone())
                 .unwrap_or_else(|| id.serial.clone());
@@ -53,7 +53,7 @@ pub(crate) fn render_chip(
             // probe cache. Until the poll task runs we show
             // "probing…"; on success "Frida <version>"; on
             // failure a short hint like "no Frida".
-            let secondary = match shell.frida_probes.get(id) {
+            let secondary = match shell.device.frida_probes.get(id) {
                 None => "probing Frida…".to_string(),
                 Some(entry) => match &entry.result {
                     Ok(report) => {
@@ -125,7 +125,7 @@ pub(crate) fn render_chip(
     .on_mouse_down(
         gpui::MouseButton::Left,
         cx.listener(|this, _ev, _w, cx| {
-            this.device_picker_open = !this.device_picker_open;
+            this.device.picker_open = !this.device.picker_open;
             cx.notify();
         }),
     )
@@ -154,7 +154,7 @@ pub(crate) fn render_dropdown(
             cx.stop_propagation();
         });
     let mut last_platform: Option<glass_device::DevicePlatform> = None;
-    if shell.device_snapshot.is_empty() {
+    if shell.device.snapshot.is_empty() {
         card = card.child(
             div()
                 .px_3()
@@ -166,7 +166,7 @@ pub(crate) fn render_dropdown(
                 )),
         );
     }
-    for (idx, info) in shell.device_snapshot.iter().enumerate() {
+    for (idx, info) in shell.device.snapshot.iter().enumerate() {
         if last_platform != Some(info.id.platform) {
             card = card.child(platform_header(info.id.platform, dim, border));
             last_platform = Some(info.id.platform);
@@ -195,7 +195,7 @@ pub(crate) fn render_dropdown(
         .on_mouse_down(
             gpui::MouseButton::Left,
             cx.listener(|this, _ev, _w, cx| {
-                this.device_picker_open = false;
+                this.device.picker_open = false;
                 cx.notify();
             }),
         )
@@ -229,7 +229,7 @@ fn device_row(
 ) -> gpui::Stateful<gpui::Div> {
     let theme = crate::theme::current();
     let id_for_click = info.id.clone();
-    let is_selected = shell.selected_device.as_ref() == Some(&info.id);
+    let is_selected = shell.device.selected.as_ref() == Some(&info.id);
     let bg = if is_selected {
         theme.modals.palette_selected.rgba()
     } else {
@@ -278,9 +278,9 @@ fn device_row(
                 // not whatever was there from a previous
                 // session. The poll task notices the missing
                 // entry on its next tick and probes.
-                shell.frida_probes.remove(&id);
-                shell.selected_device = Some(id);
-                shell.device_picker_open = false;
+                shell.device.frida_probes.remove(&id);
+                shell.device.selected = Some(id);
+                shell.device.picker_open = false;
                 cx.notify();
             }),
         )
@@ -300,7 +300,7 @@ fn push_frida_server_action(
     accent: gpui::Rgba,
     cx: &mut Context<Shell>,
 ) -> Option<gpui::Stateful<gpui::Div>> {
-    let selected = shell.selected_device.as_ref()?;
+    let selected = shell.device.selected.as_ref()?;
     // Android only — iOS root-server install needs a different
     // pipeline (Cydia / sileo or a jailbreak helper) we don't
     // automate yet.
@@ -308,11 +308,12 @@ fn push_frida_server_action(
         return None;
     }
     let info = shell
-        .device_snapshot
+        .device
+        .snapshot
         .iter()
         .find(|d| &d.id == selected)?
         .clone();
-    let probe = shell.frida_probes.get(selected)?;
+    let probe = shell.device.frida_probes.get(selected)?;
     if !matches!(
         probe.result,
         Err(glass_frida::FridaError::ServerUnreachable)
@@ -322,7 +323,7 @@ fn push_frida_server_action(
     // The install flow takes over the screen with its own
     // overlay; while one is running don't offer to start
     // another.
-    if shell.frida_server_install.is_some() {
+    if shell.device.frida_server_install.is_some() {
         return None;
     }
     let version = glass_frida::FRIDA_VERSION;
@@ -356,7 +357,7 @@ fn push_frida_server_action(
             .on_mouse_down(
                 gpui::MouseButton::Left,
                 cx.listener(move |shell, _ev, _w, cx| {
-                    shell.device_picker_open = false;
+                    shell.device.picker_open = false;
                     shell.execute_frida_server_install(info_for_click.clone(), cx);
                 }),
             ),
@@ -375,8 +376,8 @@ fn inject_gadget_action(
     accent: gpui::Rgba,
     cx: &mut Context<Shell>,
 ) -> Option<gpui::Stateful<gpui::Div>> {
-    let selected = shell.selected_device.as_ref()?;
-    let probe = shell.frida_probes.get(selected)?;
+    let selected = shell.device.selected.as_ref()?;
+    let probe = shell.device.frida_probes.get(selected)?;
     // Only show when we know there's no Frida — don't tempt
     // the user to re-inject a device that's already happy.
     if !matches!(
@@ -433,11 +434,11 @@ fn connect_action(
     accent: gpui::Rgba,
     cx: &mut Context<Shell>,
 ) -> Option<gpui::Stateful<gpui::Div>> {
-    if shell.debug_dock.is_some() {
+    if shell.device.dock.is_some() {
         return None;
     }
-    let selected = shell.selected_device.as_ref()?;
-    let probe = shell.frida_probes.get(selected)?;
+    let selected = shell.device.selected.as_ref()?;
+    let probe = shell.device.frida_probes.get(selected)?;
     let report = probe.result.as_ref().ok()?;
     if !matches!(
         report.kind,
@@ -479,11 +480,11 @@ fn connect_action(
 }
 
 fn footer(shell: &Shell, dim: gpui::Rgba, border: gpui::Rgba) -> gpui::Div {
-    let adb_line = match &shell.device_backend_status.adb {
+    let adb_line = match &shell.device.backend_status.adb {
         Ok(info) => format!("ADB: {} ({})", info.binary_path.display(), info.version),
         Err(e) => format!("ADB: {e}"),
     };
-    let ios_line = match &shell.device_backend_status.ios {
+    let ios_line = match &shell.device.backend_status.ios {
         Ok(info) => {
             if info.usbmuxd_reachable {
                 "iOS: usbmuxd reachable".to_string()

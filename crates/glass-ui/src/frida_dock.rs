@@ -18,10 +18,10 @@ impl Shell {
     /// at connect time so the dock stays anchored even if the
     /// chip selection changes underneath.
     pub(crate) fn open_debug_dock(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(id) = self.selected_device.clone() else {
+        let Some(id) = self.device.selected.clone() else {
             return false;
         };
-        let Some(device) = self.device_snapshot.iter().find(|d| d.id == id).cloned() else {
+        let Some(device) = self.device.snapshot.iter().find(|d| d.id == id).cloned() else {
             return false;
         };
         let Some(bundle) = self.bundle() else {
@@ -34,6 +34,7 @@ impl Shell {
             return false;
         };
         let agent_version = self
+            .device
             .frida_probes
             .get(&id)
             .and_then(|c| c.result.as_ref().ok())
@@ -43,7 +44,7 @@ impl Shell {
         // actual attach runs on a background task and
         // populates `session` when it completes.
         let session = glass_frida::Session::spawn();
-        self.debug_dock = Some(crate::DebugDockState {
+        self.device.dock = Some(crate::DebugDockState {
             device: device.clone(),
             package: package.clone(),
             agent_version,
@@ -54,7 +55,7 @@ impl Shell {
         });
         // The dock comes from the picker dropdown — close that
         // so the chip doesn't fight the new dock for attention.
-        self.device_picker_open = false;
+        self.device.picker_open = false;
         cx.notify();
         // Kick off the attach. Two steps off the foreground
         // executor:
@@ -64,7 +65,7 @@ impl Shell {
         //      repeat — adb just returns the same port).
         //   3. Ask Frida to add a remote device at the
         //      forwarded address + attach to that PID.
-        let device_manager = self.device_manager.clone();
+        let device_manager = self.device.manager.clone();
         let serial = device.id.serial.clone();
         let package_for_task = package.clone();
         cx.spawn(async move |this, cx| {
@@ -117,7 +118,7 @@ impl Shell {
                         .bundle()
                         .map(|b| b.traces.is_empty() && b.hooks.is_empty())
                         .unwrap_or(true);
-                    if let Some(dock) = shell.debug_dock.as_mut() {
+                    if let Some(dock) = shell.device.dock.as_mut() {
                         dock.attaching = false;
                         match &attach_outcome {
                             Ok((_, pid)) => {
@@ -174,7 +175,7 @@ impl Shell {
     }
 
     pub(crate) fn close_debug_dock(&mut self, cx: &mut Context<Self>) {
-        if let Some(mut dock) = self.debug_dock.take() {
+        if let Some(mut dock) = self.device.dock.take() {
             if let Some(session) = dock.session.take() {
                 // Best-effort detach, then drop everything.
                 let _ = session.detach();
@@ -188,15 +189,15 @@ impl Shell {
     /// mouse-down so subsequent mouse-moves can resize relative
     /// to a stable anchor instead of accumulating tiny deltas.
     pub(crate) fn start_dock_resize(&mut self, pointer_y: gpui::Pixels, _cx: &mut Context<Self>) {
-        if let Some(dock) = self.debug_dock.as_ref() {
-            self.debug_dock_resize_anchor = Some((pointer_y, dock.height));
+        if let Some(dock) = self.device.dock.as_ref() {
+            self.device.dock_resize_anchor = Some((pointer_y, dock.height));
         }
     }
 
     /// Apply a drag delta. The pointer moving *up* (smaller Y)
     /// grows the dock; moving down shrinks it.
     pub(crate) fn update_dock_resize(&mut self, pointer_y: gpui::Pixels, cx: &mut Context<Self>) {
-        let Some((anchor_y, anchor_h)) = self.debug_dock_resize_anchor else {
+        let Some((anchor_y, anchor_h)) = self.device.dock_resize_anchor else {
             return;
         };
         let dy = anchor_y.as_f32() - pointer_y.as_f32();
@@ -205,7 +206,7 @@ impl Shell {
     }
 
     pub(crate) fn finish_dock_resize(&mut self, cx: &mut Context<Self>) {
-        if self.debug_dock_resize_anchor.take().is_some() {
+        if self.device.dock_resize_anchor.take().is_some() {
             cx.notify();
         }
     }
@@ -213,7 +214,7 @@ impl Shell {
     /// Set the dock's height. Used by the drag-handle on the
     /// top edge; values are clamped to a sane range.
     pub(crate) fn set_debug_dock_height(&mut self, h: gpui::Pixels, cx: &mut Context<Self>) {
-        if let Some(dock) = self.debug_dock.as_mut() {
+        if let Some(dock) = self.device.dock.as_mut() {
             // Lower bound: enough to show the controls + a
             // single log line. Upper bound: half the window
             // (we don't know the window height here, so cap
@@ -228,7 +229,7 @@ impl Shell {
     /// Append a log line to the dock. Trims trailing whitespace
     /// and skips empty lines so the column stays tight.
     pub(crate) fn push_dock_log(&mut self, line: impl Into<String>, cx: &mut Context<Self>) {
-        if let Some(dock) = self.debug_dock.as_mut() {
+        if let Some(dock) = self.device.dock.as_mut() {
             let line = line.into();
             for s in line.lines() {
                 let trimmed = s.trim_end();
@@ -275,12 +276,12 @@ impl Shell {
     /// collapses to a no-op so this is also the correct
     /// "just restart the app" button.
     pub(crate) fn debug_restart(&mut self, cx: &mut Context<Self>) {
-        let Some(dock) = self.debug_dock.as_ref() else {
+        let Some(dock) = self.device.dock.as_ref() else {
             return;
         };
         let serial = dock.device.id.serial.clone();
         let package = dock.package.clone();
-        let device_manager = self.device_manager.clone();
+        let device_manager = self.device.manager.clone();
         // Snapshot the trace + hook registries so we can
         // re-install after the new attach. Cloning is cheap
         // (each entry is a few strings + bounded Vec).
@@ -294,7 +295,7 @@ impl Shell {
             .unwrap_or_default();
         // Drop the old session — the process we're about to
         // kill owns it.
-        let old_session = self.debug_dock.as_mut().and_then(|d| d.session.take());
+        let old_session = self.device.dock.as_mut().and_then(|d| d.session.take());
         self.push_dock_log(format!("↻ restarting {package}"), cx);
         cx.spawn(async move |this, cx| {
             // Tear down old session off the main thread.
@@ -438,7 +439,7 @@ impl Shell {
                 return;
             }
             let _ = this.update(cx, |shell, cx| {
-                if let Some(dock) = shell.debug_dock.as_mut() {
+                if let Some(dock) = shell.device.dock.as_mut() {
                     dock.session = Some(session.clone());
                     dock.attaching = false;
                 }
@@ -637,12 +638,12 @@ impl Shell {
 
     /// Force-stop the dock's package on the dock's device.
     pub(crate) fn debug_stop(&mut self, cx: &mut Context<Self>) {
-        let Some(dock) = self.debug_dock.as_ref() else {
+        let Some(dock) = self.device.dock.as_ref() else {
             return;
         };
         let serial = dock.device.id.serial.clone();
         let package = dock.package.clone();
-        let device_manager = self.device_manager.clone();
+        let device_manager = self.device.manager.clone();
         self.push_dock_log(format!("◼ stopping {package}"), cx);
         cx.spawn(async move |this, cx| {
             let result = cx
@@ -674,13 +675,13 @@ impl Shell {
     }
 
     pub(crate) fn toggle_traces_dialog(&mut self, cx: &mut Context<Self>) {
-        self.traces_dialog_open = !self.traces_dialog_open;
+        self.device.traces_open = !self.device.traces_open;
         cx.notify();
     }
 
     pub(crate) fn close_traces_dialog(&mut self, cx: &mut Context<Self>) {
-        if self.traces_dialog_open {
-            self.traces_dialog_open = false;
+        if self.device.traces_open {
+            self.device.traces_open = false;
             cx.notify();
         }
     }

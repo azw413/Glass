@@ -13,19 +13,19 @@ impl Shell {
     // ---- Hook lifecycle ------------------------------------------------
 
     pub(crate) fn toggle_hooks_dialog(&mut self, cx: &mut Context<Self>) {
-        self.hooks_dialog_open = !self.hooks_dialog_open;
+        self.device.hooks_open = !self.device.hooks_open;
         // Always start in list mode — close any editor if it
         // was left open from a previous session.
-        self.hook_editor_target = None;
-        self.hook_editor_buffer.clear();
+        self.device.hook_editor_target = None;
+        self.device.hook_editor_buffer.clear();
         cx.notify();
     }
 
     pub(crate) fn close_hooks_dialog(&mut self, cx: &mut Context<Self>) {
-        if self.hooks_dialog_open {
-            self.hooks_dialog_open = false;
-            self.hook_editor_target = None;
-            self.hook_editor_buffer.clear();
+        if self.device.hooks_open {
+            self.device.hooks_open = false;
+            self.device.hook_editor_target = None;
+            self.device.hook_editor_buffer.clear();
             cx.notify();
         }
     }
@@ -64,15 +64,15 @@ impl Shell {
                  return originalImpl.apply(this, args);"
                     .to_string()
             });
-        self.hook_editor_target = Some(key);
-        self.hook_editor_buffer = initial;
+        self.device.hook_editor_target = Some(key);
+        self.device.hook_editor_buffer = initial;
         cx.notify();
     }
 
     #[allow(dead_code)]
     pub(crate) fn close_hook_editor(&mut self, cx: &mut Context<Self>) {
-        self.hook_editor_target = None;
-        self.hook_editor_buffer.clear();
+        self.device.hook_editor_target = None;
+        self.device.hook_editor_buffer.clear();
         cx.notify();
     }
 
@@ -83,10 +83,10 @@ impl Shell {
     /// the existing script is unloaded and a new one created
     /// with the new body.
     pub(crate) fn save_hook_editor(&mut self, cx: &mut Context<Self>) {
-        let Some(key) = self.hook_editor_target.clone() else {
+        let Some(key) = self.device.hook_editor_target.clone() else {
             return;
         };
-        let body = self.hook_editor_buffer.clone();
+        let body = self.device.hook_editor_buffer.clone();
         // Stop the running hook (if any), then start a fresh
         // one with the new body. This is the simplest "edit"
         // path — Frida sessions don't support live script
@@ -119,7 +119,7 @@ impl Shell {
     /// Track the editor's buffer. Called by the multi-line
     /// text input on every keystroke.
     pub(crate) fn set_hook_editor_buffer(&mut self, text: String, cx: &mut Context<Self>) {
-        self.hook_editor_buffer = text;
+        self.device.hook_editor_buffer = text;
         cx.notify();
     }
 
@@ -132,7 +132,7 @@ impl Shell {
         action: crate::hooks::HookAction,
         cx: &mut Context<Self>,
     ) {
-        let Some(dock) = self.debug_dock.as_ref() else {
+        let Some(dock) = self.device.dock.as_ref() else {
             return;
         };
         let Some(session) = dock.session.clone() else {
@@ -240,7 +240,7 @@ impl Shell {
             bundle.hooks.remove(&key);
         }
         self.push_dock_log(format!("◼ stop hook {class_jni}.{method_name}"), cx);
-        let Some(session) = self.debug_dock.as_ref().and_then(|d| d.session.clone()) else {
+        let Some(session) = self.device.dock.as_ref().and_then(|d| d.session.clone()) else {
             return;
         };
         let Some(id) = script_id else { return };
@@ -277,7 +277,7 @@ impl Shell {
     /// `[script <id>] 2` within a tick or two. Used to verify
     /// the M3.4 plumbing without any feature code on top.
     pub(crate) fn debug_smoke_test(&mut self, cx: &mut Context<Self>) {
-        let Some(dock) = self.debug_dock.as_ref() else {
+        let Some(dock) = self.device.dock.as_ref() else {
             return;
         };
         let Some(session) = dock.session.clone() else {
@@ -344,7 +344,7 @@ impl Shell {
         method_signature: String,
         cx: &mut Context<Self>,
     ) {
-        let Some(dock) = self.debug_dock.as_ref() else {
+        let Some(dock) = self.device.dock.as_ref() else {
             tracing::info!("start_trace: dock not open — connect first");
             return;
         };
@@ -458,7 +458,7 @@ impl Shell {
             bundle.traces.remove(&key);
         }
         self.push_dock_log(format!("◼ stop trace {class_jni}.{method_name}"), cx);
-        let Some(session) = self.debug_dock.as_ref().and_then(|d| d.session.clone()) else {
+        let Some(session) = self.device.dock.as_ref().and_then(|d| d.session.clone()) else {
             return;
         };
         let Some(id) = script_id else { return };

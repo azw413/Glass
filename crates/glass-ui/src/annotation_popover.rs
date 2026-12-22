@@ -513,7 +513,7 @@ fn visibility_row(
             .on_mouse_down(gpui::MouseButton::Left, move |_ev, _w, cx: &mut App| {
                 let target = target.clone();
                 cx.update_entity(&entity, move |shell, cx: &mut Context<Shell>| {
-                    if let Some(stack) = shell.annotation_stack.as_mut() {
+                    if let Some(stack) = shell.editing.annotation_stack.as_mut() {
                         if let Some(frame) = stack.frames.last_mut() {
                             frame.visibility = target;
                             cx.notify();
@@ -563,7 +563,7 @@ fn type_input_row(
     let entity = cx.entity();
     let on_pos_click = move |byte: usize, shift: bool, cx: &mut gpui::App| {
         cx.update_entity(&entity, |shell, cx: &mut Context<Shell>| {
-            if let Some(stack) = shell.annotation_stack.as_mut() {
+            if let Some(stack) = shell.editing.annotation_stack.as_mut() {
                 if let Some(frame) = stack.frames.last_mut() {
                     frame.focus = AnnotationFocus::Type;
                     if let Some(input) = frame.focused_input_mut() {
@@ -641,7 +641,7 @@ fn elements_section(
                     .on_mouse_down(
                         gpui::MouseButton::Left,
                         cx.listener(|shell, _ev, _w, cx| {
-                            if let Some(stack) = shell.annotation_stack.as_mut() {
+                            if let Some(stack) = shell.editing.annotation_stack.as_mut() {
                                 if let Some(frame) = stack.frames.last_mut() {
                                     frame.elements.push(AnnotationElementDraft {
                                         name: TextInput::new(),
@@ -689,7 +689,7 @@ fn element_row(
     let entity_for_name = cx.entity();
     let on_name_click = move |byte: usize, shift: bool, cx: &mut gpui::App| {
         cx.update_entity(&entity_for_name, |shell, cx: &mut Context<Shell>| {
-            if let Some(stack) = shell.annotation_stack.as_mut() {
+            if let Some(stack) = shell.editing.annotation_stack.as_mut() {
                 if let Some(frame) = stack.frames.last_mut() {
                     frame.focus = AnnotationFocus::ElementName(index);
                     if let Some(input) = frame.focused_input_mut() {
@@ -742,7 +742,7 @@ fn element_row(
         .on_mouse_down(
             gpui::MouseButton::Left,
             cx.listener(move |shell, _ev, _w, cx| {
-                if let Some(stack) = shell.annotation_stack.as_mut() {
+                if let Some(stack) = shell.editing.annotation_stack.as_mut() {
                     if let Some(frame) = stack.frames.last_mut() {
                         if index < frame.elements.len() {
                             frame.elements.remove(index);
@@ -807,7 +807,7 @@ fn value_kind_pills(
             .on_mouse_down(
                 gpui::MouseButton::Left,
                 cx.listener(move |shell, _ev, _w, cx| {
-                    if let Some(stack) = shell.annotation_stack.as_mut() {
+                    if let Some(stack) = shell.editing.annotation_stack.as_mut() {
                         if let Some(frame) = stack.frames.last_mut() {
                             if let Some(e) = frame.elements.get_mut(elem_index) {
                                 e.value = match kind {
@@ -871,7 +871,7 @@ fn render_value_single(
     let entity = cx.entity();
     let on_pos_click = move |byte: usize, shift: bool, cx: &mut gpui::App| {
         cx.update_entity(&entity, |shell, cx: &mut Context<Shell>| {
-            if let Some(stack) = shell.annotation_stack.as_mut() {
+            if let Some(stack) = shell.editing.annotation_stack.as_mut() {
                 if let Some(frame) = stack.frames.last_mut() {
                     frame.focus = AnnotationFocus::ElementValueSingle(elem_index);
                     if let Some(input) = frame.focused_input_mut() {
@@ -914,7 +914,7 @@ fn render_value_array(
         let entity = cx.entity();
         let on_pos_click = move |byte: usize, shift: bool, cx: &mut gpui::App| {
             cx.update_entity(&entity, |shell, cx: &mut Context<Shell>| {
-                if let Some(stack) = shell.annotation_stack.as_mut() {
+                if let Some(stack) = shell.editing.annotation_stack.as_mut() {
                     if let Some(frame) = stack.frames.last_mut() {
                         frame.focus = AnnotationFocus::ElementValueArray(elem_index, j);
                         if let Some(input) = frame.focused_input_mut() {
@@ -958,7 +958,7 @@ fn render_value_array(
                     .on_mouse_down(
                         gpui::MouseButton::Left,
                         cx.listener(move |shell, _ev, _w, cx| {
-                            if let Some(stack) = shell.annotation_stack.as_mut() {
+                            if let Some(stack) = shell.editing.annotation_stack.as_mut() {
                                 if let Some(frame) = stack.frames.last_mut() {
                                     if let Some(e) = frame.elements.get_mut(elem_index) {
                                         if let AnnotationValueDraft::Array(v) = &mut e.value {
@@ -991,7 +991,7 @@ fn render_value_array(
             .on_mouse_down(
                 gpui::MouseButton::Left,
                 cx.listener(move |shell, _ev, _w, cx| {
-                    if let Some(stack) = shell.annotation_stack.as_mut() {
+                    if let Some(stack) = shell.editing.annotation_stack.as_mut() {
                         if let Some(frame) = stack.frames.last_mut() {
                             if let Some(e) = frame.elements.get_mut(elem_index) {
                                 if let AnnotationValueDraft::Array(v) = &mut e.value {
@@ -1028,7 +1028,7 @@ fn render_value_enum(
     let entity_for_class = cx.entity();
     let on_class_click = move |byte: usize, shift: bool, cx: &mut gpui::App| {
         cx.update_entity(&entity_for_class, |shell, cx: &mut Context<Shell>| {
-            if let Some(stack) = shell.annotation_stack.as_mut() {
+            if let Some(stack) = shell.editing.annotation_stack.as_mut() {
                 if let Some(frame) = stack.frames.last_mut() {
                     frame.focus = AnnotationFocus::ElementValueEnumClass(elem_index);
                     if let Some(input) = frame.focused_input_mut() {
@@ -1042,7 +1042,7 @@ fn render_value_enum(
     let entity_for_name = cx.entity();
     let on_name_click = move |byte: usize, shift: bool, cx: &mut gpui::App| {
         cx.update_entity(&entity_for_name, |shell, cx: &mut Context<Shell>| {
-            if let Some(stack) = shell.annotation_stack.as_mut() {
+            if let Some(stack) = shell.editing.annotation_stack.as_mut() {
                 if let Some(frame) = stack.frames.last_mut() {
                     frame.focus = AnnotationFocus::ElementValueEnumName(elem_index);
                     if let Some(input) = frame.focused_input_mut() {
@@ -1176,7 +1176,7 @@ fn bottom_actions(
         .on_mouse_down(
             gpui::MouseButton::Left,
             cx.listener(|shell, _ev, _w, cx| {
-                if let Some(stack) = shell.annotation_stack.as_mut() {
+                if let Some(stack) = shell.editing.annotation_stack.as_mut() {
                     if let Some(frame) = stack.frames.last_mut() {
                         frame.elements.push(AnnotationElementDraft {
                             name: TextInput::new(),
@@ -1262,7 +1262,7 @@ fn footer_row(
 // ----- Key routing --------------------------------------------------
 
 pub fn handle_named_key(shell: &mut Shell, key: &str, cx: &mut Context<Shell>) {
-    if let Some(stack) = shell.annotation_stack.as_mut() {
+    if let Some(stack) = shell.editing.annotation_stack.as_mut() {
         if let Some(frame) = stack.frames.last_mut() {
             if let Some(input) = frame.focused_input_mut() {
                 input.handle_key(key, false, false, false, None, cx);
@@ -1283,7 +1283,7 @@ pub fn handle_key(shell: &mut Shell, ks: &gpui::Keystroke, cx: &mut Context<Shel
         return;
     }
     if key == "tab" {
-        if let Some(stack) = shell.annotation_stack.as_mut() {
+        if let Some(stack) = shell.editing.annotation_stack.as_mut() {
             if let Some(frame) = stack.frames.last_mut() {
                 frame.cycle_focus(ks.modifiers.shift);
                 cx.notify();
@@ -1291,7 +1291,7 @@ pub fn handle_key(shell: &mut Shell, ks: &gpui::Keystroke, cx: &mut Context<Shel
         }
         return;
     }
-    if let Some(stack) = shell.annotation_stack.as_mut() {
+    if let Some(stack) = shell.editing.annotation_stack.as_mut() {
         if let Some(frame) = stack.frames.last_mut() {
             if let Some(input) = frame.focused_input_mut() {
                 input.handle_key(

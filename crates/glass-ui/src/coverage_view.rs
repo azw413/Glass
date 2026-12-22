@@ -1319,7 +1319,7 @@ pub fn render_coverage_tab(
     let header_text = if !any_code {
         "Coverage Map — no native or DEX code".to_string()
     } else {
-        let abi_summary = shell.coverage_layout.as_ref().and_then(|(_, l)| {
+        let abi_summary = shell.coverage.layout.as_ref().and_then(|(_, l)| {
             l.chosen_abi.map(|k| {
                 if l.hidden_artifact_count == 0 {
                     format!("ABI {}", k.short_label())
@@ -1346,12 +1346,13 @@ pub fn render_coverage_tab(
     // Recording status string + record-button label depend
     // on the current recording state.
     let session_attached = shell
-        .debug_dock
+        .device
+        .dock
         .as_ref()
         .and_then(|d| d.session.as_ref())
         .is_some();
     let (record_state_text, button_disabled, button_label, button_active) =
-        match &shell.coverage_recording {
+        match &shell.coverage.recording {
             CoverageRecordingState::Idle => (String::new(), !session_attached, "Record", false),
             CoverageRecordingState::Recording {
                 duration_ms,
@@ -1392,7 +1393,7 @@ pub fn render_coverage_tab(
             ),
         };
 
-    let duration_ms_for_button = shell.coverage_duration_ms;
+    let duration_ms_for_button = shell.coverage.duration_ms;
     let header_row = div()
         .flex()
         .flex_row()
@@ -1445,7 +1446,7 @@ pub fn render_coverage_tab(
                     .on_mouse_down(
                         gpui::MouseButton::Left,
                         cx.listener(move |this, _ev: &gpui::MouseDownEvent, _w, cx| {
-                            this.coverage_duration_ms = preset;
+                            this.coverage.duration_ms = preset;
                             cx.notify();
                         }),
                     )
@@ -1473,7 +1474,7 @@ pub fn render_coverage_tab(
                 btn = btn.cursor_pointer().on_mouse_down(
                     gpui::MouseButton::Left,
                     cx.listener(move |this, _ev: &gpui::MouseDownEvent, _w, cx| {
-                        let d = this.coverage_duration_ms;
+                        let d = this.coverage.duration_ms;
                         this.start_coverage_recording(d, cx);
                     }),
                 );
@@ -1532,18 +1533,20 @@ fn render_canvas(
     // placeholder until the result lands. The render path
     // never blocks.
     let have_layout = shell
-        .coverage_layout
+        .coverage
+        .layout
         .as_ref()
         .map(|(k, _)| k == &cache_key)
         .unwrap_or(false);
     if !have_layout {
         let already_building = shell
-            .coverage_layout_building
+            .coverage
+            .layout_building
             .as_ref()
             .map(|k| k == &cache_key)
             .unwrap_or(false);
         if !already_building {
-            shell.coverage_layout_building = Some(cache_key.clone());
+            shell.coverage.layout_building = Some(cache_key.clone());
             let bundle_for_build = bundle.clone();
             let key_for_build = cache_key.clone();
             cx.spawn(async move |this, cx| {
@@ -1555,9 +1558,9 @@ fn render_canvas(
                     // Only commit the result if the key still
                     // matches — guards against a bundle swap
                     // mid-build.
-                    if shell.coverage_layout_building.as_deref() == Some(key_for_build.as_str()) {
-                        shell.coverage_layout = Some((key_for_build.clone(), Arc::new(layout)));
-                        shell.coverage_layout_building = None;
+                    if shell.coverage.layout_building.as_deref() == Some(key_for_build.as_str()) {
+                        shell.coverage.layout = Some((key_for_build.clone(), Arc::new(layout)));
+                        shell.coverage.layout_building = None;
                         cx.notify();
                     }
                 });
@@ -1607,7 +1610,8 @@ fn render_canvas(
             .into_any_element();
     }
     let layout = shell
-        .coverage_layout
+        .coverage
+        .layout
         .as_ref()
         .map(|(_, l)| l.clone())
         .unwrap();
@@ -1616,21 +1620,21 @@ fn render_canvas(
     // written real bounds. Once we've seen bounds and layout
     // has dimensions, snap zoom + pan so the whole mosaic is
     // visible.
-    if !shell.coverage_camera.initialised
-        && shell.coverage_camera.viewport_bounds.size.width.as_f32() > 0.
+    if !shell.coverage.camera.initialised
+        && shell.coverage.camera.viewport_bounds.size.width.as_f32() > 0.
         && layout.world_w > 0.
         && layout.world_h > 0.
     {
-        shell.coverage_camera.fit_to(layout.world_w, layout.world_h);
+        shell.coverage.camera.fit_to(layout.world_w, layout.world_h);
     }
 
-    let camera = shell.coverage_camera.clone();
+    let camera = shell.coverage.camera.clone();
 
     // Coverage recording — for native tiles, swap the kind
     // tint for the hot/cold ramp keyed by (artifact, addr).
     // DEX tiles can't be coloured this way (Stalker doesn't
     // see DEX), so they keep their kind tint regardless.
-    let recording: Option<Arc<CoverageRecording>> = match &shell.coverage_recording {
+    let recording: Option<Arc<CoverageRecording>> = match &shell.coverage.recording {
         CoverageRecordingState::Loaded(r) => Some(r.clone()),
         _ => None,
     };
@@ -1655,10 +1659,10 @@ fn render_canvas(
         move |bounds, _window, cx| {
             if let Some(entity) = measure_weak.upgrade() {
                 cx.update_entity(&entity, |shell, cx| {
-                    let cur = shell.coverage_camera.viewport_bounds;
+                    let cur = shell.coverage.camera.viewport_bounds;
                     let changed = (cur.size.width.as_f32() - bounds.size.width.as_f32()).abs()
                         + (cur.size.height.as_f32() - bounds.size.height.as_f32()).abs();
-                    shell.coverage_camera.viewport_bounds = bounds;
+                    shell.coverage.camera.viewport_bounds = bounds;
                     if changed > 0.5 {
                         cx.notify();
                     }
@@ -2042,10 +2046,11 @@ fn render_canvas(
                     } else {
                         delta.x.as_f32()
                     };
-                    shell.coverage_camera.zoom_by(pos, raw);
+                    shell.coverage.camera.zoom_by(pos, raw);
                 } else {
                     shell
-                        .coverage_camera
+                        .coverage
+                        .camera
                         .pan_by(delta.x.as_f32(), delta.y.as_f32());
                 }
                 cx.notify();
@@ -2062,7 +2067,7 @@ fn render_canvas(
                 };
                 let pos = ev.position;
                 cx.update_entity(&entity, |shell, _cx| {
-                    shell.coverage_camera.drag_start(pos);
+                    shell.coverage.camera.drag_start(pos);
                 });
             },
         )
@@ -2074,7 +2079,7 @@ fn render_canvas(
                 };
                 let pos = ev.position;
                 cx.update_entity(&entity, |shell, _cx| {
-                    shell.coverage_camera.drag_start(pos);
+                    shell.coverage.camera.drag_start(pos);
                 });
             },
         )
@@ -2084,8 +2089,8 @@ fn render_canvas(
             };
             let pos = ev.position;
             cx.update_entity(&entity, |shell, cx| {
-                if shell.coverage_camera.drag_start.is_some() {
-                    shell.coverage_camera.drag_move(pos);
+                if shell.coverage.camera.drag_start.is_some() {
+                    shell.coverage.camera.drag_move(pos);
                     cx.notify();
                 }
             });
@@ -2097,7 +2102,7 @@ fn render_canvas(
                     return;
                 };
                 cx.update_entity(&entity, |shell, _cx| {
-                    shell.coverage_camera.drag_end();
+                    shell.coverage.camera.drag_end();
                 });
             }
         })
@@ -2108,7 +2113,7 @@ fn render_canvas(
                     return;
                 };
                 cx.update_entity(&entity, |shell, _cx| {
-                    shell.coverage_camera.drag_end();
+                    shell.coverage.camera.drag_end();
                 });
             },
         )

@@ -289,7 +289,7 @@ impl Render for Shell {
             }
         };
 
-        let palette_overlay: Option<gpui::AnyElement> = if self.palette_open {
+        let palette_overlay: Option<gpui::AnyElement> = if self.palette.open {
             Some(
                 self.render_palette(panel, border, fg, dim, accent, cx)
                     .into_any_element(),
@@ -306,7 +306,7 @@ impl Render for Shell {
             });
 
         let colour_picker_overlay: Option<gpui::AnyElement> =
-            self.colour_picker.as_ref().map(|state| {
+            self.editing.colour_picker.as_ref().map(|state| {
                 colour_picker::render_colour_picker(state, panel, border, fg, cx).into_any_element()
             });
 
@@ -319,21 +319,21 @@ impl Render for Shell {
         };
 
         let injection_overlay: Option<gpui::AnyElement> =
-            self.injection_dialog.as_ref().map(|state| {
+            self.device.injection_dialog.as_ref().map(|state| {
                 injection_dialog::render_injection_dialog(
                     self, state, panel, border, fg, dim, accent, cx,
                 )
             });
 
         let injection_progress_overlay: Option<gpui::AnyElement> =
-            self.injection_progress.as_ref().map(|progress| {
+            self.device.injection_progress.as_ref().map(|progress| {
                 injection_dialog::render_injection_progress(
                     progress, panel, border, fg, dim, accent, cx,
                 )
             });
 
         let frida_server_install_overlay: Option<gpui::AnyElement> =
-            self.frida_server_install.as_ref().map(|progress| {
+            self.device.frida_server_install.as_ref().map(|progress| {
                 frida_server_install::render_frida_server_install(
                     progress, panel, border, fg, dim, accent, cx,
                 )
@@ -346,30 +346,32 @@ impl Render for Shell {
         };
 
         let string_edit_overlay: Option<gpui::AnyElement> = self
-            .hex_edit
+            .editing
+            .hex
             .as_ref()
             .filter(|e| e.kind == HexEditKind::String)
             .map(|state| string_edit_popover::render(state, panel, border, fg, dim, cx));
 
         let class_decl_overlay: Option<gpui::AnyElement> =
-            self.class_decl_edit.as_ref().map(|state| {
+            self.editing.class_decl.as_ref().map(|state| {
                 let annotations =
                     self.class_annotation_summaries(&state.artifact, &state.class_jni);
                 class_decl_popover::render(state, &annotations, panel, border, fg, dim, accent, cx)
             });
 
-        let field_edit_overlay: Option<gpui::AnyElement> = self.field_edit.as_ref().map(|state| {
-            let annotations = self.field_annotation_summaries(
-                &state.artifact,
-                &state.class_jni,
-                &state.original_name,
-                &state.original_signature_jni,
-            );
-            field_popover::render(state, &annotations, panel, border, fg, dim, accent, cx)
-        });
+        let field_edit_overlay: Option<gpui::AnyElement> =
+            self.editing.field.as_ref().map(|state| {
+                let annotations = self.field_annotation_summaries(
+                    &state.artifact,
+                    &state.class_jni,
+                    &state.original_name,
+                    &state.original_signature_jni,
+                );
+                field_popover::render(state, &annotations, panel, border, fg, dim, accent, cx)
+            });
 
         let method_edit_overlay: Option<gpui::AnyElement> =
-            self.method_edit.as_ref().map(|state| {
+            self.editing.method.as_ref().map(|state| {
                 let annotations = self.method_annotation_summaries(
                     &state.artifact,
                     &state.class_jni,
@@ -380,19 +382,22 @@ impl Render for Shell {
             });
 
         let annotation_overlay: Option<gpui::AnyElement> = self
+            .editing
             .annotation_stack
             .as_ref()
             .filter(|s| !s.frames.is_empty())
             .map(|stack| annotation_popover::render(stack, panel, border, fg, dim, accent, cx));
 
         let disasm_edit_suggestions_overlay: Option<gpui::AnyElement> = self
-            .disasm_edit
+            .editing
+            .disasm
             .as_ref()
             .filter(|e| !e.suggestions.is_empty())
             .map(|state| render_disasm_edit_suggestions(state, panel, border, dim, cx));
 
         let op_edit_suggestions_overlay: Option<gpui::AnyElement> = self
-            .op_edit
+            .editing
+            .op
             .as_ref()
             .filter(|e| !e.suggestions.is_empty())
             .map(|state| op_editor::render_suggestions(state, panel, border, dim, cx));
@@ -422,15 +427,16 @@ impl Render for Shell {
                 // Esc cancels an in-flight disasm / hex edit before
                 // doing anything else — the inline TextInput visually
                 // dominates so it should be the first thing dismissed.
-                if this.disasm_edit.is_some() {
+                if this.editing.disasm.is_some() {
                     this.cancel_disasm_edit(cx);
                     return;
                 }
-                if this.hex_edit.is_some() {
+                if this.editing.hex.is_some() {
                     this.cancel_hex_edit(cx);
                     return;
                 }
                 if this
+                    .editing
                     .annotation_stack
                     .as_ref()
                     .is_some_and(|s| !s.frames.is_empty())
@@ -438,29 +444,30 @@ impl Render for Shell {
                     this.cancel_annotation_frame(cx);
                     return;
                 }
-                if this.class_decl_edit.is_some() {
+                if this.editing.class_decl.is_some() {
                     this.cancel_class_decl_edit(cx);
                     return;
                 }
-                if this.field_edit.is_some() {
+                if this.editing.field.is_some() {
                     this.cancel_field_edit(cx);
                     return;
                 }
-                if this.method_edit.is_some() {
+                if this.editing.method.is_some() {
                     this.cancel_method_edit(cx);
                     return;
                 }
-                if this.op_edit.is_some() {
+                if this.editing.op.is_some() {
                     // Progressive cancel: if the dropdown is up,
                     // collapse it first so the user can keep
                     // typing in the editor. A second Esc closes
                     // the editor proper.
                     let has_suggestions = this
-                        .op_edit
+                        .editing
+                        .op
                         .as_ref()
                         .is_some_and(|e| !e.suggestions.is_empty());
                     if has_suggestions {
-                        if let Some(state) = this.op_edit.as_mut() {
+                        if let Some(state) = this.editing.op.as_mut() {
                             state.suggestions.clear();
                             state.suggestion_selected = 0;
                             cx.notify();
@@ -478,14 +485,14 @@ impl Render for Shell {
                 // palette-as-editor case is unambiguous because the
                 // edit's chip is already showing in place of the
                 // normal results list.
-                if this.annotation_edit.is_some() {
+                if this.editing.annotation.is_some() {
                     this.cancel_annotation_edit(cx);
                     return;
                 }
                 // Esc on a scoped palette first clears the scope —
                 // back to bundle-wide search. Only a second Esc
                 // closes the palette outright.
-                if this.palette_open && this.palette_scope.is_some() {
+                if this.palette.open && this.palette.scope.is_some() {
                     this.clear_palette_scope(cx);
                     return;
                 }
@@ -497,7 +504,7 @@ impl Render for Shell {
             .on_action(cx.listener(|this, _: &PaletteUp, _w, cx| {
                 // Priority order: disasm suggestions → palette →
                 // listing-row selection.
-                if this.disasm_edit.is_some() {
+                if this.editing.disasm.is_some() {
                     this.move_disasm_suggestion_pub(-1, cx);
                     return;
                 }
@@ -505,7 +512,7 @@ impl Render for Shell {
                 // keys should stay inside its TextInput — without
                 // this guard they fall through and shift the row
                 // selection underneath the editor.
-                if this.op_edit.is_some() {
+                if this.editing.op.is_some() {
                     op_editor::handle_named_key(this, "up", cx);
                     return;
                 }
@@ -516,18 +523,18 @@ impl Render for Shell {
                     this.code_editor_handle_named_key("up", cx);
                     return;
                 }
-                if this.palette_open {
+                if this.palette.open {
                     this.palette_move(-1, cx);
                     return;
                 }
                 this.move_listing_selection(-1, cx);
             }))
             .on_action(cx.listener(|this, _: &PaletteDown, _w, cx| {
-                if this.disasm_edit.is_some() {
+                if this.editing.disasm.is_some() {
                     this.move_disasm_suggestion_pub(1, cx);
                     return;
                 }
-                if this.op_edit.is_some() {
+                if this.editing.op.is_some() {
                     op_editor::handle_named_key(this, "down", cx);
                     return;
                 }
@@ -535,7 +542,7 @@ impl Render for Shell {
                     this.code_editor_handle_named_key("down", cx);
                     return;
                 }
-                if this.palette_open {
+                if this.palette.open {
                     this.palette_move(1, cx);
                     return;
                 }
@@ -560,6 +567,7 @@ impl Render for Shell {
                 // movement inside the focused input. Other edits /
                 // palette also need the key for their own buffers.
                 if this
+                    .editing
                     .annotation_stack
                     .as_ref()
                     .is_some_and(|s| !s.frames.is_empty())
@@ -567,19 +575,19 @@ impl Render for Shell {
                     annotation_popover::handle_named_key(this, "left", cx);
                     return;
                 }
-                if this.class_decl_edit.is_some() {
+                if this.editing.class_decl.is_some() {
                     class_decl_popover::handle_named_key(this, "left", cx);
                     return;
                 }
-                if this.field_edit.is_some() {
+                if this.editing.field.is_some() {
                     field_popover::handle_named_key(this, "left", cx);
                     return;
                 }
-                if this.method_edit.is_some() {
+                if this.editing.method.is_some() {
                     method_popover::handle_named_key(this, "left", cx);
                     return;
                 }
-                if this.op_edit.is_some() {
+                if this.editing.op.is_some() {
                     op_editor::handle_named_key(this, "left", cx);
                     return;
                 }
@@ -587,13 +595,15 @@ impl Render for Shell {
                     this.code_editor_handle_named_key("left", cx);
                     return;
                 }
-                if this.disasm_edit.is_some() || this.hex_edit.is_some() || this.palette_open {
+                if this.editing.disasm.is_some() || this.editing.hex.is_some() || this.palette.open
+                {
                     return;
                 }
                 this.hex_move_byte(-1, cx);
             }))
             .on_action(cx.listener(|this, _: &HexCursorRight, _w, cx| {
                 if this
+                    .editing
                     .annotation_stack
                     .as_ref()
                     .is_some_and(|s| !s.frames.is_empty())
@@ -601,19 +611,19 @@ impl Render for Shell {
                     annotation_popover::handle_named_key(this, "right", cx);
                     return;
                 }
-                if this.class_decl_edit.is_some() {
+                if this.editing.class_decl.is_some() {
                     class_decl_popover::handle_named_key(this, "right", cx);
                     return;
                 }
-                if this.field_edit.is_some() {
+                if this.editing.field.is_some() {
                     field_popover::handle_named_key(this, "right", cx);
                     return;
                 }
-                if this.method_edit.is_some() {
+                if this.editing.method.is_some() {
                     method_popover::handle_named_key(this, "right", cx);
                     return;
                 }
-                if this.op_edit.is_some() {
+                if this.editing.op.is_some() {
                     op_editor::handle_named_key(this, "right", cx);
                     return;
                 }
@@ -621,7 +631,8 @@ impl Render for Shell {
                     this.code_editor_handle_named_key("right", cx);
                     return;
                 }
-                if this.disasm_edit.is_some() || this.hex_edit.is_some() || this.palette_open {
+                if this.editing.disasm.is_some() || this.editing.hex.is_some() || this.palette.open
+                {
                     return;
                 }
                 this.hex_move_byte(1, cx);
@@ -630,12 +641,12 @@ impl Render for Shell {
             // open. Only the palette-open guard prevents the
             // chord from firing in other contexts.
             .on_action(cx.listener(|this, _: &PaletteModeText, _w, cx| {
-                if this.palette_open {
+                if this.palette.open {
                     this.palette_set_mode_text(cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &PaletteModeBinary, _w, cx| {
-                if this.palette_open {
+                if this.palette.open {
                     this.palette_set_mode_binary(cx);
                 }
             }))
@@ -673,7 +684,7 @@ impl Render for Shell {
                 //   3. Hex edit in flight (commit it)
                 //   4. Palette open (activate selection)
                 //   5. Listing row selected (open it for editing)
-                if let Some(e) = this.disasm_edit.as_ref() {
+                if let Some(e) = this.editing.disasm.as_ref() {
                     if !e.suggestions.is_empty() {
                         this.commit_disasm_suggestion_pub(cx);
                         return;
@@ -681,7 +692,7 @@ impl Render for Shell {
                     this.commit_disasm_edit(cx);
                     return;
                 }
-                if this.hex_edit.is_some() {
+                if this.editing.hex.is_some() {
                     this.commit_hex_edit(cx);
                     return;
                 }
@@ -694,7 +705,7 @@ impl Render for Shell {
                 // Cmd-Enter still flows through the on_key_down
                 // listener and gets the "commit + insert below"
                 // treatment there.
-                if this.op_edit.is_some() {
+                if this.editing.op.is_some() {
                     // Enter inside the op editor: if the
                     // autocomplete dropdown is open, accept the
                     // highlighted suggestion. Only commit the
@@ -703,7 +714,8 @@ impl Render for Shell {
                     // register would also try to parse the
                     // half-finished line.
                     let has_suggestions = this
-                        .op_edit
+                        .editing
+                        .op
                         .as_ref()
                         .is_some_and(|e| !e.suggestions.is_empty());
                     if has_suggestions {
@@ -713,7 +725,7 @@ impl Render for Shell {
                     }
                     return;
                 }
-                if this.palette_open {
+                if this.palette.open {
                     this.palette_activate(cx);
                     return;
                 }
@@ -753,17 +765,18 @@ impl Render for Shell {
                 // while active. Enter/Esc are handled by their own
                 // actions above (PaletteActivate / PaletteClose) so
                 // they don't fall through here.
-                if this.disasm_edit.is_some() {
+                if this.editing.disasm.is_some() {
                     this.disasm_edit_handle_key(k, cx);
                     return;
                 }
-                if this.hex_edit.is_some() {
+                if this.editing.hex.is_some() {
                     this.hex_edit_handle_key(k, cx);
                     return;
                 }
                 // Annotation stack sits on top of any parent
                 // popover, so it grabs keys first when active.
                 if this
+                    .editing
                     .annotation_stack
                     .as_ref()
                     .is_some_and(|s| !s.frames.is_empty())
@@ -771,19 +784,19 @@ impl Render for Shell {
                     annotation_popover::handle_key(this, k, cx);
                     return;
                 }
-                if this.class_decl_edit.is_some() {
+                if this.editing.class_decl.is_some() {
                     class_decl_popover::handle_key(this, k, cx);
                     return;
                 }
-                if this.field_edit.is_some() {
+                if this.editing.field.is_some() {
                     field_popover::handle_key(this, k, cx);
                     return;
                 }
-                if this.method_edit.is_some() {
+                if this.editing.method.is_some() {
                     method_popover::handle_key(this, k, cx);
                     return;
                 }
-                if this.op_edit.is_some() {
+                if this.editing.op.is_some() {
                     op_editor::handle_key(this, k, cx);
                     return;
                 }
@@ -796,7 +809,7 @@ impl Render for Shell {
                 if this.code_editor_handle_key(ev, cx) {
                     return;
                 }
-                if !this.palette_open {
+                if !this.palette.open {
                     return;
                 }
                 // Palette-global chords that beat the editor:
@@ -805,17 +818,17 @@ impl Render for Shell {
                 // Everything else (typing, ⌘V, arrows, etc.) is
                 // forwarded to the active TextInput.
                 if k.key == "tab"
-                    && this.palette_mode == PaletteMode::Binary
-                    && this.palette_bin_grammar == BinaryGrammar::Asm
-                    && this.annotation_edit.is_none()
+                    && this.palette.mode == PaletteMode::Binary
+                    && this.palette.bin_grammar == BinaryGrammar::Asm
+                    && this.editing.annotation.is_none()
                 {
                     this.palette_asm_commit_template(cx);
                     return;
                 }
                 if k.modifiers.platform
                     && k.key == "b"
-                    && this.palette_mode == PaletteMode::Binary
-                    && this.annotation_edit.is_none()
+                    && this.palette.mode == PaletteMode::Binary
+                    && this.editing.annotation.is_none()
                 {
                     this.palette_toggle_bin_grammar(cx);
                     return;
@@ -832,7 +845,7 @@ impl Render for Shell {
             // gates the handlers so they're no-ops outside a
             // drag.
             .on_mouse_move(cx.listener(|shell, ev: &gpui::MouseMoveEvent, _w, cx| {
-                if shell.debug_dock_resize_anchor.is_some()
+                if shell.device.dock_resize_anchor.is_some()
                     && ev.pressed_button == Some(gpui::MouseButton::Left)
                 {
                     shell.update_dock_resize(ev.position.y, cx);
@@ -841,7 +854,7 @@ impl Render for Shell {
             .on_mouse_up(
                 gpui::MouseButton::Left,
                 cx.listener(|shell, _ev, _w, cx| {
-                    if shell.debug_dock_resize_anchor.is_some() {
+                    if shell.device.dock_resize_anchor.is_some() {
                         shell.finish_dock_resize(cx);
                     }
                 }),
@@ -853,17 +866,17 @@ impl Render for Shell {
             .bundle()
             .map(|b| b.traces.entries().iter().map(|&e| e.clone()).collect())
             .unwrap_or_default();
-        if let Some(dock_state) = self.debug_dock.as_ref() {
+        if let Some(dock_state) = self.device.dock.as_ref() {
             root = root.child(debug_dock::render_debug_dock(
                 dock_state, &traces, panel, border, fg, dim, accent, cx,
             ));
         }
-        if self.traces_dialog_open {
+        if self.device.traces_open {
             root = root.child(traces_dialog::render_traces_dialog(
                 &traces, panel, border, fg, dim, accent, cx,
             ));
         }
-        if self.hooks_dialog_open {
+        if self.device.hooks_open {
             let hooks: Vec<hooks::HookEntry> = self
                 .bundle()
                 .map(|b| b.hooks.entries().iter().map(|&e| e.clone()).collect())
@@ -920,7 +933,7 @@ impl Render for Shell {
         if let Some(o) = op_edit_suggestions_overlay {
             root = root.child(o);
         }
-        if self.device_picker_open {
+        if self.device.picker_open {
             root = root.child(device_picker::render_dropdown(
                 self, panel, border, fg, dim, accent, cx,
             ));

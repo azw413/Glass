@@ -50,7 +50,7 @@ impl Shell {
         row_index: usize,
         cx: &mut Context<Self>,
     ) -> bool {
-        if self.op_edit.is_some() {
+        if self.editing.op.is_some() {
             // Already editing — don't stack edits.
             return false;
         }
@@ -126,7 +126,7 @@ impl Shell {
             return false;
         };
         let initial = line_text.trim_start_matches(['\t', ' ']).to_string();
-        self.op_edit = Some(crate::op_editor::OpEditState {
+        self.editing.op = Some(crate::op_editor::OpEditState {
             artifact,
             class_jni,
             method_name,
@@ -145,7 +145,7 @@ impl Shell {
     }
 
     pub(crate) fn cancel_op_edit(&mut self, cx: &mut Context<Self>) {
-        if self.op_edit.take().is_some() {
+        if self.editing.op.take().is_some() {
             cx.notify();
         }
     }
@@ -211,7 +211,7 @@ impl Shell {
     }
 
     fn finish_op_edit(&mut self, insert_after: bool, cx: &mut Context<Self>) {
-        let Some(state) = self.op_edit.as_ref() else {
+        let Some(state) = self.editing.op.as_ref() else {
             return;
         };
         let artifact = state.artifact.clone();
@@ -312,7 +312,7 @@ impl Shell {
         // tab.lines, so any inline TextInput would be paired
         // against stale row indices.
         if !insert_after {
-            self.op_edit = None;
+            self.editing.op = None;
             cx.notify();
             return;
         }
@@ -320,7 +320,7 @@ impl Shell {
         // line one row below the one we just edited. Lines are
         // re-rendered, so the row index advances by exactly one.
         let new_row = row_index + 1;
-        if let Some(state) = self.op_edit.as_mut() {
+        if let Some(state) = self.editing.op.as_mut() {
             state.row_index = new_row;
             state.line_offset_within_method = line_offset + 1;
             state.is_new_line = true;
@@ -347,12 +347,12 @@ impl Shell {
     /// largest source (per-bundle class list) is filtered by
     /// prefix and capped at 12 entries.
     pub(crate) fn refresh_op_edit_suggestions(&mut self, cx: &mut Context<Self>) {
-        let Some(state) = self.op_edit.as_ref() else {
+        let Some(state) = self.editing.op.as_ref() else {
             return;
         };
         let ctx = crate::op_editor::classify_cursor(state.input.text(), state.input.cursor());
         let suggestions = self.build_op_suggestions(ctx, &state.class_jni);
-        if let Some(state) = self.op_edit.as_mut() {
+        if let Some(state) = self.editing.op.as_mut() {
             state.suggestions = suggestions;
             if state.suggestion_selected >= state.suggestions.len() {
                 state.suggestion_selected = 0;
@@ -362,7 +362,7 @@ impl Shell {
     }
 
     /// Build a suggestion list for `ctx`. Pure: doesn't touch
-    /// `self.op_edit`. Bundle-aware sources walk the loaded
+    /// `self.editing.op`. Bundle-aware sources walk the loaded
     /// classes / methods / fields; static sources (opcodes,
     /// registers) are hard-coded.
     fn build_op_suggestions(
@@ -573,7 +573,7 @@ impl Shell {
     /// `commit_text` into the input over the suggestion's
     /// `replace_range`. No-op if there's no suggestion list.
     pub(crate) fn accept_op_edit_suggestion(&mut self, cx: &mut Context<Self>) {
-        let Some(state) = self.op_edit.as_mut() else {
+        let Some(state) = self.editing.op.as_mut() else {
             return;
         };
         let Some(sugg) = state.suggestions.get(state.suggestion_selected).cloned() else {
@@ -602,7 +602,7 @@ impl Shell {
     /// Click handler for the dropdown rows — selects the row
     /// and accepts it in one shot.
     pub(crate) fn click_op_edit_suggestion(&mut self, index: usize, cx: &mut Context<Self>) {
-        if let Some(state) = self.op_edit.as_mut() {
+        if let Some(state) = self.editing.op.as_mut() {
             if index < state.suggestions.len() {
                 state.suggestion_selected = index;
             }
@@ -611,7 +611,7 @@ impl Shell {
     }
 
     fn set_op_edit_error(&mut self, msg: String, cx: &mut Context<Self>) {
-        if let Some(state) = self.op_edit.as_mut() {
+        if let Some(state) = self.editing.op.as_mut() {
             state.error = Some(msg);
         }
         cx.notify();

@@ -31,7 +31,7 @@ use gpui::{div, prelude::*, px, App, Context, SharedString};
 use crate::text_input::TextInput;
 use crate::Shell;
 
-/// State for an in-place op edit. Lives on `Shell.op_edit` from
+/// State for an in-place op edit. Lives on `Shell.editing.op` from
 /// the moment the user opens the editor until they Enter / Esc /
 /// click outside.
 #[derive(Clone)]
@@ -588,7 +588,7 @@ pub fn wrap_in_synthetic_class(method_body: &str, _class_jni: &str) -> String {
 
 /// Render the floating dropdown listing the current suggestions.
 /// Caller embeds the returned element in the root overlay layer
-/// when `shell.op_edit` is `Some` and its `suggestions` is
+/// when `shell.editing.op` is `Some` and its `suggestions` is
 /// non-empty. Positioned absolutely in the top-right, same idiom
 /// as the disasm-edit dropdown — anchoring to the actual row in
 /// a list view is awkward because the list element doesn't
@@ -685,7 +685,7 @@ pub fn render_suggestions(
 }
 
 /// Keystroke handler. Called from the root `on_key_down` listener
-/// when `shell.op_edit.is_some()`. Returns `true` if the event
+/// when `shell.editing.op.is_some()`. Returns `true` if the event
 /// was consumed.
 pub fn handle_key(shell: &mut Shell, ks: &gpui::Keystroke, cx: &mut Context<Shell>) {
     let key = ks.key.as_str();
@@ -694,11 +694,12 @@ pub fn handle_key(shell: &mut Shell, ks: &gpui::Keystroke, cx: &mut Context<Shel
         // rather than the whole editor. Mirrors the palette /
         // disasm-edit idiom: progressive cancellation.
         if shell
-            .op_edit
+            .editing
+            .op
             .as_ref()
             .is_some_and(|e| !e.suggestions.is_empty())
         {
-            if let Some(state) = shell.op_edit.as_mut() {
+            if let Some(state) = shell.editing.op.as_mut() {
                 state.suggestions.clear();
                 state.suggestion_selected = 0;
                 cx.notify();
@@ -724,7 +725,7 @@ pub fn handle_key(shell: &mut Shell, ks: &gpui::Keystroke, cx: &mut Context<Shel
         shell.accept_op_edit_suggestion(cx);
         return;
     }
-    if let Some(state) = shell.op_edit.as_mut() {
+    if let Some(state) = shell.editing.op.as_mut() {
         state.input.handle_key(
             key,
             ks.modifiers.shift,
@@ -751,11 +752,12 @@ pub fn handle_key(shell: &mut Shell, ks: &gpui::Keystroke, cx: &mut Context<Shel
 /// open; otherwise (and for left/right) they go to the input.
 pub fn handle_named_key(shell: &mut Shell, key: &str, cx: &mut Context<Shell>) {
     let has_suggestions = shell
-        .op_edit
+        .editing
+        .op
         .as_ref()
         .is_some_and(|e| !e.suggestions.is_empty());
     if has_suggestions && (key == "up" || key == "down") {
-        if let Some(state) = shell.op_edit.as_mut() {
+        if let Some(state) = shell.editing.op.as_mut() {
             let n = state.suggestions.len();
             if n > 0 {
                 let cur = state.suggestion_selected;
@@ -769,7 +771,7 @@ pub fn handle_named_key(shell: &mut Shell, key: &str, cx: &mut Context<Shell>) {
         }
         return;
     }
-    if let Some(state) = shell.op_edit.as_mut() {
+    if let Some(state) = shell.editing.op.as_mut() {
         state.input.handle_key(key, false, false, false, None, cx);
         cx.notify();
     }

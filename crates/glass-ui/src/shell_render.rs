@@ -31,16 +31,16 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let results: Vec<SearchEntry> = self.palette_visible_entries();
-        let selected = self.palette_selected;
+        let selected = self.palette.selected;
         let results_arc: Arc<Vec<SearchEntry>> = Arc::new(results);
-        let scroll = self.palette_list_state.clone();
-        let len = self.palette_list_len;
+        let scroll = self.palette.list_state.clone();
+        let len = self.palette.list_len;
         let weak = cx.entity().downgrade();
 
         // Annotation-edit chip — shown above the input row when
         // the palette is in edit mode. Takes precedence over the
         // scope chip (they're mutually exclusive in practice).
-        let edit_chip: Option<gpui::Div> = self.annotation_edit.as_ref().map(|edit| {
+        let edit_chip: Option<gpui::Div> = self.editing.annotation.as_ref().map(|edit| {
             div()
                 .flex_shrink_0()
                 .px_3()
@@ -74,7 +74,7 @@ impl Shell {
         });
 
         // Scope chip — shown above the input row when scoped.
-        let scope_chip: Option<gpui::Div> = self.palette_scope.as_ref().map(|scope| {
+        let scope_chip: Option<gpui::Div> = self.palette.scope.as_ref().map(|scope| {
             let progress = scope.progress.as_ref().map(|p| p.lock().clone());
             let count_text = match progress.as_ref() {
                 Some(p) => format!("{} — indexing {}/{}", scope.label, p.current, p.total),
@@ -119,17 +119,18 @@ impl Shell {
                 )
         });
 
-        let status = if self.palette_scope.is_some() {
+        let status = if self.palette.scope.is_some() {
             format!("{} shown", len)
-        } else if self.search_indexing {
+        } else if self.palette.search_indexing {
             "indexing…".to_string()
-        } else if self.search_index.is_none() {
+        } else if self.palette.search_index.is_none() {
             "no index".to_string()
         } else {
             format!(
                 "{} of {} matches",
                 len,
-                self.search_index
+                self.palette
+                    .search_index
                     .as_ref()
                     .map(|i| i.entries.len())
                     .unwrap_or(0)
@@ -140,46 +141,44 @@ impl Shell {
         // an inline annotation edit (the edit chip is already
         // visible above the input), a scoped result list, or
         // bundle-wide search.
-        let placeholder = if let Some(edit) = self.annotation_edit.as_ref() {
+        let placeholder = if let Some(edit) = self.editing.annotation.as_ref() {
             match edit.facet {
                 crate::AnnotationFacet::Rename => "Type a new name, Enter to save…",
                 crate::AnnotationFacet::Comment => "Type a comment, Enter to save…",
             }
-        } else if self.palette_scope.is_some() {
+        } else if self.palette.scope.is_some() {
             "filter results…"
         } else {
             "search symbols, classes, strings…"
         };
 
-        let input_row = div()
-            .h(px(40.))
-            .flex_shrink_0()
-            .flex()
-            .flex_row()
-            .items_center()
-            .px_3()
-            .gap_3()
-            .border_b_1()
-            .border_color(border)
-            .child(
-                div()
-                    .text_color(dim)
-                    .text_base()
-                    .child(if self.annotation_edit.is_some() {
+        let input_row =
+            div()
+                .h(px(40.))
+                .flex_shrink_0()
+                .flex()
+                .flex_row()
+                .items_center()
+                .px_3()
+                .gap_3()
+                .border_b_1()
+                .border_color(border)
+                .child(div().text_color(dim).text_base().child(
+                    if self.editing.annotation.is_some() {
                         "✎"
                     } else {
                         "⌕"
-                    }),
-            )
-            .child(
-                div().flex_1().text_base().child(self.palette_query.render(
-                    fg,
-                    dim,
-                    placeholder,
-                    "Courier New",
-                )),
-            )
-            .child(div().text_color(dim).text_xs().child(status));
+                    },
+                ))
+                .child(
+                    div().flex_1().text_base().child(self.palette.query.render(
+                        fg,
+                        dim,
+                        placeholder,
+                        "Courier New",
+                    )),
+                )
+                .child(div().text_color(dim).text_xs().child(status));
 
         let results_arc_for_list = results_arc.clone();
         let list_el = list(scroll, move |index, _w, _cx| {
@@ -207,7 +206,7 @@ impl Shell {
                 .on_mouse_down(gpui::MouseButton::Left, move |_ev, _w, cx: &mut App| {
                     if let Some(entity) = weak.upgrade() {
                         cx.update_entity(&entity, |shell, cx| {
-                            shell.palette_selected = index;
+                            shell.palette.selected = index;
                             shell.palette_activate(cx);
                         });
                     }
@@ -294,7 +293,7 @@ impl Shell {
                 // Mode tab strip — first row of the card. Hidden
                 // when an annotation edit is active because the
                 // edit chip occupies that visual slot.
-                if self.annotation_edit.is_none() {
+                if self.editing.annotation.is_none() {
                     card = card.child(self.render_palette_mode_tabs(border, fg, dim, accent, cx));
                 }
                 if let Some(chip) = edit_chip {
@@ -302,10 +301,10 @@ impl Shell {
                 } else if let Some(chip) = scope_chip {
                     card = card.child(chip);
                 }
-                match self.palette_mode {
+                match self.palette.mode {
                     crate::PaletteMode::Text => {
                         card = card.child(input_row);
-                        if self.annotation_edit.is_none() {
+                        if self.editing.annotation.is_none() {
                             card = card.child(list_el);
                         }
                     }
@@ -314,9 +313,9 @@ impl Shell {
                             card.child(self.render_palette_bin_grammar_tabs(border, fg, dim, cx));
                         card =
                             card.child(self.render_palette_bin_input(border, fg, dim, accent, cx));
-                        if self.palette_bin_grammar == crate::BinaryGrammar::Asm
-                            && self.palette_bin_results.is_none()
-                            && !self.palette_asm_candidates.is_empty()
+                        if self.palette.bin_grammar == crate::BinaryGrammar::Asm
+                            && self.palette.bin_results.is_none()
+                            && !self.palette.asm_candidates.is_empty()
                         {
                             card = card.child(
                                 self.render_palette_asm_dropdown(border, fg, dim, accent, cx),
@@ -340,7 +339,7 @@ impl Shell {
         accent: gpui::Rgba,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
-        let mode = self.palette_mode;
+        let mode = self.palette.mode;
         let tab = |label: &'static str,
                    shortcut: &'static str,
                    is_active: bool,
@@ -409,7 +408,7 @@ impl Shell {
         accent: gpui::Rgba,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
-        let placeholder = match self.palette_bin_grammar {
+        let placeholder = match self.palette.bin_grammar {
             crate::BinaryGrammar::Bytes => "Byte pattern: c0 03 5f d6, e? ?? ff *(0..16) c0",
             crate::BinaryGrammar::Asm => "AArch64 asm: mov w0, #1 ; ret",
         };
@@ -417,7 +416,7 @@ impl Shell {
         let code_only_box = crate::checkbox::checkbox(
             "palette-bin-code-only",
             "Code only",
-            self.palette_bin_code_only,
+            self.palette.bin_code_only,
             fg,
             dim,
             accent,
@@ -445,12 +444,13 @@ impl Shell {
                     .flex_1()
                     .text_base()
                     .child(
-                        self.palette_bin_query
+                        self.palette
+                            .bin_query
                             .render(fg, dim, placeholder, "Courier New"),
                     ),
             )
             .child(code_only_box);
-        if let Some(err) = self.palette_bin_error.as_ref() {
+        if let Some(err) = self.palette.bin_error.as_ref() {
             row = row.child(
                 div()
                     .text_xs()
@@ -470,7 +470,7 @@ impl Shell {
         dim: gpui::Rgba,
         cx: &mut Context<Self>,
     ) -> gpui::Div {
-        let grammar = self.palette_bin_grammar;
+        let grammar = self.palette.bin_grammar;
         let tab = |label: &'static str,
                    shortcut: Option<&'static str>,
                    is_active: bool,
@@ -536,9 +536,10 @@ impl Shell {
         accent: gpui::Rgba,
         _cx: &mut Context<Self>,
     ) -> gpui::Div {
-        let selected = self.palette_asm_selected;
+        let selected = self.palette.asm_selected;
         let rows = self
-            .palette_asm_candidates
+            .palette
+            .asm_candidates
             .iter()
             .enumerate()
             .map(|(i, cand)| {
@@ -585,8 +586,8 @@ impl Shell {
         let _ = border;
         let _ = fg;
         let weak = cx.entity().downgrade();
-        let selected = self.palette_selected;
-        match self.palette_bin_results.as_ref() {
+        let selected = self.palette.selected;
+        match self.palette.bin_results.as_ref() {
             None => div()
                 .flex_1()
                 .p_3()
@@ -606,7 +607,7 @@ impl Shell {
                 ))),
             Some(result) => {
                 let matches: Arc<Vec<glass_api::BinMatch>> = Arc::new(result.matches.clone());
-                let state = self.palette_bin_list_state.clone();
+                let state = self.palette.bin_list_state.clone();
                 let header =
                     SharedString::from(format!("{} of {} matches", result.shown, result.total));
                 let row_renderer = {
@@ -664,7 +665,7 @@ impl Shell {
                             .on_mouse_down(gpui::MouseButton::Left, move |_ev, _w, cx: &mut App| {
                                 if let Some(entity) = weak.upgrade() {
                                     cx.update_entity(&entity, |shell, cx| {
-                                        shell.palette_selected = index;
+                                        shell.palette.selected = index;
                                         shell.palette_bin_activate(cx);
                                     });
                                 }

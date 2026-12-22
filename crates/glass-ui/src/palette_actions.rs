@@ -29,11 +29,11 @@ use crate::Shell;
 
 impl Shell {
     pub(crate) fn toggle_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.palette_open {
-            self.palette_open = false;
+        if self.palette.open {
+            self.palette.open = false;
         } else {
-            self.palette_open = true;
-            self.palette_focused = true;
+            self.palette.open = true;
+            self.palette.focused = true;
             self.refresh_palette_list();
             self.spawn_search_index_build_if_needed(cx);
             // Default (or refresh) the binary-search artifact to
@@ -42,7 +42,7 @@ impl Shell {
             // (including DEX artifacts that have no native bytes
             // to scan); using a DEX id here would give zero hits
             // and look like a broken search.
-            let valid = match (&self.palette_bin_artifact, self.bundle()) {
+            let valid = match (&self.palette.bin_artifact, self.bundle()) {
                 (Some(aid), Some(b)) => {
                     b.text_sections.keys().any(|(x, _)| x == aid)
                         || b.data_sections.keys().any(|(x, _)| x == aid)
@@ -50,7 +50,7 @@ impl Shell {
                 _ => false,
             };
             if !valid {
-                self.palette_bin_artifact = self.bundle().and_then(|b| {
+                self.palette.bin_artifact = self.bundle().and_then(|b| {
                     b.text_sections
                         .keys()
                         .next()
@@ -68,9 +68,9 @@ impl Shell {
     /// Switch palette to text mode (⌘1). State for the other
     /// mode is preserved so toggling back doesn't lose it.
     pub(crate) fn palette_set_mode_text(&mut self, cx: &mut Context<Self>) {
-        if self.palette_mode != crate::PaletteMode::Text {
-            self.palette_mode = crate::PaletteMode::Text;
-            self.palette_selected = 0;
+        if self.palette.mode != crate::PaletteMode::Text {
+            self.palette.mode = crate::PaletteMode::Text;
+            self.palette.selected = 0;
             self.refresh_palette_list();
             cx.notify();
         }
@@ -78,9 +78,9 @@ impl Shell {
 
     /// Switch palette to binary mode (⌘2).
     pub(crate) fn palette_set_mode_binary(&mut self, cx: &mut Context<Self>) {
-        if self.palette_mode != crate::PaletteMode::Binary {
-            self.palette_mode = crate::PaletteMode::Binary;
-            self.palette_selected = 0;
+        if self.palette.mode != crate::PaletteMode::Binary {
+            self.palette.mode = crate::PaletteMode::Binary;
+            self.palette.selected = 0;
             cx.notify();
         }
     }
@@ -90,8 +90,8 @@ impl Shell {
     /// table updates immediately without the user re-pressing
     /// Enter.
     pub(crate) fn palette_toggle_bin_code_only(&mut self, cx: &mut Context<Self>) {
-        self.palette_bin_code_only = !self.palette_bin_code_only;
-        if self.palette_bin_results.is_some() && !self.palette_bin_query.text().is_empty() {
+        self.palette.bin_code_only = !self.palette.bin_code_only;
+        if self.palette.bin_results.is_some() && !self.palette.bin_query.text().is_empty() {
             self.run_palette_bin_search(cx);
         }
         cx.notify();
@@ -99,13 +99,13 @@ impl Shell {
 
     /// Toggle the binary-mode sub-grammar between Bytes and Asm.
     pub(crate) fn palette_toggle_bin_grammar(&mut self, cx: &mut Context<Self>) {
-        self.palette_bin_grammar = match self.palette_bin_grammar {
+        self.palette.bin_grammar = match self.palette.bin_grammar {
             crate::BinaryGrammar::Bytes => crate::BinaryGrammar::Asm,
             crate::BinaryGrammar::Asm => crate::BinaryGrammar::Bytes,
         };
-        self.palette_bin_results = None;
-        self.palette_bin_match_sources.clear();
-        self.palette_bin_error = None;
+        self.palette.bin_results = None;
+        self.palette.bin_match_sources.clear();
+        self.palette.bin_error = None;
         self.refresh_palette_asm_candidates();
         cx.notify();
     }
@@ -115,11 +115,11 @@ impl Shell {
         grammar: crate::BinaryGrammar,
         cx: &mut Context<Self>,
     ) {
-        if self.palette_bin_grammar != grammar {
-            self.palette_bin_grammar = grammar;
-            self.palette_bin_results = None;
-            self.palette_bin_match_sources.clear();
-            self.palette_bin_error = None;
+        if self.palette.bin_grammar != grammar {
+            self.palette.bin_grammar = grammar;
+            self.palette.bin_results = None;
+            self.palette.bin_match_sources.clear();
+            self.palette.bin_error = None;
             self.refresh_palette_asm_candidates();
             cx.notify();
         }
@@ -129,34 +129,37 @@ impl Shell {
     /// just walks the variants index. Active instruction = text
     /// after the last `;` in the input.
     pub(crate) fn refresh_palette_asm_candidates(&mut self) {
-        if self.palette_bin_grammar != crate::BinaryGrammar::Asm {
-            self.palette_asm_candidates.clear();
-            self.palette_asm_selected = 0;
+        if self.palette.bin_grammar != crate::BinaryGrammar::Asm {
+            self.palette.asm_candidates.clear();
+            self.palette.asm_selected = 0;
             return;
         }
         let active = self
-            .palette_bin_query
+            .palette
+            .bin_query
             .text()
             .rsplit(';')
             .next()
             .unwrap_or("")
             .trim_start();
-        self.palette_asm_candidates = glass_api::match_insn_variants(active, 12);
-        self.palette_asm_selected = self
-            .palette_asm_selected
-            .min(self.palette_asm_candidates.len().saturating_sub(1));
+        self.palette.asm_candidates = glass_api::match_insn_variants(active, 12);
+        self.palette.asm_selected = self
+            .palette
+            .asm_selected
+            .min(self.palette.asm_candidates.len().saturating_sub(1));
     }
 
     /// Tab inside asm mode: commit the highlighted variant's
     /// template into the current instruction, replacing whatever
     /// the user has half-typed.
     pub(crate) fn palette_asm_commit_template(&mut self, cx: &mut Context<Self>) {
-        if self.palette_bin_grammar != crate::BinaryGrammar::Asm {
+        if self.palette.bin_grammar != crate::BinaryGrammar::Asm {
             return;
         }
         let Some(cand) = self
-            .palette_asm_candidates
-            .get(self.palette_asm_selected)
+            .palette
+            .asm_candidates
+            .get(self.palette.asm_selected)
             .cloned()
         else {
             return;
@@ -164,42 +167,42 @@ impl Shell {
         // Split off the current instruction (everything after the
         // last `;`); replace it with the variant's template.
         let mut prefix = String::new();
-        let current = self.palette_bin_query.text();
+        let current = self.palette.bin_query.text();
         if let Some(idx) = current.rfind(';') {
             prefix.push_str(&current[..=idx]);
             prefix.push(' ');
         }
         prefix.push_str(&cand.variant.template);
-        self.palette_bin_query.set_text(prefix);
-        self.palette_bin_results = None;
-        self.palette_bin_match_sources.clear();
-        self.palette_bin_error = None;
+        self.palette.bin_query.set_text(prefix);
+        self.palette.bin_results = None;
+        self.palette.bin_match_sources.clear();
+        self.palette.bin_error = None;
         self.refresh_palette_asm_candidates();
         cx.notify();
     }
 
     /// Up/Down within the asm dropdown.
     pub(crate) fn palette_asm_move(&mut self, delta: i32, cx: &mut Context<Self>) {
-        if self.palette_asm_candidates.is_empty() {
+        if self.palette.asm_candidates.is_empty() {
             return;
         }
-        let max = self.palette_asm_candidates.len() - 1;
-        let next = (self.palette_asm_selected as i32 + delta).clamp(0, max as i32) as usize;
-        if next != self.palette_asm_selected {
-            self.palette_asm_selected = next;
+        let max = self.palette.asm_candidates.len() - 1;
+        let next = (self.palette.asm_selected as i32 + delta).clamp(0, max as i32) as usize;
+        if next != self.palette.asm_selected {
+            self.palette.asm_selected = next;
             cx.notify();
         }
     }
 
     pub(crate) fn close_palette(&mut self, cx: &mut Context<Self>) {
-        if self.palette_open {
-            self.palette_open = false;
+        if self.palette.open {
+            self.palette.open = false;
             // Reset scope on close so the next cmd-F opens a clean
             // bundle-wide search.
-            self.palette_scope = None;
+            self.palette.scope = None;
             // Closing the palette also bails any in-progress
             // annotation edit — the editor lives inside it.
-            self.annotation_edit = None;
+            self.editing.annotation = None;
             cx.notify();
         }
     }
@@ -214,11 +217,11 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let was_pending = scope.progress.is_some();
-        self.palette_scope = Some(scope);
-        self.palette_open = true;
-        self.palette_focused = true;
-        self.palette_query.clear();
-        self.palette_selected = 0;
+        self.palette.scope = Some(scope);
+        self.palette.open = true;
+        self.palette.focused = true;
+        self.palette.query.clear();
+        self.palette.selected = 0;
         self.refresh_palette_list();
         cx.notify();
         if was_pending {
@@ -252,10 +255,10 @@ impl Shell {
     /// should stop.
     pub(crate) fn refresh_xref_scope_if_pending(&mut self, cx: &mut Context<Self>) -> bool {
         use crate::xref::{PaletteScopeSource, XrefIndexState};
-        if !self.palette_open {
+        if !self.palette.open {
             return true;
         }
-        let Some(scope) = self.palette_scope.as_ref() else {
+        let Some(scope) = self.palette.scope.as_ref() else {
             return true;
         };
         if scope.progress.is_none() {
@@ -311,7 +314,7 @@ impl Shell {
             }
         };
         if let Some(entries) = new_entries {
-            if let Some(scope) = self.palette_scope.as_mut() {
+            if let Some(scope) = self.palette.scope.as_mut() {
                 scope.entries = Arc::new(entries);
                 scope.progress = None;
             }
@@ -320,7 +323,7 @@ impl Shell {
             return true;
         }
         if failed {
-            if let Some(scope) = self.palette_scope.as_mut() {
+            if let Some(scope) = self.palette.scope.as_mut() {
                 scope.progress = None;
             }
             cx.notify();
@@ -333,10 +336,10 @@ impl Shell {
     /// the first effect of Esc when scoped — Esc on a non-scoped
     /// palette closes it.
     pub(crate) fn clear_palette_scope(&mut self, cx: &mut Context<Self>) {
-        if self.palette_scope.is_some() {
-            self.palette_scope = None;
-            self.palette_query.clear();
-            self.palette_selected = 0;
+        if self.palette.scope.is_some() {
+            self.palette.scope = None;
+            self.palette.query.clear();
+            self.palette.selected = 0;
             self.refresh_palette_list();
             cx.notify();
         }
@@ -359,24 +362,26 @@ impl Shell {
         // set while typing); the differentiating logic happens
         // at commit time.
         let target_is_text =
-            self.palette_mode == crate::PaletteMode::Text || self.annotation_edit.is_some();
+            self.palette.mode == crate::PaletteMode::Text || self.editing.annotation.is_some();
         let app: &mut gpui::App = &mut *cx;
         let handled = if target_is_text {
-            self.palette_query
+            self.palette
+                .query
                 .handle_key(&k.key, shift, cmd, alt, key_char, app)
         } else {
-            self.palette_bin_query
+            self.palette
+                .bin_query
                 .handle_key(&k.key, shift, cmd, alt, key_char, app)
         };
         // Side-effects on real text mutations.
         if target_is_text {
-            self.palette_selected = 0;
+            self.palette.selected = 0;
             self.refresh_palette_list();
         } else {
-            self.palette_bin_results = None;
-            self.palette_bin_match_sources.clear();
-            self.palette_bin_error = None;
-            self.palette_selected = 0;
+            self.palette.bin_results = None;
+            self.palette.bin_match_sources.clear();
+            self.palette.bin_error = None;
+            self.palette.selected = 0;
             self.refresh_palette_asm_candidates();
         }
         cx.notify();
@@ -386,18 +391,19 @@ impl Shell {
     pub(crate) fn palette_move(&mut self, delta: i32, cx: &mut Context<Self>) {
         // In Binary+Asm mode with no results table yet, Up/Down
         // navigates the autocomplete dropdown instead.
-        if self.palette_mode == crate::PaletteMode::Binary
-            && self.palette_bin_grammar == crate::BinaryGrammar::Asm
-            && self.palette_bin_results.is_none()
-            && !self.palette_asm_candidates.is_empty()
+        if self.palette.mode == crate::PaletteMode::Binary
+            && self.palette.bin_grammar == crate::BinaryGrammar::Asm
+            && self.palette.bin_results.is_none()
+            && !self.palette.asm_candidates.is_empty()
         {
             self.palette_asm_move(delta, cx);
             return;
         }
-        let len = match self.palette_mode {
-            crate::PaletteMode::Text => self.palette_list_len,
+        let len = match self.palette.mode {
+            crate::PaletteMode::Text => self.palette.list_len,
             crate::PaletteMode::Binary => self
-                .palette_bin_results
+                .palette
+                .bin_results
                 .as_ref()
                 .map(|r| r.matches.len())
                 .unwrap_or(0),
@@ -406,15 +412,15 @@ impl Shell {
             return;
         }
         let max = len.saturating_sub(1);
-        let next = (self.palette_selected as i32 + delta).clamp(0, max as i32) as usize;
-        if next != self.palette_selected {
-            self.palette_selected = next;
-            match self.palette_mode {
+        let next = (self.palette.selected as i32 + delta).clamp(0, max as i32) as usize;
+        if next != self.palette.selected {
+            self.palette.selected = next;
+            match self.palette.mode {
                 crate::PaletteMode::Text => {
-                    self.palette_list_state.scroll_to_reveal_item(next);
+                    self.palette.list_state.scroll_to_reveal_item(next);
                 }
                 crate::PaletteMode::Binary => {
-                    self.palette_bin_list_state.scroll_to_reveal_item(next);
+                    self.palette.bin_list_state.scroll_to_reveal_item(next);
                 }
             }
             cx.notify();
@@ -429,8 +435,8 @@ impl Shell {
     pub(crate) fn run_palette_bin_search(&mut self, cx: &mut Context<Self>) {
         use glass_arch_arm::SymbolMap;
         let _ = SymbolMap::default; // touch import for future use
-        self.palette_bin_error = None;
-        let pattern = self.palette_bin_query.text().to_string();
+        self.palette.bin_error = None;
+        let pattern = self.palette.bin_query.text().to_string();
         // Build per-architecture atom sets. Bytes-grammar
         // patterns are byte-literal so they apply to every
         // architecture uniformly. Asm-grammar patterns may parse
@@ -438,11 +444,11 @@ impl Shell {
         // and only scan the artifacts that match.
         use mcforge::container::Architecture;
         let atoms_per_arch: Vec<(Option<Architecture>, Vec<glass_api::Atom>)> =
-            match self.palette_bin_grammar {
+            match self.palette.bin_grammar {
                 crate::BinaryGrammar::Bytes => match glass_api::parse_pattern(&pattern) {
                     Ok(a) => vec![(None, a)],
                     Err(e) => {
-                        self.palette_bin_error = Some(format!("{e:#}"));
+                        self.palette.bin_error = Some(format!("{e:#}"));
                         cx.notify();
                         return;
                     }
@@ -454,7 +460,7 @@ impl Shell {
                             .map(|(a, atoms)| (Some(a), atoms))
                             .collect(),
                         Err(e) => {
-                            self.palette_bin_error = Some(format!("{e:#}"));
+                            self.palette.bin_error = Some(format!("{e:#}"));
                             cx.notify();
                             return;
                         }
@@ -478,7 +484,7 @@ impl Shell {
             .map(|(_, a)| a.as_slice())
             .unwrap_or(&[]);
         let Some(bundle) = self.bundle().cloned() else {
-            self.palette_bin_error = Some("no bundle loaded".to_string());
+            self.palette.bin_error = Some("no bundle loaded".to_string());
             cx.notify();
             return;
         };
@@ -562,7 +568,7 @@ impl Shell {
         // Skipped entirely when `Code only` is checked — the
         // common case where the user is hunting an instruction
         // shape and doesn't want stray ADRP-looking data hits.
-        let scan_data = !self.palette_bin_code_only;
+        let scan_data = !self.palette.bin_code_only;
         for ((aid, name), data) in bundle.data_sections.iter().filter(|_| scan_data) {
             if data.base == 0 || data.bytes.is_empty() {
                 continue;
@@ -612,16 +618,16 @@ impl Shell {
             order.into_iter().map(|i| sources[i].clone()).collect();
         // Stash for the activate path before falling through to
         // the existing post-scan plumbing.
-        self.palette_bin_match_sources = sources;
+        self.palette.bin_match_sources = sources;
         let total = matches.len();
         if scanned_sections == 0 {
-            self.palette_bin_error = Some(format!(
+            self.palette.bin_error = Some(format!(
                 "no native sections to scan (bundle has {} text + {} data sections)",
                 bundle.text_sections.len(),
                 bundle.data_sections.len(),
             ));
         } else if total == 0 {
-            self.palette_bin_error = Some(format!(
+            self.palette.bin_error = Some(format!(
                 "no matches across {scanned_sections} sections ({total_bytes_scanned} bytes scanned)"
             ));
         }
@@ -634,9 +640,9 @@ impl Shell {
             shown: total,
             matches,
         };
-        self.palette_bin_list_state = ListState::new(total, ListAlignment::Top, px(2000.));
-        self.palette_bin_results = Some(std::sync::Arc::new(result));
-        self.palette_selected = 0;
+        self.palette.bin_list_state = ListState::new(total, ListAlignment::Top, px(2000.));
+        self.palette.bin_results = Some(std::sync::Arc::new(result));
+        self.palette.selected = 0;
         cx.notify();
     }
 
@@ -645,10 +651,10 @@ impl Shell {
     /// open the listing, data-section addresses open the hex
     /// view.
     pub(crate) fn palette_bin_activate(&mut self, cx: &mut Context<Self>) {
-        let Some(results) = self.palette_bin_results.clone() else {
+        let Some(results) = self.palette.bin_results.clone() else {
             return;
         };
-        let Some(m) = results.matches.get(self.palette_selected) else {
+        let Some(m) = results.matches.get(self.palette.selected) else {
             return;
         };
         let Some(bundle) = self.bundle().cloned() else {
@@ -661,8 +667,9 @@ impl Shell {
         // armeabi-v7a lib would try to open against the
         // arm64-v8a lib's tab key.
         let Some((artifact, section)) = self
-            .palette_bin_match_sources
-            .get(self.palette_selected)
+            .palette
+            .bin_match_sources
+            .get(self.palette.selected)
             .cloned()
         else {
             return;
@@ -670,7 +677,7 @@ impl Shell {
         let Ok(addr) = u64::from_str_radix(m.address.trim_start_matches("0x"), 16) else {
             return;
         };
-        self.palette_open = false;
+        self.palette.open = false;
         // Text vs data dispatch: ask the bundle which view it is.
         if bundle.text_section_for_addr(&artifact, addr).is_some() {
             self.open_listing_in_new_tab(artifact, section, addr, cx);
@@ -685,10 +692,10 @@ impl Shell {
     /// palette's display cap.
     pub(crate) fn palette_visible_entries(&self) -> Vec<SearchEntry> {
         const CAP: usize = 50;
-        if let Some(scope) = self.palette_scope.as_ref() {
+        if let Some(scope) = self.palette.scope.as_ref() {
             // Scoped: fixed entry set + fuzzy refinement via the
             // same matching tiers the bundle search uses.
-            let q = self.palette_query.text().to_lowercase();
+            let q = self.palette.query.text().to_lowercase();
             let mut scored: Vec<(u8, usize, &SearchEntry)> = Vec::new();
             for e in scope.entries.iter() {
                 let hay = e.display.to_lowercase();
@@ -709,8 +716,8 @@ impl Shell {
                 .take(CAP)
                 .map(|(_, _, e)| e.clone())
                 .collect()
-        } else if let Some(idx) = self.search_index.as_ref() {
-            idx.filter(self.palette_query.text(), CAP)
+        } else if let Some(idx) = self.palette.search_index.as_ref() {
+            idx.filter(self.palette.query.text(), CAP)
                 .into_iter()
                 .cloned()
                 .collect()
@@ -722,7 +729,7 @@ impl Shell {
     pub(crate) fn palette_activate(&mut self, cx: &mut Context<Self>) {
         // Annotation edit hijacks Enter: commit the typed value as
         // the new rename / comment.
-        if self.annotation_edit.is_some() {
+        if self.editing.annotation.is_some() {
             self.commit_annotation_edit(cx);
             return;
         }
@@ -731,8 +738,8 @@ impl Shell {
         // calls palette_bin_activate directly on result clicks,
         // so this branch only handles the input-row case (no
         // results yet) by running the search.
-        if self.palette_mode == crate::PaletteMode::Binary {
-            if self.palette_bin_results.is_some() {
+        if self.palette.mode == crate::PaletteMode::Binary {
+            if self.palette.bin_results.is_some() {
                 self.palette_bin_activate(cx);
             } else {
                 self.run_palette_bin_search(cx);
@@ -740,12 +747,12 @@ impl Shell {
             return;
         }
         let results = self.palette_visible_entries();
-        let Some(entry) = results.get(self.palette_selected).cloned() else {
+        let Some(entry) = results.get(self.palette.selected).cloned() else {
             return;
         };
         let jump = entry.jump.clone();
-        self.palette_open = false;
-        self.palette_scope = None;
+        self.palette.open = false;
+        self.palette.scope = None;
         match jump {
             SearchJump::Listing {
                 artifact,
@@ -804,33 +811,33 @@ impl Shell {
     /// account.
     pub(crate) fn refresh_palette_list(&mut self) {
         let len = self.palette_visible_entries().len();
-        if len != self.palette_list_len {
-            self.palette_list_state = ListState::new(len, ListAlignment::Top, px(800.));
-            self.palette_list_len = len;
+        if len != self.palette.list_len {
+            self.palette.list_state = ListState::new(len, ListAlignment::Top, px(800.));
+            self.palette.list_len = len;
         }
-        if self.palette_selected >= len {
-            self.palette_selected = 0;
+        if self.palette.selected >= len {
+            self.palette.selected = 0;
         }
     }
 
     /// Kick off the background index build on first palette open.
     /// Idempotent — does nothing if already built or in progress.
     pub(crate) fn spawn_search_index_build_if_needed(&mut self, cx: &mut Context<Self>) {
-        if self.search_index.is_some() || self.search_indexing {
+        if self.palette.search_index.is_some() || self.palette.search_indexing {
             return;
         }
         let Some(bundle) = self.bundle().cloned() else {
             return;
         };
-        self.search_indexing = true;
+        self.palette.search_indexing = true;
         let task = cx
             .background_executor()
             .spawn(async move { crate::search::build_search_index(&bundle) });
         cx.spawn(async move |this, cx| {
             let idx = task.await;
             let _ = this.update(cx, |shell, cx| {
-                shell.search_index = Some(Arc::new(idx));
-                shell.search_indexing = false;
+                shell.palette.search_index = Some(Arc::new(idx));
+                shell.palette.search_indexing = false;
                 shell.refresh_palette_list();
                 cx.notify();
             });

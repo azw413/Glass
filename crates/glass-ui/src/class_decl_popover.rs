@@ -400,7 +400,7 @@ fn modifiers_row(
     let entity_for_vis = entity.clone();
     let on_visibility = move |vis: Visibility, cx: &mut App| {
         cx.update_entity(&entity_for_vis, |shell, cx: &mut Context<Shell>| {
-            if let Some(state) = shell.class_decl_edit.as_mut() {
+            if let Some(state) = shell.editing.class_decl.as_mut() {
                 state.modifiers = set_visibility(&state.modifiers, vis);
                 cx.notify();
             }
@@ -409,7 +409,7 @@ fn modifiers_row(
     let entity_for_toggle = entity;
     let on_toggle = move |m: Modifier, cx: &mut App| {
         cx.update_entity(&entity_for_toggle, |shell, cx: &mut Context<Shell>| {
-            if let Some(state) = shell.class_decl_edit.as_mut() {
+            if let Some(state) = shell.editing.class_decl.as_mut() {
                 state.modifiers = toggle_modifier(&state.modifiers, m.clone());
                 cx.notify();
             }
@@ -469,7 +469,7 @@ fn interfaces_section(
                     .on_mouse_down(
                         gpui::MouseButton::Left,
                         cx.listener(|shell, _ev, _w, cx| {
-                            if let Some(state) = shell.class_decl_edit.as_mut() {
+                            if let Some(state) = shell.editing.class_decl.as_mut() {
                                 state.interfaces.push(TextInput::new());
                                 cx.notify();
                             }
@@ -511,7 +511,7 @@ fn interface_row(
     let entity = cx.entity();
     let on_pos_click = move |byte: usize, shift: bool, cx: &mut gpui::App| {
         cx.update_entity(&entity, |shell, cx: &mut Context<Shell>| {
-            if let Some(state) = shell.class_decl_edit.as_mut() {
+            if let Some(state) = shell.editing.class_decl.as_mut() {
                 state.focus = ClassDeclFocus::Interface(index);
                 if let Some(input) = state.focused_input_mut() {
                     input.set_cursor_pos(byte, shift);
@@ -554,7 +554,7 @@ fn interface_row(
                 .on_mouse_down(
                     gpui::MouseButton::Left,
                     cx.listener(move |shell, _ev, _w, cx| {
-                        if let Some(state) = shell.class_decl_edit.as_mut() {
+                        if let Some(state) = shell.editing.class_decl.as_mut() {
                             if index < state.interfaces.len() {
                                 state.interfaces.remove(index);
                                 // Re-anchor focus if the removed
@@ -759,7 +759,7 @@ fn labelled_input(
     let on_click_target = focus_target;
     let on_pos_click = move |byte: usize, shift: bool, cx: &mut gpui::App| {
         cx.update_entity(&entity, |shell, cx: &mut Context<Shell>| {
-            if let Some(state) = shell.class_decl_edit.as_mut() {
+            if let Some(state) = shell.editing.class_decl.as_mut() {
                 state.focus = on_click_target;
                 if let Some(input) = state.focused_input_mut() {
                     input.set_cursor_pos(byte, shift);
@@ -864,7 +864,7 @@ fn footer_row(
 /// the focused input. Used by the action handlers that intercept
 /// `left` / `right` / etc. before they reach `on_key_down`.
 pub fn handle_named_key(shell: &mut Shell, key: &str, cx: &mut Context<Shell>) {
-    if let Some(state) = shell.class_decl_edit.as_mut() {
+    if let Some(state) = shell.editing.class_decl.as_mut() {
         if let Some(input) = state.focused_input_mut() {
             input.handle_key(key, false, false, false, None, cx);
             cx.notify();
@@ -887,13 +887,13 @@ pub fn handle_key(shell: &mut Shell, ks: &gpui::Keystroke, cx: &mut Context<Shel
         return;
     }
     if key == "tab" {
-        if let Some(state) = shell.class_decl_edit.as_mut() {
+        if let Some(state) = shell.editing.class_decl.as_mut() {
             state.cycle_focus(ks.modifiers.shift);
             cx.notify();
         }
         return;
     }
-    if let Some(state) = shell.class_decl_edit.as_mut() {
+    if let Some(state) = shell.editing.class_decl.as_mut() {
         if let Some(input) = state.focused_input_mut() {
             let mutated = input.handle_key(
                 key,

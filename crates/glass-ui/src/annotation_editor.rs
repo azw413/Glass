@@ -44,17 +44,17 @@ impl Shell {
             crate::AnnotationFacet::Rename => format!("Rename {key_label}"),
             crate::AnnotationFacet::Comment => format!("Comment on {key_label}"),
         };
-        self.annotation_edit = Some(crate::AnnotationEdit {
+        self.editing.annotation = Some(crate::AnnotationEdit {
             artifact,
             key,
             facet,
             chip_label: SharedString::from(chip),
         });
-        self.palette_open = true;
-        self.palette_query.set_text(current);
-        self.palette_selected = 0;
-        self.palette_list_len = 0;
-        self.palette_focused = true;
+        self.palette.open = true;
+        self.palette.query.set_text(current);
+        self.palette.selected = 0;
+        self.palette.list_len = 0;
+        self.palette.focused = true;
         cx.notify();
     }
 
@@ -62,13 +62,13 @@ impl Shell {
     /// while `annotation_edit` is set). Writes through glass-api,
     /// refreshes the in-memory index, opens the pane on success.
     pub(crate) fn commit_annotation_edit(&mut self, cx: &mut Context<Self>) {
-        let Some(edit) = self.annotation_edit.take() else {
+        let Some(edit) = self.editing.annotation.take() else {
             return;
         };
-        let value = self.palette_query.text().to_string();
-        self.palette_query.clear();
-        self.palette_open = false;
-        self.palette_focused = false;
+        let value = self.palette.query.text().to_string();
+        self.palette.query.clear();
+        self.palette.open = false;
+        self.palette.focused = false;
         let result = match edit.facet {
             crate::AnnotationFacet::Rename => {
                 self.write_annotation(edit.artifact.clone(), edit.key.clone(), |a| {
@@ -97,11 +97,11 @@ impl Shell {
 
     /// Bail out of an in-progress edit without writing.
     pub(crate) fn cancel_annotation_edit(&mut self, cx: &mut Context<Self>) {
-        if self.annotation_edit.is_some() {
-            self.annotation_edit = None;
-            self.palette_open = false;
-            self.palette_focused = false;
-            self.palette_query.clear();
+        if self.editing.annotation.is_some() {
+            self.editing.annotation = None;
+            self.palette.open = false;
+            self.palette.focused = false;
+            self.palette.query.clear();
             cx.notify();
         }
     }
@@ -123,7 +123,7 @@ impl Shell {
                 x: gpui::px(200.),
                 y: gpui::px(200.),
             });
-        self.colour_picker = Some(crate::ColourPickerState {
+        self.editing.colour_picker = Some(crate::ColourPickerState {
             artifact,
             key,
             position,
@@ -133,8 +133,8 @@ impl Shell {
     }
 
     pub(crate) fn close_colour_picker(&mut self, cx: &mut Context<Self>) {
-        if self.colour_picker.is_some() {
-            self.colour_picker = None;
+        if self.editing.colour_picker.is_some() {
+            self.editing.colour_picker = None;
             cx.notify();
         }
     }
@@ -142,7 +142,7 @@ impl Shell {
     /// Activator for a swatch click in the colour picker. `rgba ==
     /// None` means "clear the colour facet".
     pub(crate) fn pick_colour(&mut self, rgba: Option<u32>, cx: &mut Context<Self>) {
-        let Some(picker) = self.colour_picker.take() else {
+        let Some(picker) = self.editing.colour_picker.take() else {
             return;
         };
         let result = self.write_annotation(picker.artifact, picker.key, |a| {

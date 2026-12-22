@@ -355,7 +355,7 @@ fn modifiers_row(
     let entity_for_vis = entity.clone();
     let on_visibility = move |vis: Visibility, cx: &mut App| {
         cx.update_entity(&entity_for_vis, |shell, cx: &mut Context<Shell>| {
-            if let Some(state) = shell.field_edit.as_mut() {
+            if let Some(state) = shell.editing.field.as_mut() {
                 state.modifiers = set_visibility(&state.modifiers, vis);
                 cx.notify();
             }
@@ -364,7 +364,7 @@ fn modifiers_row(
     let entity_for_toggle = entity;
     let on_toggle = move |m: Modifier, cx: &mut App| {
         cx.update_entity(&entity_for_toggle, |shell, cx: &mut Context<Shell>| {
-            if let Some(state) = shell.field_edit.as_mut() {
+            if let Some(state) = shell.editing.field.as_mut() {
                 state.modifiers = toggle_modifier(&state.modifiers, m.clone());
                 cx.notify();
             }
@@ -409,7 +409,7 @@ fn labelled_input(
     let on_click_target = focus_target;
     let on_pos_click = move |byte: usize, shift: bool, cx: &mut gpui::App| {
         cx.update_entity(&entity, |shell, cx: &mut Context<Shell>| {
-            if let Some(state) = shell.field_edit.as_mut() {
+            if let Some(state) = shell.editing.field.as_mut() {
                 state.focus = on_click_target;
                 if let Some(input) = state.focused_input_mut() {
                     input.set_cursor_pos(byte, shift);
@@ -682,7 +682,7 @@ fn footer_row(
 }
 
 pub fn handle_named_key(shell: &mut Shell, key: &str, cx: &mut Context<Shell>) {
-    if let Some(state) = shell.field_edit.as_mut() {
+    if let Some(state) = shell.editing.field.as_mut() {
         if let Some(input) = state.focused_input_mut() {
             input.handle_key(key, false, false, false, None, cx);
             cx.notify();
@@ -701,13 +701,13 @@ pub fn handle_key(shell: &mut Shell, ks: &gpui::Keystroke, cx: &mut Context<Shel
         return;
     }
     if key == "tab" {
-        if let Some(state) = shell.field_edit.as_mut() {
+        if let Some(state) = shell.editing.field.as_mut() {
             state.cycle_focus(ks.modifiers.shift);
             cx.notify();
         }
         return;
     }
-    if let Some(state) = shell.field_edit.as_mut() {
+    if let Some(state) = shell.editing.field.as_mut() {
         if let Some(input) = state.focused_input_mut() {
             input.handle_key(
                 key,

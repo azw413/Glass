@@ -57,81 +57,15 @@ impl Shell {
             tab_bar_width: px(0.),
             overflow_open: false,
             db,
-            section_bar_bounds: Bounds::default(),
-            coverage_camera: crate::coverage_view::CoverageCamera::default(),
-            coverage_layout: None,
-            coverage_layout_building: None,
-            coverage_recording: crate::coverage_view::CoverageRecordingState::Idle,
-            coverage_duration_ms: 2000,
-            hovered_section: None,
-            bar_cursor_addr: None,
-            bar_cursor_x: None,
-            section_table_scroll: ListState::new(0, ListAlignment::Top, px(2000.)),
-            section_table_len: 0,
-            search_index: None,
-            search_indexing: false,
-            palette_open: false,
-            palette_query: crate::text_input::TextInput::new(),
-            palette_selected: 0,
-            palette_list_state: ListState::new(0, ListAlignment::Top, px(2000.)),
-            palette_list_len: 0,
-            palette_mode: crate::PaletteMode::default(),
-            palette_bin_query: crate::text_input::TextInput::new(),
-            palette_bin_list_state: ListState::new(0, ListAlignment::Top, px(2000.)),
-            palette_bin_code_only: true,
-            palette_bin_results: None,
-            palette_bin_match_sources: Vec::new(),
-            palette_bin_error: None,
-            palette_bin_artifact: None,
-            palette_bin_grammar: crate::BinaryGrammar::default(),
-            palette_asm_selected: 0,
-            palette_asm_candidates: Vec::new(),
-            palette_scope: None,
-            palette_focused: false,
+            coverage: crate::CoverageState::new(),
+            palette: crate::PaletteState::new(),
             context_menu: None,
             app_menu_open: None,
             about_open: false,
             annotations_pane_open: false,
             annotations_pane_h_offset: px(0.),
-            annotation_edit: None,
-            colour_picker: None,
-            disasm_edit: None,
-            hex_edit: None,
-            class_decl_edit: None,
-            field_edit: None,
-            method_edit: None,
-            op_edit: None,
-            annotation_stack: None,
-            device_manager: {
-                // Honour an `adb_path` override from the window
-                // settings, falling back to the default
-                // discovery order. Cheap to construct — no I/O
-                // beyond an `adb version` probe + a usbmuxd
-                // socket open.
-                let settings = glass_db::load_window_settings();
-                let adb_override = settings.adb_path.as_ref().map(std::path::PathBuf::from);
-                Arc::new(glass_device::DeviceManager::with_adb_override(adb_override))
-            },
-            device_snapshot: Vec::new(),
-            device_backend_status: glass_device::BackendStatus {
-                adb: Err(glass_device::DeviceError::AdbNotFound),
-                ios: Err(glass_device::DeviceError::IosBackendUnavailable(
-                    "not probed yet".into(),
-                )),
-            },
-            selected_device: None,
-            device_picker_open: false,
-            frida_probes: std::collections::HashMap::new(),
-            injection_dialog: None,
-            injection_progress: None,
-            frida_server_install: None,
-            scripts_panel: crate::scripts_panel::ScriptsPanel::new(),
-            debug_dock: None,
-            debug_dock_resize_anchor: None,
-            traces_dialog_open: false,
-            hooks_dialog_open: false,
-            hook_editor_target: None,
-            hook_editor_buffer: String::new(),
+            editing: crate::EditingState::new(),
+            device: crate::DeviceState::new(),
             changes_dialog_open: false,
             changes_dialog_confirm_abandon: false,
             export_status: None,
@@ -209,11 +143,11 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         // Coarse change-detection — avoid notify loops.
-        let cur = self.section_bar_bounds;
+        let cur = self.coverage.section_bar_bounds;
         let diff =
             (cur.origin.x - bounds.origin.x).abs() + (cur.size.width - bounds.size.width).abs();
         if diff > px(0.5) {
-            self.section_bar_bounds = bounds;
+            self.coverage.section_bar_bounds = bounds;
             cx.notify();
         }
     }
@@ -224,7 +158,7 @@ impl Shell {
         sections: &[SectionInfo],
         cx: &mut Context<Self>,
     ) {
-        let bounds = self.section_bar_bounds;
+        let bounds = self.coverage.section_bar_bounds;
         if bounds.size.width <= px(0.) {
             return;
         }
@@ -262,15 +196,17 @@ impl Shell {
             None => (None, None),
         };
 
-        let need_scroll = hit_idx != self.hovered_section;
-        if need_scroll || self.bar_cursor_addr != hit_addr || self.bar_cursor_x != Some(position.x)
+        let need_scroll = hit_idx != self.coverage.hovered_section;
+        if need_scroll
+            || self.coverage.bar_cursor_addr != hit_addr
+            || self.coverage.bar_cursor_x != Some(position.x)
         {
-            self.hovered_section = hit_idx;
-            self.bar_cursor_addr = hit_addr;
-            self.bar_cursor_x = Some(position.x);
+            self.coverage.hovered_section = hit_idx;
+            self.coverage.bar_cursor_addr = hit_addr;
+            self.coverage.bar_cursor_x = Some(position.x);
             if need_scroll {
                 if let Some(i) = hit_idx {
-                    self.section_table_scroll.scroll_to_reveal_item(i);
+                    self.coverage.section_table_scroll.scroll_to_reveal_item(i);
                 }
             }
             cx.notify();
@@ -279,13 +215,13 @@ impl Shell {
 
     /// Clear bar-hover state when the mouse leaves the bar.
     pub(crate) fn on_section_bar_leave(&mut self, cx: &mut Context<Self>) {
-        if self.hovered_section.is_some()
-            || self.bar_cursor_addr.is_some()
-            || self.bar_cursor_x.is_some()
+        if self.coverage.hovered_section.is_some()
+            || self.coverage.bar_cursor_addr.is_some()
+            || self.coverage.bar_cursor_x.is_some()
         {
-            self.hovered_section = None;
-            self.bar_cursor_addr = None;
-            self.bar_cursor_x = None;
+            self.coverage.hovered_section = None;
+            self.coverage.bar_cursor_addr = None;
+            self.coverage.bar_cursor_x = None;
             cx.notify();
         }
     }
@@ -295,24 +231,24 @@ impl Shell {
     /// `on_mouse_move`), so we don't yank the row out from under the
     /// cursor.
     pub(crate) fn set_hovered_section_from_table(&mut self, index: usize, cx: &mut Context<Self>) {
-        if self.hovered_section != Some(index)
-            || self.bar_cursor_x.is_some()
-            || self.bar_cursor_addr.is_some()
+        if self.coverage.hovered_section != Some(index)
+            || self.coverage.bar_cursor_x.is_some()
+            || self.coverage.bar_cursor_addr.is_some()
         {
-            self.hovered_section = Some(index);
+            self.coverage.hovered_section = Some(index);
             // Clear bar-source cursor data so the renderer's fallback
             // (section centre) kicks in — the table doesn't know a
             // specific address.
-            self.bar_cursor_x = None;
-            self.bar_cursor_addr = None;
+            self.coverage.bar_cursor_x = None;
+            self.coverage.bar_cursor_addr = None;
             cx.notify();
         }
     }
 
     pub(crate) fn ensure_section_table_state(&mut self, len: usize) {
-        if self.section_table_len != len {
-            self.section_table_scroll = ListState::new(len, ListAlignment::Top, px(2000.));
-            self.section_table_len = len;
+        if self.coverage.section_table_len != len {
+            self.coverage.section_table_scroll = ListState::new(len, ListAlignment::Top, px(2000.));
+            self.coverage.section_table_len = len;
         }
     }
 
@@ -404,7 +340,7 @@ impl Shell {
                     if matches!(&t.kind, TabKind::CoverageMap) {
                         // Camera lives on Shell (singleton tab),
                         // not on the Tab — read directly.
-                        let cam = &self.coverage_camera;
+                        let cam = &self.coverage.camera;
                         return Some(glass_db::TabState::CoverageMap {
                             pan_x: cam.pan_x,
                             pan_y: cam.pan_y,
@@ -562,10 +498,10 @@ impl Shell {
                 // Seed the camera. `initialised = true` so the
                 // first paint doesn't fit-to-view over the user's
                 // saved viewport.
-                self.coverage_camera.pan_x = *pan_x;
-                self.coverage_camera.pan_y = *pan_y;
-                self.coverage_camera.zoom = *zoom;
-                self.coverage_camera.initialised = true;
+                self.coverage.camera.pan_x = *pan_x;
+                self.coverage.camera.pan_y = *pan_y;
+                self.coverage.camera.zoom = *zoom;
+                self.coverage.camera.initialised = true;
                 continue;
             }
             // Capture both the kind and the persisted scroll
@@ -774,54 +710,54 @@ impl Shell {
         self.visible_count = 0;
         self.tab_bar_width = gpui::px(0.);
         self.overflow_open = false;
-        self.section_bar_bounds = gpui::Bounds::default();
-        self.hovered_section = None;
-        self.bar_cursor_addr = None;
-        self.bar_cursor_x = None;
-        self.section_table_scroll =
+        self.coverage.section_bar_bounds = gpui::Bounds::default();
+        self.coverage.hovered_section = None;
+        self.coverage.bar_cursor_addr = None;
+        self.coverage.bar_cursor_x = None;
+        self.coverage.section_table_scroll =
             gpui::ListState::new(0, gpui::ListAlignment::Top, gpui::px(2000.));
-        self.section_table_len = 0;
-        self.search_index = None;
-        self.search_indexing = false;
-        self.palette_open = false;
-        self.palette_query = crate::text_input::TextInput::new();
-        self.palette_selected = 0;
-        self.palette_list_state =
+        self.coverage.section_table_len = 0;
+        self.palette.search_index = None;
+        self.palette.search_indexing = false;
+        self.palette.open = false;
+        self.palette.query = crate::text_input::TextInput::new();
+        self.palette.selected = 0;
+        self.palette.list_state =
             gpui::ListState::new(0, gpui::ListAlignment::Top, gpui::px(2000.));
-        self.palette_list_len = 0;
-        self.palette_mode = crate::PaletteMode::default();
-        self.palette_bin_query = crate::text_input::TextInput::new();
-        self.palette_bin_list_state =
+        self.palette.list_len = 0;
+        self.palette.mode = crate::PaletteMode::default();
+        self.palette.bin_query = crate::text_input::TextInput::new();
+        self.palette.bin_list_state =
             gpui::ListState::new(0, gpui::ListAlignment::Top, gpui::px(2000.));
-        self.palette_bin_results = None;
-        self.palette_bin_match_sources.clear();
-        self.palette_bin_error = None;
-        self.palette_bin_artifact = None;
-        self.palette_bin_grammar = crate::BinaryGrammar::default();
-        self.palette_asm_selected = 0;
-        self.palette_asm_candidates.clear();
-        self.palette_scope = None;
-        self.palette_focused = false;
+        self.palette.bin_results = None;
+        self.palette.bin_match_sources.clear();
+        self.palette.bin_error = None;
+        self.palette.bin_artifact = None;
+        self.palette.bin_grammar = crate::BinaryGrammar::default();
+        self.palette.asm_selected = 0;
+        self.palette.asm_candidates.clear();
+        self.palette.scope = None;
+        self.palette.focused = false;
         self.context_menu = None;
         self.about_open = false;
-        self.annotation_edit = None;
-        self.colour_picker = None;
-        self.disasm_edit = None;
-        self.hex_edit = None;
-        self.class_decl_edit = None;
-        self.field_edit = None;
-        self.method_edit = None;
-        self.op_edit = None;
-        self.annotation_stack = None;
-        self.frida_probes.clear();
-        self.injection_dialog = None;
-        self.injection_progress = None;
-        self.debug_dock = None;
-        self.debug_dock_resize_anchor = None;
-        self.traces_dialog_open = false;
-        self.hooks_dialog_open = false;
-        self.hook_editor_target = None;
-        self.hook_editor_buffer.clear();
+        self.editing.annotation = None;
+        self.editing.colour_picker = None;
+        self.editing.disasm = None;
+        self.editing.hex = None;
+        self.editing.class_decl = None;
+        self.editing.field = None;
+        self.editing.method = None;
+        self.editing.op = None;
+        self.editing.annotation_stack = None;
+        self.device.frida_probes.clear();
+        self.device.injection_dialog = None;
+        self.device.injection_progress = None;
+        self.device.dock = None;
+        self.device.dock_resize_anchor = None;
+        self.device.traces_open = false;
+        self.device.hooks_open = false;
+        self.device.hook_editor_target = None;
+        self.device.hook_editor_buffer.clear();
         self.changes_dialog_open = false;
         self.changes_dialog_confirm_abandon = false;
         self.export_status = None;
@@ -1470,7 +1406,7 @@ impl Shell {
                 decoded.push('·');
             }
         }
-        self.hex_edit = Some(crate::HexEditState {
+        self.editing.hex = Some(crate::HexEditState {
             artifact,
             address: start,
             length,
@@ -1495,7 +1431,7 @@ impl Shell {
         let Some(b) = bundle.data_byte_at(&artifact, addr) else {
             return;
         };
-        self.hex_edit = Some(crate::HexEditState {
+        self.editing.hex = Some(crate::HexEditState {
             artifact,
             address: addr,
             length: 1,
@@ -1511,7 +1447,7 @@ impl Shell {
         k: &gpui::Keystroke,
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(edit) = self.hex_edit.as_mut() else {
+        let Some(edit) = self.editing.hex.as_mut() else {
             return false;
         };
         let shift = k.modifiers.shift;
@@ -1532,7 +1468,7 @@ impl Shell {
     /// string for String) and stages an Edit. Closes the edit
     /// on success; leaves it open with an error chip on failure.
     pub(crate) fn commit_hex_edit(&mut self, cx: &mut Context<Self>) {
-        let Some(edit) = self.hex_edit.clone() else {
+        let Some(edit) = self.editing.hex.clone() else {
             return;
         };
         let source = edit.input.text().trim().to_string();
@@ -1541,7 +1477,7 @@ impl Shell {
         let mut original = Vec::with_capacity(edit.length);
         for off in 0..edit.length {
             let Some(b) = bundle.data_byte_at(&edit.artifact, edit.address + off as u64) else {
-                if let Some(e) = self.hex_edit.as_mut() {
+                if let Some(e) = self.editing.hex.as_mut() {
                     e.error = Some("address span runs past section end".to_string());
                 }
                 cx.notify();
@@ -1591,7 +1527,7 @@ impl Shell {
         let new_bytes = match new_bytes_result {
             Ok(v) => v,
             Err(msg) => {
-                if let Some(e) = self.hex_edit.as_mut() {
+                if let Some(e) = self.editing.hex.as_mut() {
                     e.error = Some(msg);
                 }
                 cx.notify();
@@ -1618,12 +1554,12 @@ impl Shell {
         if let Some(b) = self.bundle_mut() {
             b.edits.insert(staged);
         }
-        self.hex_edit = None;
+        self.editing.hex = None;
         cx.notify();
     }
 
     pub(crate) fn cancel_hex_edit(&mut self, cx: &mut Context<Self>) {
-        if self.hex_edit.take().is_some() {
+        if self.editing.hex.take().is_some() {
             cx.notify();
         }
     }
@@ -1692,14 +1628,14 @@ impl Shell {
             .get(&artifact, &class_jni)
             .map(|e| e.modified.clone())
             .unwrap_or(original);
-        self.class_decl_edit = Some(crate::class_decl_popover::ClassDeclEditState::from_class(
+        self.editing.class_decl = Some(crate::class_decl_popover::ClassDeclEditState::from_class(
             artifact, class_jni, &class,
         ));
         cx.notify();
     }
 
     pub(crate) fn cancel_class_decl_edit(&mut self, cx: &mut Context<Self>) {
-        if self.class_decl_edit.take().is_some() {
+        if self.editing.class_decl.take().is_some() {
             cx.notify();
         }
     }
@@ -1709,14 +1645,14 @@ impl Shell {
     /// line cache so the next paint re-renders from the modified
     /// class.
     pub(crate) fn commit_class_decl_edit(&mut self, cx: &mut Context<Self>) {
-        let Some(state) = self.class_decl_edit.take() else {
+        let Some(state) = self.editing.class_decl.take() else {
             return;
         };
         if state.validate().is_err() {
             // Validation should already gate the Save button, but
             // a key-route can also reach here. Put the state back
             // and notify so the validation message shows.
-            self.class_decl_edit = Some(state);
+            self.editing.class_decl = Some(state);
             cx.notify();
             return;
         }
@@ -1728,13 +1664,13 @@ impl Shell {
         // borrow to stage the edit. Clone to avoid the borrow split.
         let modified = {
             let Some(bundle) = self.bundle() else {
-                self.class_decl_edit = Some(state);
+                self.editing.class_decl = Some(state);
                 cx.notify();
                 return;
             };
             let key = (artifact.clone(), class_jni.clone());
             let Some(original) = bundle.smali_classes.get(&key) else {
-                self.class_decl_edit = Some(state);
+                self.editing.class_decl = Some(state);
                 cx.notify();
                 return;
             };
@@ -2012,7 +1948,7 @@ impl Shell {
             .iter()
             .find(|f| f.name == field_name && f.signature.to_jni() == field_sig);
         let Some(field) = field else { return false };
-        self.field_edit = Some(crate::field_popover::FieldEditState::from_field(
+        self.editing.field = Some(crate::field_popover::FieldEditState::from_field(
             artifact, class_jni, &class, field,
         ));
         cx.notify();
@@ -2020,7 +1956,7 @@ impl Shell {
     }
 
     pub(crate) fn cancel_field_edit(&mut self, cx: &mut Context<Self>) {
-        if self.field_edit.take().is_some() {
+        if self.editing.field.take().is_some() {
             cx.notify();
         }
     }
@@ -2030,11 +1966,11 @@ impl Shell {
     /// clone of the parent class; if a class edit already exists,
     /// the new field overlay is layered on top of it.
     pub(crate) fn commit_field_edit(&mut self, cx: &mut Context<Self>) {
-        let Some(state) = self.field_edit.take() else {
+        let Some(state) = self.editing.field.take() else {
             return;
         };
         if state.validate().is_err() {
-            self.field_edit = Some(state);
+            self.editing.field = Some(state);
             cx.notify();
             return;
         }
@@ -2042,7 +1978,7 @@ impl Shell {
         let class_jni = state.class_jni.clone();
         let modified = {
             let Some(bundle) = self.bundle() else {
-                self.field_edit = Some(state);
+                self.editing.field = Some(state);
                 cx.notify();
                 return;
             };
@@ -2058,14 +1994,14 @@ impl Shell {
                         .cloned()
                 });
             let Some(base) = base else {
-                self.field_edit = Some(state);
+                self.editing.field = Some(state);
                 cx.notify();
                 return;
             };
             match state.build_modified(&base) {
                 Some(c) => c,
                 None => {
-                    self.field_edit = Some(state);
+                    self.editing.field = Some(state);
                     cx.notify();
                     return;
                 }
@@ -2163,7 +2099,7 @@ impl Shell {
             .iter()
             .find(|m| m.name == method_name && m.signature.to_jni() == method_sig);
         let Some(method) = method else { return false };
-        self.method_edit = Some(crate::method_popover::MethodEditState::from_method(
+        self.editing.method = Some(crate::method_popover::MethodEditState::from_method(
             artifact, class_jni, &class, method,
         ));
         cx.notify();
@@ -2171,7 +2107,7 @@ impl Shell {
     }
 
     pub(crate) fn cancel_method_edit(&mut self, cx: &mut Context<Self>) {
-        if self.method_edit.take().is_some() {
+        if self.editing.method.take().is_some() {
             cx.notify();
         }
     }
@@ -2181,11 +2117,11 @@ impl Shell {
     /// new metadata; body / params / annotations are preserved
     /// from the original.
     pub(crate) fn commit_method_edit(&mut self, cx: &mut Context<Self>) {
-        let Some(state) = self.method_edit.take() else {
+        let Some(state) = self.editing.method.take() else {
             return;
         };
         if state.validate().is_err() {
-            self.method_edit = Some(state);
+            self.editing.method = Some(state);
             cx.notify();
             return;
         }
@@ -2193,7 +2129,7 @@ impl Shell {
         let class_jni = state.class_jni.clone();
         let modified = {
             let Some(bundle) = self.bundle() else {
-                self.method_edit = Some(state);
+                self.editing.method = Some(state);
                 cx.notify();
                 return;
             };
@@ -2208,14 +2144,14 @@ impl Shell {
                         .cloned()
                 });
             let Some(base) = base else {
-                self.method_edit = Some(state);
+                self.editing.method = Some(state);
                 cx.notify();
                 return;
             };
             match state.build_modified(&base) {
                 Some(c) => c,
                 None => {
-                    self.method_edit = Some(state);
+                    self.editing.method = Some(state);
                     cx.notify();
                     return;
                 }

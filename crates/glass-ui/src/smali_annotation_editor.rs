@@ -53,7 +53,7 @@ impl Shell {
                 None => crate::annotation_popover::AnnotationFrame::blank(None),
             }
         };
-        self.annotation_stack = Some(crate::annotation_popover::AnnotationStack {
+        self.editing.annotation_stack = Some(crate::annotation_popover::AnnotationStack {
             root_target: crate::annotation_popover::AnnotationTarget::ClassAnnotation {
                 artifact,
                 class_jni,
@@ -100,7 +100,7 @@ impl Shell {
                 None => crate::annotation_popover::AnnotationFrame::blank(None),
             }
         };
-        self.annotation_stack = Some(crate::annotation_popover::AnnotationStack {
+        self.editing.annotation_stack = Some(crate::annotation_popover::AnnotationStack {
             root_target: crate::annotation_popover::AnnotationTarget::FieldAnnotation {
                 artifact,
                 class_jni,
@@ -149,7 +149,7 @@ impl Shell {
                 None => crate::annotation_popover::AnnotationFrame::blank(None),
             }
         };
-        self.annotation_stack = Some(crate::annotation_popover::AnnotationStack {
+        self.editing.annotation_stack = Some(crate::annotation_popover::AnnotationStack {
             root_target: crate::annotation_popover::AnnotationTarget::MethodAnnotation {
                 artifact,
                 class_jni,
@@ -166,7 +166,7 @@ impl Shell {
     /// top-most frame. Seeded from the snapshot already stored
     /// there; saving the child overwrites the snapshot.
     pub(crate) fn push_sub_annotation_frame(&mut self, elem_index: usize, cx: &mut Context<Self>) {
-        let Some(stack) = self.annotation_stack.as_mut() else {
+        let Some(stack) = self.editing.annotation_stack.as_mut() else {
             return;
         };
         let Some(top) = stack.frames.last() else {
@@ -191,12 +191,12 @@ impl Shell {
     /// returns control to its parent. If it's the root, closes the
     /// whole editor without writing anything.
     pub(crate) fn cancel_annotation_frame(&mut self, cx: &mut Context<Self>) {
-        let Some(stack) = self.annotation_stack.as_mut() else {
+        let Some(stack) = self.editing.annotation_stack.as_mut() else {
             return;
         };
         stack.frames.pop();
         if stack.frames.is_empty() {
-            self.annotation_stack = None;
+            self.editing.annotation_stack = None;
         }
         cx.notify();
     }
@@ -209,7 +209,7 @@ impl Shell {
     /// * Root frame — write the assembled `SmaliAnnotation` through
     ///   the stack's `root_target` into the bundle's smali edits.
     pub(crate) fn commit_annotation_frame(&mut self, cx: &mut Context<Self>) {
-        let Some(stack) = self.annotation_stack.as_mut() else {
+        let Some(stack) = self.editing.annotation_stack.as_mut() else {
             return;
         };
         let Some(top) = stack.frames.last() else {
@@ -237,7 +237,7 @@ impl Shell {
         // Root: write into the bundle.
         let assembled = top.to_annotation();
         let target = stack.root_target.clone();
-        self.annotation_stack = None;
+        self.editing.annotation_stack = None;
         self.apply_annotation_root(target, assembled, cx);
     }
 

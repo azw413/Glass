@@ -81,12 +81,12 @@ impl Shell {
         device: glass_device::DeviceInfo,
         cx: &mut Context<Self>,
     ) {
-        if self.frida_server_install.is_some() {
+        if self.device.frida_server_install.is_some() {
             return;
         }
         let serial = device.id.serial.clone();
-        let device_manager = self.device_manager.clone();
-        self.frida_server_install = Some(FridaServerInstallProgress::running(
+        let device_manager = self.device.manager.clone();
+        self.device.frida_server_install = Some(FridaServerInstallProgress::running(
             FridaServerInstallPhase::DetectingAbi,
             format!("adb -s {serial} shell getprop ro.product.cpu.abi"),
         ));
@@ -125,7 +125,7 @@ impl Shell {
                 }
             };
             let _ = this.update(cx, |shell, cx| {
-                if let Some(p) = shell.frida_server_install.as_mut() {
+                if let Some(p) = shell.device.frida_server_install.as_mut() {
                     p.phase = FridaServerInstallPhase::Staging;
                     p.log.push(format!("Device ABI: {abi} → {}", arch.slug()));
                     p.log.push(format!(
@@ -172,7 +172,7 @@ impl Shell {
                 }
             };
             let _ = this.update(cx, |shell, cx| {
-                if let Some(p) = shell.frida_server_install.as_mut() {
+                if let Some(p) = shell.device.frida_server_install.as_mut() {
                     p.phase = FridaServerInstallPhase::Pushing;
                     p.log.push(format!("Staged: {}", local_path.display()));
                     p.log
@@ -208,7 +208,7 @@ impl Shell {
             match push_result {
                 Ok(out) => {
                     let _ = this.update(cx, |shell, cx| {
-                        if let Some(p) = shell.frida_server_install.as_mut() {
+                        if let Some(p) = shell.device.frida_server_install.as_mut() {
                             for line in out.lines() {
                                 let line = line.trim_end();
                                 if !line.is_empty() {
@@ -227,7 +227,7 @@ impl Shell {
 
             // Phase 4: start (su -c nohup …).
             let _ = this.update(cx, |shell, cx| {
-                if let Some(p) = shell.frida_server_install.as_mut() {
+                if let Some(p) = shell.device.frida_server_install.as_mut() {
                     p.phase = FridaServerInstallPhase::Starting;
                     p.log.push(format!(
                         "adb -s {serial} shell \"su -c 'nohup {REMOTE_PATH} &'\"",
@@ -250,7 +250,7 @@ impl Shell {
             // Finalise either way — Done with success or with
             // the start error. The probe will confirm reality.
             let _ = this.update(cx, |shell, cx| {
-                let mut p = shell.frida_server_install.take().unwrap_or_else(|| {
+                let mut p = shell.device.frida_server_install.take().unwrap_or_else(|| {
                     FridaServerInstallProgress {
                         phase: FridaServerInstallPhase::Done,
                         log: Vec::new(),
@@ -272,12 +272,12 @@ impl Shell {
                         p.result = Some(Err(e));
                     }
                 }
-                shell.frida_server_install = Some(p);
+                shell.device.frida_server_install = Some(p);
                 // Force the picker to re-probe — the chip
                 // should flip to "frida-server <ver>" once the
                 // background poll tick runs.
-                if let Some(id) = shell.selected_device.as_ref() {
-                    shell.frida_probes.remove(id);
+                if let Some(id) = shell.device.selected.as_ref() {
+                    shell.device.frida_probes.remove(id);
                 }
                 cx.notify();
             });
@@ -287,7 +287,7 @@ impl Shell {
 
     /// Clear the install overlay after the user clicks Dismiss.
     pub(crate) fn dismiss_frida_server_install(&mut self, cx: &mut Context<Self>) {
-        if self.frida_server_install.take().is_some() {
+        if self.device.frida_server_install.take().is_some() {
             cx.notify();
         }
     }
@@ -312,7 +312,7 @@ fn open_adb(
 async fn fail(this: gpui::WeakEntity<Shell>, cx: &mut gpui::AsyncApp, msg: &str) {
     let msg = msg.to_string();
     let _ = this.update(cx, |shell, cx| {
-        shell.frida_server_install = Some(FridaServerInstallProgress {
+        shell.device.frida_server_install = Some(FridaServerInstallProgress {
             phase: FridaServerInstallPhase::Done,
             log: vec![msg.clone()],
             result: Some(Err(msg)),

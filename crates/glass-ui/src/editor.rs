@@ -74,7 +74,7 @@ impl Shell {
         // keystroke replaces it — this is the common case for
         // editing a disasm row (overtype rather than amend).
         input.select_all_pub();
-        self.disasm_edit = Some(crate::DisasmEditState {
+        self.editing.disasm = Some(crate::DisasmEditState {
             artifact,
             address,
             input,
@@ -110,7 +110,7 @@ impl Shell {
             self.commit_disasm_suggestion(cx);
             return true;
         }
-        let Some(edit) = self.disasm_edit.as_mut() else {
+        let Some(edit) = self.editing.disasm.as_mut() else {
             return false;
         };
         let shift = k.modifiers.shift;
@@ -131,7 +131,7 @@ impl Shell {
     /// clicked index and commits it. Used by the suggestion
     /// overlay's per-row click handlers.
     pub(crate) fn click_disasm_suggestion(&mut self, index: usize, cx: &mut Context<Self>) {
-        if let Some(e) = self.disasm_edit.as_mut() {
+        if let Some(e) = self.editing.disasm.as_mut() {
             if index < e.suggestions.len() {
                 e.suggestion_selected = index;
             } else {
@@ -148,7 +148,7 @@ impl Shell {
     }
 
     fn move_disasm_suggestion(&mut self, delta: i32, cx: &mut Context<Self>) {
-        if let Some(e) = self.disasm_edit.as_mut() {
+        if let Some(e) = self.editing.disasm.as_mut() {
             if e.suggestions.is_empty() {
                 return;
             }
@@ -173,7 +173,7 @@ impl Shell {
     /// immediately, suggestions for the *next* slot would pop
     /// up and Enter would never reach `commit_disasm_edit`.
     fn commit_disasm_suggestion(&mut self, cx: &mut Context<Self>) {
-        let Some(edit) = self.disasm_edit.as_mut() else {
+        let Some(edit) = self.editing.disasm.as_mut() else {
             return;
         };
         let Some(sugg) = edit.suggestions.get(edit.suggestion_selected).cloned() else {
@@ -199,12 +199,13 @@ impl Shell {
         // Pull input + artifact + address before grabbing the
         // mutable borrow so we can still read `self.bundle()` while
         // building the suggestion list.
-        let (text, artifact, address) = match self.disasm_edit.as_ref() {
+        let (text, artifact, address) = match self.editing.disasm.as_ref() {
             Some(e) => (e.input.text().to_string(), e.artifact.clone(), e.address),
             None => return,
         };
         let cursor = self
-            .disasm_edit
+            .editing
+            .disasm
             .as_ref()
             .map(|e| e.input.cursor())
             .unwrap_or(text.len());
@@ -296,7 +297,7 @@ impl Shell {
                 // No suggestions; raw input.
             }
         }
-        if let Some(edit) = self.disasm_edit.as_mut() {
+        if let Some(edit) = self.editing.disasm.as_mut() {
             edit.suggestions = out;
             edit.suggestion_selected = 0;
         }
@@ -306,7 +307,7 @@ impl Shell {
     /// edit is added to the bundle's `edits` registry; on failure
     /// the error chip is updated and edit mode stays open.
     pub(crate) fn commit_disasm_edit(&mut self, cx: &mut Context<Self>) {
-        let Some(edit) = self.disasm_edit.clone() else {
+        let Some(edit) = self.editing.disasm.clone() else {
             return;
         };
         let source_text = edit.input.text().to_string();
@@ -327,7 +328,7 @@ impl Shell {
                     (raw, width, is_thumb)
                 }
                 None => {
-                    if let Some(e) = self.disasm_edit.as_mut() {
+                    if let Some(e) = self.editing.disasm.as_mut() {
                         e.error = Some(format!(
                             "no instruction starts at 0x{:x} (mid-instruction edit?)",
                             edit.address
@@ -342,7 +343,7 @@ impl Shell {
             match bundle.bytes_at(&edit.artifact, edit.address) {
                 Some(b) => (b.to_vec(), 4usize, false),
                 None => {
-                    if let Some(e) = self.disasm_edit.as_mut() {
+                    if let Some(e) = self.editing.disasm.as_mut() {
                         e.error = Some(format!("no instruction at 0x{:x}", edit.address));
                     }
                     cx.notify();
@@ -377,7 +378,7 @@ impl Shell {
         let raw_new_bytes = match compile_result {
             Ok(b) => b,
             Err(err) => {
-                if let Some(e) = self.disasm_edit.as_mut() {
+                if let Some(e) = self.editing.disasm.as_mut() {
                     e.error = Some(format!("{err:#}"));
                 }
                 cx.notify();
@@ -390,7 +391,7 @@ impl Shell {
         // case applies; Thumb is variable (2 or 4).
         let new_len = raw_new_bytes.len();
         if new_len != 2 && new_len != 4 {
-            if let Some(e) = self.disasm_edit.as_mut() {
+            if let Some(e) = self.editing.disasm.as_mut() {
                 e.error = Some(format!(
                     "encoder produced {new_len} bytes; only 2- and 4-byte instructions are supported"
                 ));
@@ -405,7 +406,7 @@ impl Shell {
                 // ARM-mode A32 and AArch64 are uniform 4 bytes, so
                 // the only legal shrink is 4→2 with prefer_thumb.
                 if !(is_armv7 && prefer_thumb && original_width == 4 && new_len == 2) {
-                    if let Some(e) = self.disasm_edit.as_mut() {
+                    if let Some(e) = self.editing.disasm.as_mut() {
                         e.error = Some(format!(
                             "can't shrink a {original_width}-byte instruction to {new_len} bytes in this section"
                         ));
@@ -428,7 +429,7 @@ impl Shell {
                 // refuses — branch-rebinding / downstream shift
                 // is out of scope for this pass.
                 if !(is_armv7 && prefer_thumb && original_width == 2 && new_len == 4) {
-                    if let Some(e) = self.disasm_edit.as_mut() {
+                    if let Some(e) = self.editing.disasm.as_mut() {
                         e.error = Some(format!(
                             "can't grow a {original_width}-byte instruction to {new_len} bytes without downstream shifting"
                         ));
@@ -442,7 +443,7 @@ impl Shell {
                     .map(|i| i.is_thumb1_nop())
                     .unwrap_or(false);
                 if !next_is_nop {
-                    if let Some(e) = self.disasm_edit.as_mut() {
+                    if let Some(e) = self.editing.disasm.as_mut() {
                         e.error = Some(format!(
                             "2-byte → 4-byte edit needs an adjacent NOP at 0x{next_addr:x} (none found)"
                         ));
@@ -494,12 +495,12 @@ impl Shell {
         if let Some(b) = self.bundle_mut() {
             b.edits.insert(staged);
         }
-        self.disasm_edit = None;
+        self.editing.disasm = None;
         cx.notify();
     }
 
     pub(crate) fn cancel_disasm_edit(&mut self, cx: &mut Context<Self>) {
-        if self.disasm_edit.take().is_some() {
+        if self.editing.disasm.take().is_some() {
             cx.notify();
         }
     }

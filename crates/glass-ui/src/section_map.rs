@@ -61,7 +61,7 @@ pub fn render_section_map(
     let sections_ref: &Vec<SectionInfo> = bundle.native_sections.get(artifact).unwrap_or(&empty);
     let sections: Arc<Vec<SectionInfo>> = Arc::new(sections_ref.clone());
     shell.ensure_section_table_state(sections.len());
-    let hovered = shell.hovered_section;
+    let hovered = shell.coverage.hovered_section;
 
     // ---- coloured strip --------------------------------------------
     let mut bar_inner = div()
@@ -115,9 +115,9 @@ pub fn render_section_map(
     .size_full();
 
     let cursor = if let Some(i) = hovered {
-        let bar_origin = shell.section_bar_bounds.origin.x;
-        let bar_width = shell.section_bar_bounds.size.width;
-        let cursor_left_frac = match shell.bar_cursor_x {
+        let bar_origin = shell.coverage.section_bar_bounds.origin.x;
+        let bar_width = shell.coverage.section_bar_bounds.size.width;
+        let cursor_left_frac = match shell.coverage.bar_cursor_x {
             Some(x) if bar_width > px(0.) => ((x - bar_origin) / bar_width).clamp(0., 1.),
             _ => {
                 let mut acc_before = 0.0_f32;
@@ -173,11 +173,11 @@ pub fn render_section_map(
                 let sections = sections_for_move.clone();
                 let artifact = artifact.clone();
                 move |this, ev: &gpui::MouseDownEvent, _window, cx| {
-                    let Some(idx) = this.hovered_section else {
+                    let Some(idx) = this.coverage.hovered_section else {
                         return;
                     };
                     let Some(sec) = sections.get(idx) else { return };
-                    let cursor_addr = this.bar_cursor_addr;
+                    let cursor_addr = this.coverage.bar_cursor_addr;
                     let new_tab = ev.modifiers.shift;
                     match sec.kind {
                         NativeSectionKind::Text => {
@@ -238,13 +238,13 @@ pub fn render_section_map(
                 let sections = sections_for_move.clone();
                 let artifact = artifact.clone();
                 move |this, ev: &gpui::MouseDownEvent, _window, cx| {
-                    let Some(idx) = this.hovered_section else {
+                    let Some(idx) = this.coverage.hovered_section else {
                         return;
                     };
                     let Some(sec) = sections.get(idx) else { return };
                     let pos = ev.position;
                     let display = sec.name.to_string();
-                    let cursor_addr = this.bar_cursor_addr;
+                    let cursor_addr = this.coverage.bar_cursor_addr;
                     match sec.kind {
                         NativeSectionKind::Text => {
                             let snap_addr = cursor_addr
@@ -337,7 +337,7 @@ pub fn render_section_map(
         .child(div().w(px(140.)).child("size"))
         .child(div().flex_1().child("kind"));
 
-    let scroll_state = shell.section_table_scroll.clone();
+    let scroll_state = shell.coverage.section_table_scroll.clone();
     let row_handle = cx.entity().downgrade();
     let row_artifact = artifact.clone();
     let table_list = list(scroll_state.clone(), {
@@ -489,13 +489,14 @@ fn build_section_tooltip(
     fg: gpui::Rgba,
     dim: gpui::Rgba,
 ) -> Option<gpui::AnyElement> {
-    let idx = shell.hovered_section?;
+    let idx = shell.coverage.hovered_section?;
     let sec = sections.get(idx)?;
     let end = sec.address + sec.size;
     let empty = glass_arch_arm::SymbolMap::default();
     let symbol_map = bundle.symbol_maps.get(artifact).unwrap_or(&empty);
     let in_section: Vec<&glass_arch_arm::Symbol> = symbol_map.in_range(sec.address, end).collect();
     let covering = shell
+        .coverage
         .bar_cursor_addr
         .and_then(|addr| symbol_map.covering(addr));
 
@@ -545,7 +546,7 @@ fn build_section_tooltip(
         sec.address, end, sec.size,
     )));
 
-    if let Some(addr) = shell.bar_cursor_addr {
+    if let Some(addr) = shell.coverage.bar_cursor_addr {
         let line = match covering {
             Some(s) => {
                 let off = addr - s.address;

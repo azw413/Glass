@@ -89,13 +89,13 @@ impl Shell {
                 (meta, enabled)
             }
             None => {
-                self.scripts_panel.rows.clear();
-                self.scripts_panel.last_refresh = Some(std::time::Instant::now());
+                self.device.scripts_panel.rows.clear();
+                self.device.scripts_panel.last_refresh = Some(std::time::Instant::now());
                 cx.notify();
                 return;
             }
         };
-        let panel = &mut self.scripts_panel;
+        let panel = &mut self.device.scripts_panel;
         panel.last_refresh = Some(std::time::Instant::now());
 
         // Walk the scripts dir. We don't go through
@@ -224,7 +224,7 @@ pub(crate) fn render_section_header(
         .on_mouse_down(
             gpui::MouseButton::Left,
             cx.listener(|shell, _ev, _w, cx| {
-                shell.scripts_panel.expanded = !shell.scripts_panel.expanded;
+                shell.device.scripts_panel.expanded = !shell.device.scripts_panel.expanded;
                 cx.notify();
             }),
         )
@@ -312,14 +312,14 @@ pub(crate) fn render_panel(
         .flex_col()
         .bg(panel)
         .child(render_section_header(
-            shell.scripts_panel.expanded,
+            shell.device.scripts_panel.expanded,
             border,
             fg,
             dim,
             cx,
         ));
-    if shell.scripts_panel.expanded {
-        if shell.scripts_panel.rows.is_empty() {
+    if shell.device.scripts_panel.expanded {
+        if shell.device.scripts_panel.rows.is_empty() {
             col = col.child(
                 div()
                     .h(px(22.))
@@ -334,7 +334,7 @@ pub(crate) fn render_panel(
                     )),
             );
         } else {
-            for row in &shell.scripts_panel.rows {
+            for row in &shell.device.scripts_panel.rows {
                 col = col.child(render_script_row(row, fg, dim, accent, cx));
             }
         }

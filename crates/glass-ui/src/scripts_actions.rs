@@ -199,6 +199,7 @@ impl Shell {
         cx: &mut Context<Self>,
     ) {
         let currently_enabled = self
+            .device
             .scripts_panel
             .rows
             .iter()

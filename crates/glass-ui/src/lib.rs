@@ -120,9 +120,10 @@ pub use model::{
 };
 pub(crate) use shell_root_render::RowAction;
 pub(crate) use shell_state::{
-    AnnotationEdit, AnnotationFacet, BinaryGrammar, ColourPickerState, DebugDockState,
-    DisasmEditState, EditSuggestion, EditSuggestionKind, FridaProbeCache, HexEditKind,
-    HexEditState, InjectionDialogState, InjectionPhase, InjectionProgress, PaletteMode, Shell,
+    AnnotationEdit, AnnotationFacet, BinaryGrammar, ColourPickerState, CoverageState,
+    DebugDockState, DeviceState, DisasmEditState, EditSuggestion, EditSuggestionKind, EditingState,
+    FridaProbeCache, HexEditKind, HexEditState, InjectionDialogState, InjectionPhase,
+    InjectionProgress, PaletteMode, PaletteState, Shell,
 };
 
 actions!(

@@ -201,7 +201,7 @@ fn copy_hex(tab: &crate::Tab) -> Option<String> {
 }
 
 fn copy_section_map(shell: &Shell, artifact: &glass_db::ArtifactId) -> Option<String> {
-    let idx = shell.hovered_section?;
+    let idx = shell.coverage.hovered_section?;
     let bundle = shell.bundle()?;
     let sections = bundle.native_sections.get(artifact)?;
     let sec = sections.get(idx)?;

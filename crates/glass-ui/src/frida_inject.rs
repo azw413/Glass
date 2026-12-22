@@ -87,22 +87,23 @@ impl Shell {
         // if the chip selection changes while the dialog is
         // open.
         let target_device = self
-            .selected_device
+            .device
+            .selected
             .as_ref()
-            .and_then(|id| self.device_snapshot.iter().find(|d| &d.id == id).cloned());
-        self.injection_dialog = Some(crate::InjectionDialogState {
+            .and_then(|id| self.device.snapshot.iter().find(|d| &d.id == id).cloned());
+        self.device.injection_dialog = Some(crate::InjectionDialogState {
             plan,
             target_device,
         });
         // Close the picker dropdown so the dialog is the only
         // overlay competing for attention.
-        self.device_picker_open = false;
+        self.device.picker_open = false;
         cx.notify();
         true
     }
 
     pub(crate) fn close_injection_dialog(&mut self, cx: &mut Context<Self>) {
-        if self.injection_dialog.take().is_some() {
+        if self.device.injection_dialog.take().is_some() {
             cx.notify();
         }
     }
@@ -117,7 +118,7 @@ impl Shell {
     /// "Export N changes…" button to write the patched APK.
     /// Sign + install are M3.2d/e.
     pub(crate) fn execute_injection(&mut self, cx: &mut Context<Self>) {
-        let Some(state) = self.injection_dialog.as_ref() else {
+        let Some(state) = self.device.injection_dialog.as_ref() else {
             return;
         };
         // Pluck the JNI of the patch-target class so we can
@@ -251,7 +252,7 @@ impl Shell {
     pub(crate) fn execute_injection_and_install(&mut self, cx: &mut Context<Self>) {
         // First stage the changes via the existing path so the
         // Changes dialog still shows what got patched.
-        let Some(state) = self.injection_dialog.clone() else {
+        let Some(state) = self.device.injection_dialog.clone() else {
             return;
         };
         let Some(target) = state.target_device.clone() else {
@@ -259,7 +260,7 @@ impl Shell {
             return;
         };
         if !matches!(target.state, glass_device::AuthState::Authorised) {
-            self.injection_progress = Some(crate::InjectionProgress {
+            self.device.injection_progress = Some(crate::InjectionProgress {
                 phase: crate::InjectionPhase::Done,
                 log: vec![format!(
                     "Device {} isn't authorised — accept the USB-debug prompt on it first.",
@@ -272,7 +273,7 @@ impl Shell {
             return;
         }
         if !matches!(target.id.platform, glass_device::DevicePlatform::Android) {
-            self.injection_progress = Some(crate::InjectionProgress {
+            self.device.injection_progress = Some(crate::InjectionProgress {
                 phase: crate::InjectionPhase::Done,
                 log: vec![format!(
                     "Selected device {} is iOS — inject-and-install is Android-only for now.",
@@ -290,7 +291,7 @@ impl Shell {
         let signer = match glass_frida::SignerTools::discover() {
             Ok(s) => s,
             Err(e) => {
-                self.injection_progress = Some(crate::InjectionProgress {
+                self.device.injection_progress = Some(crate::InjectionProgress {
                     phase: crate::InjectionPhase::Done,
                     log: vec![format!("{e}")],
                     result: Some(Err(format!("sign tools missing: {e}"))),
@@ -316,7 +317,7 @@ impl Shell {
             .unwrap_or("patched");
         let temp_dir = std::env::temp_dir().join("glass-inject");
         if let Err(e) = std::fs::create_dir_all(&temp_dir) {
-            self.injection_progress = Some(crate::InjectionProgress {
+            self.device.injection_progress = Some(crate::InjectionProgress {
                 phase: crate::InjectionPhase::Done,
                 log: vec![format!("creating {}: {e}", temp_dir.display())],
                 result: Some(Err(format!("tempdir: {e}"))),
@@ -350,9 +351,9 @@ impl Shell {
         }
         let additions: glass_api::ApkAdditions = bundle.pending_additions.clone();
         let serial = target.id.serial.clone();
-        let device_manager = self.device_manager.clone();
+        let device_manager = self.device.manager.clone();
         // Initial progress state.
-        self.injection_progress = Some(crate::InjectionProgress {
+        self.device.injection_progress = Some(crate::InjectionProgress {
             phase: crate::InjectionPhase::Exporting,
             log: vec![format!("Writing patched APK to {}", out_path.display())],
             result: None,
@@ -384,7 +385,7 @@ impl Shell {
             if let Err(e) = export_result {
                 let _ = this.update(cx, |shell, cx| {
                     let log = vec![format!("Export failed: {e}")];
-                    shell.injection_progress = Some(crate::InjectionProgress {
+                    shell.device.injection_progress = Some(crate::InjectionProgress {
                         phase: crate::InjectionPhase::Done,
                         log,
                         result: Some(Err(e)),
@@ -395,7 +396,7 @@ impl Shell {
             }
             // Phase 2: sign.
             let _ = this.update(cx, |shell, cx| {
-                if let Some(p) = shell.injection_progress.as_mut() {
+                if let Some(p) = shell.device.injection_progress.as_mut() {
                     p.phase = crate::InjectionPhase::Signing;
                     p.log
                         .push(format!("Signing with {}", signer.keystore_path.display()));
@@ -414,7 +415,7 @@ impl Shell {
             match sign_result {
                 Ok(stdout) => {
                     let _ = this.update(cx, |shell, cx| {
-                        if let Some(p) = shell.injection_progress.as_mut() {
+                        if let Some(p) = shell.device.injection_progress.as_mut() {
                             if !stdout.trim().is_empty() {
                                 p.log.push(stdout.trim().to_string());
                             }
@@ -424,7 +425,7 @@ impl Shell {
                 }
                 Err(e) => {
                     let _ = this.update(cx, |shell, cx| {
-                        shell.injection_progress = Some(crate::InjectionProgress {
+                        shell.device.injection_progress = Some(crate::InjectionProgress {
                             phase: crate::InjectionPhase::Done,
                             log: vec![format!("Sign failed: {e}")],
                             result: Some(Err(format!("{e}"))),
@@ -436,7 +437,7 @@ impl Shell {
             }
             // Phase 3: adb install.
             let _ = this.update(cx, |shell, cx| {
-                if let Some(p) = shell.injection_progress.as_mut() {
+                if let Some(p) = shell.device.injection_progress.as_mut() {
                     p.phase = crate::InjectionPhase::Installing;
                     p.log.push(format!("adb -s {serial} install -r"));
                 }
@@ -460,39 +461,38 @@ impl Shell {
                     backend.install(&serial_for_task, &out_for_task)
                 })
                 .await;
-            let _ =
-                this.update(cx, |shell, cx| {
-                    let mut p = shell.injection_progress.take().unwrap_or_else(|| {
-                        crate::InjectionProgress {
-                            phase: crate::InjectionPhase::Done,
-                            log: Vec::new(),
-                            result: None,
-                        }
-                    });
-                    p.phase = crate::InjectionPhase::Done;
-                    match install_result {
-                        Ok(stdout) => {
-                            if !stdout.trim().is_empty() {
-                                p.log.push(stdout.trim().to_string());
-                            }
-                            p.result = Some(Ok(out_path.clone()));
-                        }
-                        Err(e) => {
-                            p.log.push(format!("Install failed: {e}"));
-                            p.result = Some(Err(format!("{e}")));
-                        }
+            let _ = this.update(cx, |shell, cx| {
+                let mut p = shell.device.injection_progress.take().unwrap_or_else(|| {
+                    crate::InjectionProgress {
+                        phase: crate::InjectionPhase::Done,
+                        log: Vec::new(),
+                        result: None,
                     }
-                    shell.injection_progress = Some(p);
-                    // We just changed the device's state — the
-                    // newly-installed app probably hasn't launched
-                    // yet so the chip should re-probe and reflect
-                    // current reality, not the cached "yes Frida"
-                    // from before we ran.
-                    if let Some(id) = shell.selected_device.as_ref() {
-                        shell.frida_probes.remove(id);
-                    }
-                    cx.notify();
                 });
+                p.phase = crate::InjectionPhase::Done;
+                match install_result {
+                    Ok(stdout) => {
+                        if !stdout.trim().is_empty() {
+                            p.log.push(stdout.trim().to_string());
+                        }
+                        p.result = Some(Ok(out_path.clone()));
+                    }
+                    Err(e) => {
+                        p.log.push(format!("Install failed: {e}"));
+                        p.result = Some(Err(format!("{e}")));
+                    }
+                }
+                shell.device.injection_progress = Some(p);
+                // We just changed the device's state — the
+                // newly-installed app probably hasn't launched
+                // yet so the chip should re-probe and reflect
+                // current reality, not the cached "yes Frida"
+                // from before we ran.
+                if let Some(id) = shell.device.selected.as_ref() {
+                    shell.device.frida_probes.remove(id);
+                }
+                cx.notify();
+            });
         })
         .detach();
     }
@@ -502,7 +502,7 @@ impl Shell {
     /// in the dock — the user can now grab full error
     /// messages instead of squinting.
     pub(crate) fn copy_debug_dock_log(&mut self, cx: &mut Context<Self>) {
-        let Some(dock) = self.debug_dock.as_ref() else {
+        let Some(dock) = self.device.dock.as_ref() else {
             return;
         };
         let joined = dock.log.join("\n");
@@ -514,7 +514,7 @@ impl Shell {
     }
 
     pub(crate) fn dismiss_injection_progress(&mut self, cx: &mut Context<Self>) {
-        if self.injection_progress.take().is_some() {
+        if self.device.injection_progress.take().is_some() {
             cx.notify();
         }
     }

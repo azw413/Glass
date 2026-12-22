@@ -27,9 +27,9 @@ impl Shell {
     /// to `Recording`; the pump will flip it to `Loaded` once
     /// the script's final `send` arrives.
     pub(crate) fn start_coverage_recording(&mut self, duration_ms: u64, cx: &mut Context<Self>) {
-        let session = self.debug_dock.as_ref().and_then(|d| d.session.clone());
+        let session = self.device.dock.as_ref().and_then(|d| d.session.clone());
         let Some(session) = session else {
-            self.coverage_recording = CoverageRecordingState::Failed(
+            self.coverage.recording = CoverageRecordingState::Failed(
                 "no Frida session attached — open the device dock and \
                  connect first"
                     .to_string(),
@@ -51,14 +51,14 @@ impl Shell {
         let source = glass_frida::render_coverage_script(&[], &[], duration_ms);
         let name = "glass-ui-coverage";
         let script_id = session.alloc_script_id();
-        self.coverage_recording = CoverageRecordingState::Recording {
+        self.coverage.recording = CoverageRecordingState::Recording {
             script_id,
             started_at: std::time::Instant::now(),
             duration_ms,
         };
         // Save the duration so the next click defaults to the
         // same value.
-        self.coverage_duration_ms = duration_ms;
+        self.coverage.duration_ms = duration_ms;
         cx.notify();
 
         cx.spawn(async move |this, cx| {
@@ -71,7 +71,7 @@ impl Shell {
                 .await;
             if let Err(e) = res {
                 let _ = this.update(cx, |shell, cx| {
-                    shell.coverage_recording =
+                    shell.coverage.recording =
                         CoverageRecordingState::Failed(format!("create_script: {e}"));
                     cx.notify();
                 });
@@ -92,7 +92,7 @@ impl Shell {
         &mut self,
         ev: glass_frida::SessionEvent,
     ) -> Option<glass_frida::SessionEvent> {
-        let active_id = match &self.coverage_recording {
+        let active_id = match &self.coverage.recording {
             CoverageRecordingState::Recording { script_id, .. } => *script_id,
             _ => return Some(ev),
         };
@@ -115,7 +115,7 @@ impl Shell {
                 // either way; flip state to Failed so the user
                 // isn't stuck looking at "recording…" forever.
                 // Return Some(ev) so the dock log still gets it.
-                self.coverage_recording =
+                self.coverage.recording =
                     CoverageRecordingState::Failed(format!("session detached: {reason}"));
             }
             return Some(ev);
@@ -131,7 +131,7 @@ impl Shell {
                         None
                     }
                     Some("stalker-coverage") => {
-                        let duration_ms = match &self.coverage_recording {
+                        let duration_ms = match &self.coverage.recording {
                             CoverageRecordingState::Recording { duration_ms, .. } => *duration_ms,
                             _ => 0,
                         };
@@ -143,12 +143,12 @@ impl Shell {
                         let recording = match self.bundle() {
                             Some(b) => CoverageRecording::from_rows(duration_ms, &rows, b),
                             None => {
-                                self.coverage_recording =
+                                self.coverage.recording =
                                     CoverageRecordingState::Failed("no bundle loaded".into());
                                 return None;
                             }
                         };
-                        self.coverage_recording =
+                        self.coverage.recording =
                             CoverageRecordingState::Loaded(Arc::new(recording));
                         // No script-unload here. Spawning a
                         // detached `std::thread` to call
@@ -169,7 +169,7 @@ impl Shell {
                 }
             }
             glass_frida::SessionEvent::ScriptError { description, .. } => {
-                self.coverage_recording = CoverageRecordingState::Failed(description);
+                self.coverage.recording = CoverageRecordingState::Failed(description);
                 None
             }
             // ScriptLog never reaches here (didn't match
@@ -187,7 +187,7 @@ impl Shell {
     /// global event pump on every tick so it doesn't need a
     /// dedicated timer.
     pub(crate) fn coverage_watchdog_tick(&mut self) -> bool {
-        let (started_at, duration_ms) = match &self.coverage_recording {
+        let (started_at, duration_ms) = match &self.coverage.recording {
             CoverageRecordingState::Recording {
                 started_at,
                 duration_ms,
@@ -200,7 +200,7 @@ impl Shell {
         // for "the target died" not "Stalker is just slow".
         let deadline = std::time::Duration::from_millis(duration_ms.saturating_add(30_000));
         if started_at.elapsed() >= deadline {
-            self.coverage_recording = CoverageRecordingState::Failed(format!(
+            self.coverage.recording = CoverageRecordingState::Failed(format!(
                 "no result within {}ms (target may have crashed under \
                      Stalker, or the session detached silently)",
                 duration_ms.saturating_add(30_000)

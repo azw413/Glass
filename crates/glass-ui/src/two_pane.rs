@@ -298,8 +298,8 @@ pub fn render_two_pane(
                 artifact: artifact.clone(),
                 shell: cx.entity().downgrade(),
                 selected_row,
-                disasm_edit: shell.disasm_edit.clone(),
-                hex_edit: shell.hex_edit.clone(),
+                disasm_edit: shell.editing.disasm.clone(),
+                hex_edit: shell.editing.hex.clone(),
             };
             // `paged` is None on the first frame after tab
             // open (before `ensure_active_tab_lines` runs);
@@ -421,8 +421,8 @@ pub fn render_two_pane(
                                 artifact: artifact.clone(),
                                 shell: cx.entity().downgrade(),
                                 selected_row,
-                                disasm_edit: shell.disasm_edit.clone(),
-                                hex_edit: shell.hex_edit.clone(),
+                                disasm_edit: shell.editing.disasm.clone(),
+                                hex_edit: shell.editing.hex.clone(),
                             };
                             list(scroll, move |index, _window, _cx| {
                                 // page_for_row_blocking materialises

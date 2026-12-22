@@ -584,14 +584,14 @@ fn spawn_device_poll(shell: &gpui::Entity<Shell>, cx: &mut App) {
     // Snapshot the manager handle once outside the loop —
     // `Arc::clone` is cheap and avoids re-entering the entity
     // every tick just to grab it.
-    let manager = cx.update_entity(shell, |s, _cx| s.device_manager.clone());
+    let manager = cx.update_entity(shell, |s, _cx| s.device.manager.clone());
     cx.spawn(async move |cx| {
         // Probe backend status once at startup. Manager
         // re-uses cached info on subsequent calls.
         if let Some(entity) = weak.upgrade() {
             let status = manager.backend_status();
             cx.update_entity(&entity, |shell, cx| {
-                shell.device_backend_status = status;
+                shell.device.backend_status = status;
                 cx.notify();
             });
         }
@@ -611,12 +611,12 @@ fn spawn_device_poll(shell: &gpui::Entity<Shell>, cx: &mut App) {
                 // If the selected device disappeared, drop it
                 // back to None so the chip flips to "No device"
                 // instead of pretending we're still attached.
-                if let Some(id) = shell.selected_device.clone() {
+                if let Some(id) = shell.device.selected.clone() {
                     if !snapshot.iter().any(|d| d.id == id) {
-                        shell.selected_device = None;
+                        shell.device.selected = None;
                     }
                 }
-                shell.device_snapshot = snapshot;
+                shell.device.snapshot = snapshot;
                 cx.notify();
             });
         }
@@ -631,7 +631,7 @@ fn spawn_device_poll(shell: &gpui::Entity<Shell>, cx: &mut App) {
 /// to show up in the chip within a reasonable interval.
 ///
 /// Only probes when `Shell.selected_device` is `Some`. Result
-/// goes into `Shell.frida_probes`; the chip reads from there
+/// goes into `Shell.device.frida_probes`; the chip reads from there
 /// at render time.
 fn spawn_frida_probe(shell: &gpui::Entity<Shell>, cx: &mut App) {
     let weak = shell.downgrade();
@@ -650,8 +650,9 @@ fn spawn_frida_probe(shell: &gpui::Entity<Shell>, cx: &mut App) {
             // Decide whether the selected device needs a probe.
             // Pull the answer out of the Shell synchronously.
             let target = cx.update_entity(&entity, |shell, _cx| {
-                let id = shell.selected_device.clone()?;
+                let id = shell.device.selected.clone()?;
                 let stale = shell
+                    .device
                     .frida_probes
                     .get(&id)
                     .map(|c| c.probed_at.elapsed() >= PROBE_TTL)
@@ -678,7 +679,7 @@ fn spawn_frida_probe(shell: &gpui::Entity<Shell>, cx: &mut App) {
                     .and_then(|m| m.package_name().map(|s| s.to_string()))
             });
             let device_manager =
-                cx.update_entity(&entity, |shell, _cx| shell.device_manager.clone());
+                cx.update_entity(&entity, |shell, _cx| shell.device.manager.clone());
             // Run the actual frida call on a dedicated OS
             // thread, with a hard timeout on the async side.
             // frida-core's `enumerate_processes` can block
@@ -734,7 +735,7 @@ fn spawn_frida_probe(shell: &gpui::Entity<Shell>, cx: &mut App) {
             let final_result =
                 reconcile_gadget_via_adb(&id, result, package_name.as_deref(), &device_manager);
             cx.update_entity(&entity, |shell, cx| {
-                shell.frida_probes.insert(
+                shell.device.frida_probes.insert(
                     id,
                     crate::FridaProbeCache {
                         result: final_result,
@@ -836,7 +837,7 @@ fn spawn_debug_dock_pump(shell: &gpui::Entity<Shell>, cx: &mut App) {
             // borrow on Shell.
             let session_opt: Option<glass_frida::Session> = cx
                 .update_entity(&entity, |shell, _cx| {
-                    shell.debug_dock.as_ref().and_then(|d| d.session.clone())
+                    shell.device.dock.as_ref().and_then(|d| d.session.clone())
                 });
             let events = session_opt
                 .as_ref()
@@ -1069,7 +1070,7 @@ fn invocation_from_payload(payload: &serde_json::Value) -> crate::traces::Invoca
 /// Append a line to the dock log. Wraps the borrow dance so
 /// callers in this module can just pass a string.
 fn push_dock_log_line(shell: &mut Shell, line: String) {
-    if let Some(dock) = shell.debug_dock.as_mut() {
+    if let Some(dock) = shell.device.dock.as_mut() {
         dock.log.push(line);
         const MAX: usize = 200;
         if dock.log.len() > MAX {
