@@ -445,6 +445,14 @@ fn json_string(s: &str) -> String {
     serde_json::to_string(s).unwrap_or_else(|_| "\"\"".to_string())
 }
 
+fn normalise_bridge_line_endings(bundle: &str) -> std::borrow::Cow<'_, str> {
+    if bundle.contains("\r\n") {
+        std::borrow::Cow::Owned(bundle.replace("\r\n", "\n"))
+    } else {
+        std::borrow::Cow::Borrowed(bundle)
+    }
+}
+
 /// Bundled frida-java-bridge in frida-compile's `📦` format.
 /// We don't ship this verbatim — instead, [`build_bridged_script`]
 /// substitutes the bundle's `entry.js` content for our own
@@ -469,7 +477,8 @@ pub const JAVA_BRIDGE_BUNDLE: &str = include_str!("../assets/frida-java-bridge.j
 /// rewrite the manifest's byte count. The other modules and
 /// re-exports stay untouched.
 pub fn build_bridged_script(user_body: &str) -> String {
-    let bundle = JAVA_BRIDGE_BUNDLE;
+    let bundle_cow = normalise_bridge_line_endings(JAVA_BRIDGE_BUNDLE);
+    let bundle = bundle_cow.as_ref();
     // We want to:
     //   1. Find the manifest line for /entry.js.
     //   2. Skip past the manifest (everything up to + including
@@ -531,6 +540,12 @@ pub fn build_bridged_script(user_body: &str) -> String {
 #[cfg(test)]
 mod bridge_tests {
     use super::*;
+
+    #[test]
+    fn crlf_bridge_line_endings_normalise_to_lf() {
+        let normalised = normalise_bridge_line_endings("📦\r\n1 /entry.js\r\n");
+        assert_eq!(normalised.as_ref(), "📦\n1 /entry.js\n");
+    }
 
     #[test]
     fn bridged_script_contains_user_body() {
