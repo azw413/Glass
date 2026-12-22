@@ -22,7 +22,7 @@
 
 use gpui::{px, Context, Pixels};
 
-use crate::shell_actions::SmaliMemberKind;
+use crate::shell_analysis::SmaliMemberKind;
 use crate::{LeafId, LeafKind, Shell, Tab, TabKind};
 
 impl Shell {

@@ -381,7 +381,7 @@ fn render_smali_change_row(
                     this.navigate_to_smali_member(
                         artifact_for_click.clone(),
                         class_for_click.clone(),
-                        crate::shell_actions::SmaliMemberKind::Field {
+                        crate::shell_analysis::SmaliMemberKind::Field {
                             name: name.clone(),
                             signature: signature.clone(),
                         },
@@ -392,7 +392,7 @@ fn render_smali_change_row(
                     this.navigate_to_smali_member(
                         artifact_for_click.clone(),
                         class_for_click.clone(),
-                        crate::shell_actions::SmaliMemberKind::Method {
+                        crate::shell_analysis::SmaliMemberKind::Method {
                             name: name.clone(),
                             signature: signature.clone(),
                         },

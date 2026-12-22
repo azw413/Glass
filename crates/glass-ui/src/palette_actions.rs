@@ -21,7 +21,7 @@ use std::time::Duration;
 use gpui::{px, Context, ListAlignment, ListState, Window};
 
 use crate::search::SearchJump;
-use crate::shell_actions::{
+use crate::shell_analysis::{
     build_dex_caller_entries, build_dex_field_entries, build_native_xref_entries,
 };
 use crate::SearchEntry;

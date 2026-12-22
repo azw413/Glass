@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use gpui::{Context, SharedString};
 
-use crate::shell_actions::{
+use crate::shell_analysis::{
     build_dex_caller_entries, build_dex_field_entries, build_native_xref_entries,
 };
 use crate::{Shell, Tab, TabKind};

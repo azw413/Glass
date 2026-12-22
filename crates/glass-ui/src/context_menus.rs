@@ -18,7 +18,7 @@
 use gpui::{Context, Pixels, SharedString};
 
 use crate::context_menu::{ContextMenuItem, ContextMenuState};
-use crate::shell_actions::preview_string_at;
+use crate::shell_analysis::preview_string_at;
 use crate::{LeafId, Shell};
 
 impl Shell {

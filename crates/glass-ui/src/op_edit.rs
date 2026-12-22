@@ -14,7 +14,7 @@
 
 use gpui::{Context, SharedString};
 
-use crate::shell_actions::COMMON_EXTERNAL_TYPES;
+use crate::shell_analysis::COMMON_EXTERNAL_TYPES;
 use crate::{Shell, TabKind};
 
 impl Shell {
