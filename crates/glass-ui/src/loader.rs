@@ -297,24 +297,14 @@ fn snapshot_apk_with_progress(
             }];
             let section_infos = native_sections.get(&lib_aid).cloned().unwrap_or_default();
             for sec in &section_infos {
-                if !matches!(sec.kind, NativeSectionKind::Text) {
+                let Some(kind) = native_section_leaf_kind(&lib_aid, sec, listable) else {
                     continue;
-                }
+                };
                 let leaf_id = LeafId(bodies.len());
                 bodies.push(SharedString::from(""));
                 origins.push(SharedString::from(format!("lib/{}", lib.abi)));
                 labels.push(SharedString::from(sec.name.to_string()));
-                if listable {
-                    kinds.push(LeafKind::Listing {
-                        artifact: lib_aid.clone(),
-                        section: sec.name.to_string(),
-                    });
-                } else {
-                    kinds.push(LeafKind::Hex {
-                        artifact: lib_aid.clone(),
-                        section: sec.name.to_string(),
-                    });
-                }
+                kinds.push(kind);
                 children.push(Node::Leaf {
                     label: SharedString::from(sec.name.to_string()),
                     leaf_id,
@@ -533,24 +523,14 @@ fn snapshot_ipa_with_progress(
             leaf_id: overview_id,
         }];
         for sec in &section_infos {
-            if !matches!(sec.kind, NativeSectionKind::Text) {
+            let Some(kind) = native_section_leaf_kind(&aid, sec, listable) else {
                 continue;
-            }
+            };
             let leaf_id = LeafId(bodies.len());
             bodies.push(SharedString::from(""));
             origins.push(SharedString::from(origin.clone()));
             labels.push(SharedString::from(sec.name.to_string()));
-            if listable {
-                kinds.push(LeafKind::Listing {
-                    artifact: aid.clone(),
-                    section: sec.name.to_string(),
-                });
-            } else {
-                kinds.push(LeafKind::Hex {
-                    artifact: aid.clone(),
-                    section: sec.name.to_string(),
-                });
-            }
+            kinds.push(kind);
             children.push(Node::Leaf {
                 label: SharedString::from(sec.name.to_string()),
                 leaf_id,
@@ -971,6 +951,42 @@ fn is_listable(arch: mcforge::container::Architecture) -> bool {
     matches!(arch, A::Aarch64 | A::Arm | A::X86_64 | A::X86)
 }
 
+/// Decide which tree leaf a native analysis range should expose.
+///
+/// Real sectioned binaries keep the existing compact tree: only text
+/// sections become leaves; data remains reachable through the section map.
+/// Sectionless ELFs are different because the coarse segments are the only
+/// navigable structure the artifact has, so every file-backed inferred
+/// segment becomes a leaf. Executable segments prefer a listing when the
+/// architecture is decodable; everything else opens hex.
+fn native_section_leaf_kind(
+    artifact: &glass_db::ArtifactId,
+    sec: &SectionInfo,
+    listable: bool,
+) -> Option<LeafKind> {
+    let section = sec.name.to_string();
+    if matches!(sec.kind, NativeSectionKind::Text) {
+        return Some(if listable {
+            LeafKind::Listing {
+                artifact: artifact.clone(),
+                section,
+            }
+        } else {
+            LeafKind::Hex {
+                artifact: artifact.clone(),
+                section,
+            }
+        });
+    }
+    if sec.is_inferred() && !matches!(sec.kind, NativeSectionKind::Bss) {
+        return Some(LeafKind::Hex {
+            artifact: artifact.clone(),
+            section,
+        });
+    }
+    None
+}
+
 /// Seed addresses used for ISA-dependent precomputation.
 ///
 /// Symbol tables are the normal source. For a sectionless ELF there may be
@@ -1124,26 +1140,14 @@ pub fn snapshot_arm64(bin: Arm64Binary) -> Result<LoadedBundle> {
     });
     let _ = body; // legacy: built earlier; no longer used now that Listing reads from text_sections
     for sec in &section_infos {
-        if !matches!(sec.kind, NativeSectionKind::Text) {
+        let Some(kind) = native_section_leaf_kind(&aid, sec, listable) else {
             continue;
-        }
+        };
         let leaf_id = LeafId(bodies.len());
         bodies.push(SharedString::from(""));
         origins.push(origin.clone());
         labels_v.push(SharedString::from(sec.name.to_string()));
-        // Disassemble only the arches we can decode; route unsupported
-        // architectures to the hex view over the same section bytes.
-        if listable {
-            kinds_v.push(LeafKind::Listing {
-                artifact: aid.clone(),
-                section: sec.name.to_string(),
-            });
-        } else {
-            kinds_v.push(LeafKind::Hex {
-                artifact: aid.clone(),
-                section: sec.name.to_string(),
-            });
-        }
+        kinds_v.push(kind);
         tree_roots.push(Node::Leaf {
             label: SharedString::from(sec.name.to_string()),
             leaf_id,

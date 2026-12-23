@@ -74,6 +74,14 @@ fn sectionless_elf_uses_load_segments_for_listing_and_hex() {
         )),
         "the tree should expose the executable segment as a listing leaf"
     );
+    assert!(
+        bundle.kinds.iter().any(|kind| matches!(
+            kind,
+            LeafKind::Hex { section, .. }
+                if section.starts_with("LOAD[") && !section.contains("r-x")
+        )),
+        "the tree should expose non-executable segments as hex leaves"
+    );
 
     let search = glass_ui::build_search_index(&bundle);
     assert!(
