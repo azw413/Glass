@@ -25,6 +25,7 @@ mod context_menus;
 mod copy;
 mod coverage_actions;
 mod coverage_layout;
+mod coverage_model;
 mod coverage_view;
 mod debug_dock;
 mod device_picker;

@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use gpui::Context;
 
-use crate::coverage_view::{CoverageRecording, CoverageRecordingState};
+use crate::coverage_model::{CoverageRecording, CoverageRecordingState};
 use crate::Shell;
 
 impl Shell {

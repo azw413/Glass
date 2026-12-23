@@ -1,6 +1,6 @@
 use gpui::SharedString;
 
-use crate::coverage_view::{
+use crate::coverage_model::{
     ClassRect, DexContent, Island, IslandKind, MosaicLayout, PackageRect, WorldTile,
 };
 use crate::LoadedBundle;

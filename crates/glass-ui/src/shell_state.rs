@@ -27,13 +27,13 @@ pub(crate) struct CoverageState {
     /// so one camera here suffices. The camera also owns the
     /// canvas's viewport bounds (refreshed each frame by the
     /// measure-canvas hook).
-    pub(crate) camera: crate::coverage_view::CoverageCamera,
+    pub(crate) camera: crate::coverage_model::CoverageCamera,
     /// Cached world-space mosaic layout for the global view.
     /// The string key identifies the bundle (bundle_id when
     /// present, display_label as a fallback) so reopening a
     /// different bundle invalidates the cache. `Arc` so the
     /// per-frame render path doesn't clone the tile vec.
-    pub(crate) layout: Option<(String, Arc<crate::coverage_view::MosaicLayout>)>,
+    pub(crate) layout: Option<(String, Arc<crate::coverage_model::MosaicLayout>)>,
     /// Cache key of the layout currently being built on a
     /// background task. Used to avoid kicking off multiple
     /// concurrent builds across rapid repaints — the render
@@ -46,7 +46,7 @@ pub(crate) struct CoverageState {
     /// `Loaded` once results have come back. Mutually
     /// exclusive — starting a new recording replaces any
     /// existing result.
-    pub(crate) recording: crate::coverage_view::CoverageRecordingState,
+    pub(crate) recording: crate::coverage_model::CoverageRecordingState,
     /// User's last-chosen recording duration in ms.
     /// Persisted here so the toolbar field doesn't reset
     /// between recordings.
@@ -70,10 +70,10 @@ impl CoverageState {
     pub(crate) fn new() -> Self {
         Self {
             section_bar_bounds: Bounds::default(),
-            camera: crate::coverage_view::CoverageCamera::default(),
+            camera: crate::coverage_model::CoverageCamera::default(),
             layout: None,
             layout_building: None,
-            recording: crate::coverage_view::CoverageRecordingState::Idle,
+            recording: crate::coverage_model::CoverageRecordingState::Idle,
             duration_ms: 2000,
             hovered_section: None,
             bar_cursor_addr: None,
