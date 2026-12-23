@@ -64,7 +64,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        # Use the Intel macOS image for test coverage: GitHub's arm64
+        # macOS pool is capacity-constrained and jobs often time out
+        # before acquiring a runner. Release packaging still builds on
+        # macos-latest so the distributed app remains Apple-silicon native.
+        os: [macos-15-intel, windows-latest]
     steps:
       - uses: actions/checkout@v4
 
