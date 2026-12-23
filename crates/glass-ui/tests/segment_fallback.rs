@@ -116,3 +116,43 @@ fn normal_elf_sections_remain_authoritative() {
         .text_sections
         .contains_key(&(artifact, ".text".to_string())));
 }
+
+#[test]
+fn overlapping_segment_extents_do_not_amplify_memory() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/corpus/x86_64/libglass_x86_64-noshtab.so");
+    let mut bytes = std::fs::read(path).expect("read fixture");
+    let phoff = u64::from_le_bytes(bytes[0x20..0x28].try_into().unwrap()) as usize;
+    let phentsize = u16::from_le_bytes(bytes[0x36..0x38].try_into().unwrap()) as usize;
+    let phnum = u16::from_le_bytes(bytes[0x38..0x3a].try_into().unwrap()) as usize;
+    let first_load = (0..phnum)
+        .map(|i| phoff + i * phentsize)
+        .find(|&off| u32::from_le_bytes(bytes[off..off + 4].try_into().unwrap()) == 1)
+        .expect("fixture has a PT_LOAD header");
+
+    // Turn every program header into the same whole-remaining-file LOAD.
+    // The fallback must not copy that overlapping extent once per header.
+    let mut template = bytes[first_load..first_load + phentsize].to_vec();
+    let file_offset = u64::from_le_bytes(template[8..16].try_into().unwrap()) as usize;
+    let extent = (bytes.len() - file_offset) as u64;
+    template[32..40].copy_from_slice(&extent.to_le_bytes());
+    template[40..48].copy_from_slice(&extent.to_le_bytes());
+    for i in 0..phnum {
+        let off = phoff + i * phentsize;
+        bytes[off..off + phentsize].copy_from_slice(&template);
+    }
+
+    let bin = Arm64Binary::from_bytes("overlapping-segments.so".into(), bytes)
+        .expect("parse overlapping-segment ELF");
+    let bundle = glass_ui::snapshot_arm64(bin).expect("snapshot overlapping-segment ELF");
+    let artifact = bundle.artifact_ids[0].clone();
+    let sections = bundle
+        .native_sections
+        .get(&artifact)
+        .expect("native section metadata");
+    assert_eq!(
+        sections.len(),
+        2,
+        "copy budget should admit overlap slack but drop repeated whole-file extents"
+    );
+}

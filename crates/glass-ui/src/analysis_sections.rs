@@ -83,11 +83,27 @@ pub(crate) fn analysis_sections(
         return Vec::new();
     };
 
-    elf.program_headers
-        .iter()
-        .enumerate()
-        .filter_map(|(index, ph)| segment_section(binary_bytes, index, ph))
-        .collect()
+    // Valid PT_LOAD file extents are essentially disjoint, so their total
+    // file-backed size is proportional to the input size. A malformed ELF
+    // can however declare many overlapping whole-file segments; copying each
+    // range independently would turn a small file into a large memory
+    // amplification. Allow normal overlap slack but keep total copied bytes
+    // linear in the input size.
+    let copy_budget = (binary_bytes.len() as u64).saturating_mul(2);
+    let mut copied_bytes = 0u64;
+    let mut out = Vec::new();
+    for (index, ph) in elf.program_headers.iter().enumerate() {
+        let Some(section) = segment_section(binary_bytes, index, ph) else {
+            continue;
+        };
+        let file_size = section.file_size.unwrap_or(0);
+        if copied_bytes.saturating_add(file_size) > copy_budget {
+            continue;
+        }
+        copied_bytes += file_size;
+        out.push(section);
+    }
+    out
 }
 
 fn segment_section(
