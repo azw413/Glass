@@ -908,6 +908,8 @@ fn build_section_info(sections: &[AnalysisSection]) -> Vec<SectionInfo> {
             size: s.size,
             kind: s.kind,
             provenance: s.provenance,
+            file_offset: s.file_offset,
+            file_size: s.file_size,
             fraction: if total == 0 {
                 0.
             } else {

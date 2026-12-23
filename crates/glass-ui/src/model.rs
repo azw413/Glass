@@ -405,6 +405,11 @@ pub struct SectionInfo {
     /// Where this range came from. Real containers usually use section
     /// headers; stripped ELFs fall back to loadable program segments.
     pub provenance: SectionProvenance,
+    /// File-backed extent when the range was synthesized from a program
+    /// header. The difference between `size` and `file_size` is the
+    /// zero-filled memory tail.
+    pub file_offset: Option<u64>,
+    pub file_size: Option<u64>,
     /// Convenience: this section's percentage of the artifact's total
     /// section span. Precomputed so the renderer is O(N).
     pub fraction: f32,

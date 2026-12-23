@@ -41,6 +41,8 @@ fn sectionless_elf_uses_load_segments_for_listing_and_hex() {
     assert!(text.name.contains("r-x"));
     assert_eq!(text.address, 0x1000);
     assert_eq!(text.size, 0x159);
+    assert_eq!(text.file_offset, Some(0x1000));
+    assert_eq!(text.file_size, Some(0x159));
 
     let text_name = text.name.to_string();
     let key = (artifact.clone(), text_name.clone());

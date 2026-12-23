@@ -576,6 +576,14 @@ fn build_section_tooltip(
             "inferred from PT_LOAD · approximate {} range",
             sec.provenance.label()
         )));
+        if let (Some(file_offset), Some(file_size)) = (sec.file_offset, sec.file_size) {
+            let file_end = file_offset.saturating_add(file_size);
+            let zero_fill = sec.size.saturating_sub(file_size);
+            body = body.child(div().text_color(dim).child(format!(
+                "file 0x{:x} – 0x{:x} · zero-fill {} bytes",
+                file_offset, file_end, zero_fill
+            )));
+        }
     }
 
     if let Some(addr) = shell.coverage.bar_cursor_addr {

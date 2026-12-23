@@ -31,6 +31,11 @@ pub(crate) struct AnalysisSection {
     pub bytes: Arc<Vec<u8>>,
     pub kind: NativeSectionKind,
     pub provenance: SectionProvenance,
+    /// File-backed extent for segment-synthesized ranges. `None` for real
+    /// container sections because mcforge's neutral section model does not
+    /// retain a format-independent file offset.
+    pub file_offset: Option<u64>,
+    pub file_size: Option<u64>,
 }
 
 impl AnalysisSection {
@@ -65,6 +70,8 @@ pub(crate) fn analysis_sections(
                 bytes: Arc::new(sec.bytes.clone()),
                 kind: NativeSectionKind::from_container(sec.kind),
                 provenance: SectionProvenance::SectionHeader,
+                file_offset: None,
+                file_size: None,
             })
             .collect();
     }
@@ -117,6 +124,8 @@ fn segment_section(
         bytes: Arc::new(binary_bytes[start..end].to_vec()),
         kind,
         provenance: SectionProvenance::ElfProgramHeader,
+        file_offset: Some(ph.p_offset),
+        file_size: Some(ph.p_filesz),
     })
 }
 
