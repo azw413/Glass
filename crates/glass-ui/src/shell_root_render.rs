@@ -424,218 +424,25 @@ impl Render for Shell {
                 this.toggle_palette(window, cx);
             }))
             .on_action(cx.listener(|this, _: &PaletteClose, _w, cx| {
-                // Esc cancels an in-flight disasm / hex edit before
-                // doing anything else — the inline TextInput visually
-                // dominates so it should be the first thing dismissed.
-                if this.editing.disasm.is_some() {
-                    this.cancel_disasm_edit(cx);
-                    return;
-                }
-                if this.editing.hex.is_some() {
-                    this.cancel_hex_edit(cx);
-                    return;
-                }
-                if this
-                    .editing
-                    .annotation_stack
-                    .as_ref()
-                    .is_some_and(|s| !s.frames.is_empty())
-                {
-                    this.cancel_annotation_frame(cx);
-                    return;
-                }
-                if this.editing.class_decl.is_some() {
-                    this.cancel_class_decl_edit(cx);
-                    return;
-                }
-                if this.editing.field.is_some() {
-                    this.cancel_field_edit(cx);
-                    return;
-                }
-                if this.editing.method.is_some() {
-                    this.cancel_method_edit(cx);
-                    return;
-                }
-                if this.editing.op.is_some() {
-                    // Progressive cancel: if the dropdown is up,
-                    // collapse it first so the user can keep
-                    // typing in the editor. A second Esc closes
-                    // the editor proper.
-                    let has_suggestions = this
-                        .editing
-                        .op
-                        .as_ref()
-                        .is_some_and(|e| !e.suggestions.is_empty());
-                    if has_suggestions {
-                        if let Some(state) = this.editing.op.as_mut() {
-                            state.suggestions.clear();
-                            state.suggestion_selected = 0;
-                            cx.notify();
-                        }
-                        return;
-                    }
-                    this.cancel_op_edit(cx);
-                    return;
-                }
-                if this.changes_dialog_open {
-                    this.close_changes_dialog(cx);
-                    return;
-                }
-                // Esc closes any annotation-edit cleanly first; the
-                // palette-as-editor case is unambiguous because the
-                // edit's chip is already showing in place of the
-                // normal results list.
-                if this.editing.annotation.is_some() {
-                    this.cancel_annotation_edit(cx);
-                    return;
-                }
-                // Esc on a scoped palette first clears the scope —
-                // back to bundle-wide search. Only a second Esc
-                // closes the palette outright.
-                if this.palette.open && this.palette.scope.is_some() {
-                    this.clear_palette_scope(cx);
-                    return;
-                }
-                this.close_palette(cx);
-                this.close_context_menu(cx);
-                this.close_about(cx);
-                this.close_colour_picker(cx);
+                this.route_escape_key(cx);
             }))
             .on_action(cx.listener(|this, _: &PaletteUp, _w, cx| {
-                // Priority order: disasm suggestions → palette →
-                // listing-row selection.
-                if this.editing.disasm.is_some() {
-                    this.move_disasm_suggestion_pub(-1, cx);
-                    return;
-                }
-                // While the op-edit inline editor is open the arrow
-                // keys should stay inside its TextInput — without
-                // this guard they fall through and shift the row
-                // selection underneath the editor.
-                if this.editing.op.is_some() {
-                    op_editor::handle_named_key(this, "up", cx);
-                    return;
-                }
-                // Code editor (script / smali) wants vertical
-                // motion to move the caret, not the palette /
-                // listing selection.
-                if this.active_tab_is_code_editor() {
-                    this.code_editor_handle_named_key("up", cx);
-                    return;
-                }
-                if this.palette.open {
-                    this.palette_move(-1, cx);
-                    return;
-                }
-                this.move_listing_selection(-1, cx);
+                this.route_vertical_key("up", -1, cx);
             }))
             .on_action(cx.listener(|this, _: &PaletteDown, _w, cx| {
-                if this.editing.disasm.is_some() {
-                    this.move_disasm_suggestion_pub(1, cx);
-                    return;
-                }
-                if this.editing.op.is_some() {
-                    op_editor::handle_named_key(this, "down", cx);
-                    return;
-                }
-                if this.active_tab_is_code_editor() {
-                    this.code_editor_handle_named_key("down", cx);
-                    return;
-                }
-                if this.palette.open {
-                    this.palette_move(1, cx);
-                    return;
-                }
-                this.move_listing_selection(1, cx);
+                this.route_vertical_key("down", 1, cx);
             }))
             .on_action(cx.listener(|this, _: &ListingPageUp, _w, cx| {
-                if this.active_tab_is_code_editor() {
-                    this.code_editor_page_scroll(-1, cx);
-                    return;
-                }
-                this.listing_page_scroll(-1, cx);
+                this.route_page_scroll_key(-1, cx);
             }))
             .on_action(cx.listener(|this, _: &ListingPageDown, _w, cx| {
-                if this.active_tab_is_code_editor() {
-                    this.code_editor_page_scroll(1, cx);
-                    return;
-                }
-                this.listing_page_scroll(1, cx);
+                this.route_page_scroll_key(1, cx);
             }))
             .on_action(cx.listener(|this, _: &HexCursorLeft, _w, cx| {
-                // Class-decl / field popovers steal Left for caret
-                // movement inside the focused input. Other edits /
-                // palette also need the key for their own buffers.
-                if this
-                    .editing
-                    .annotation_stack
-                    .as_ref()
-                    .is_some_and(|s| !s.frames.is_empty())
-                {
-                    annotation_popover::handle_named_key(this, "left", cx);
-                    return;
-                }
-                if this.editing.class_decl.is_some() {
-                    class_decl_popover::handle_named_key(this, "left", cx);
-                    return;
-                }
-                if this.editing.field.is_some() {
-                    field_popover::handle_named_key(this, "left", cx);
-                    return;
-                }
-                if this.editing.method.is_some() {
-                    method_popover::handle_named_key(this, "left", cx);
-                    return;
-                }
-                if this.editing.op.is_some() {
-                    op_editor::handle_named_key(this, "left", cx);
-                    return;
-                }
-                if this.active_tab_is_code_editor() {
-                    this.code_editor_handle_named_key("left", cx);
-                    return;
-                }
-                if this.editing.disasm.is_some() || this.editing.hex.is_some() || this.palette.open
-                {
-                    return;
-                }
-                this.hex_move_byte(-1, cx);
+                this.route_hex_cursor_key("left", -1, cx);
             }))
             .on_action(cx.listener(|this, _: &HexCursorRight, _w, cx| {
-                if this
-                    .editing
-                    .annotation_stack
-                    .as_ref()
-                    .is_some_and(|s| !s.frames.is_empty())
-                {
-                    annotation_popover::handle_named_key(this, "right", cx);
-                    return;
-                }
-                if this.editing.class_decl.is_some() {
-                    class_decl_popover::handle_named_key(this, "right", cx);
-                    return;
-                }
-                if this.editing.field.is_some() {
-                    field_popover::handle_named_key(this, "right", cx);
-                    return;
-                }
-                if this.editing.method.is_some() {
-                    method_popover::handle_named_key(this, "right", cx);
-                    return;
-                }
-                if this.editing.op.is_some() {
-                    op_editor::handle_named_key(this, "right", cx);
-                    return;
-                }
-                if this.active_tab_is_code_editor() {
-                    this.code_editor_handle_named_key("right", cx);
-                    return;
-                }
-                if this.editing.disasm.is_some() || this.editing.hex.is_some() || this.palette.open
-                {
-                    return;
-                }
-                this.hex_move_byte(1, cx);
+                this.route_hex_cursor_key("right", 1, cx);
             }))
             // ⌘1 / ⌘2 switch palette modes when the palette is
             // open. Only the palette-open guard prevents the
@@ -678,162 +485,14 @@ impl Render for Shell {
             // globally because the action keymap consumes Enter
             // before our on_key_down listener has a chance to see it.
             .on_action(cx.listener(|this, _: &PaletteActivate, _w, cx| {
-                // Priority order:
-                //   1. Disasm suggestion highlight (insert it)
-                //   2. Disasm edit in flight (commit it)
-                //   3. Hex edit in flight (commit it)
-                //   4. Palette open (activate selection)
-                //   5. Listing row selected (open it for editing)
-                if let Some(e) = this.editing.disasm.as_ref() {
-                    if !e.suggestions.is_empty() {
-                        this.commit_disasm_suggestion_pub(cx);
-                        return;
-                    }
-                    this.commit_disasm_edit(cx);
-                    return;
-                }
-                if this.editing.hex.is_some() {
-                    this.commit_hex_edit(cx);
-                    return;
-                }
-                // The inline op-edit's Enter has to win against the
-                // listing-row "edit selected line" handler below.
-                // Without this, the action keymap routes Enter
-                // straight past us into `edit_selected_listing_row`
-                // and the op-edit input never sees it. The action
-                // binding is plain `enter` only (no modifiers), so
-                // Cmd-Enter still flows through the on_key_down
-                // listener and gets the "commit + insert below"
-                // treatment there.
-                if this.editing.op.is_some() {
-                    // Enter inside the op editor: if the
-                    // autocomplete dropdown is open, accept the
-                    // highlighted suggestion. Only commit the
-                    // edit when there's nothing to accept —
-                    // otherwise pressing Enter to pick e.g. a
-                    // register would also try to parse the
-                    // half-finished line.
-                    let has_suggestions = this
-                        .editing
-                        .op
-                        .as_ref()
-                        .is_some_and(|e| !e.suggestions.is_empty());
-                    if has_suggestions {
-                        this.accept_op_edit_suggestion(cx);
-                    } else {
-                        this.commit_op_edit(cx);
-                    }
-                    return;
-                }
-                if this.palette.open {
-                    this.palette_activate(cx);
-                    return;
-                }
-                if this.hex_open_edit_at_selection(cx) {
-                    return;
-                }
-                // If the selected row in the active smali tab is a
-                // class-declaration line, Enter opens the class-decl
-                // popover — mirrors the double-click behaviour.
-                if this.smali_open_class_decl_at_selection(cx) {
-                    return;
-                }
-                if this.smali_open_field_at_selection(cx) {
-                    return;
-                }
-                if this.smali_open_method_at_selection(cx) {
-                    return;
-                }
-                if this.smali_open_op_edit_at_selection(cx) {
-                    return;
-                }
-                this.edit_selected_listing_row(cx);
+                this.route_activate_key(cx);
             }))
             // Capture printable keystrokes for the palette query when
             // it's open. gpui doesn't have a turnkey text input for
             // arbitrary unicode in this revision — this is enough
             // for the palette.
             .on_key_down(cx.listener(|this, ev: &gpui::KeyDownEvent, _w, cx| {
-                let k = &ev.keystroke;
-                // Escape always closes the About modal first if it's
-                // up — beats palette handling.
-                if this.about_open && k.key == "escape" {
-                    this.close_about(cx);
-                    return;
-                }
-                // Disasm + hex edits capture all printable keystrokes
-                // while active. Enter/Esc are handled by their own
-                // actions above (PaletteActivate / PaletteClose) so
-                // they don't fall through here.
-                if this.editing.disasm.is_some() {
-                    this.disasm_edit_handle_key(k, cx);
-                    return;
-                }
-                if this.editing.hex.is_some() {
-                    this.hex_edit_handle_key(k, cx);
-                    return;
-                }
-                // Annotation stack sits on top of any parent
-                // popover, so it grabs keys first when active.
-                if this
-                    .editing
-                    .annotation_stack
-                    .as_ref()
-                    .is_some_and(|s| !s.frames.is_empty())
-                {
-                    annotation_popover::handle_key(this, k, cx);
-                    return;
-                }
-                if this.editing.class_decl.is_some() {
-                    class_decl_popover::handle_key(this, k, cx);
-                    return;
-                }
-                if this.editing.field.is_some() {
-                    field_popover::handle_key(this, k, cx);
-                    return;
-                }
-                if this.editing.method.is_some() {
-                    method_popover::handle_key(this, k, cx);
-                    return;
-                }
-                if this.editing.op.is_some() {
-                    op_editor::handle_key(this, k, cx);
-                    return;
-                }
-                // Script editor — when the active tab is a
-                // ScriptEditor, route all keystrokes (typing,
-                // arrows, backspace, etc.) into its rope-backed
-                // buffer. Wraps the chain *after* the
-                // popovers/op-edit because those overlay surfaces
-                // should win when both are active.
-                if this.code_editor_handle_key(ev, cx) {
-                    return;
-                }
-                if !this.palette.open {
-                    return;
-                }
-                // Palette-global chords that beat the editor:
-                //   Tab in Binary+Asm → commit autocomplete template
-                //   ⌘B in Binary → toggle bytes / asm grammar
-                // Everything else (typing, ⌘V, arrows, etc.) is
-                // forwarded to the active TextInput.
-                if k.key == "tab"
-                    && this.palette.mode == PaletteMode::Binary
-                    && this.palette.bin_grammar == BinaryGrammar::Asm
-                    && this.editing.annotation.is_none()
-                {
-                    this.palette_asm_commit_template(cx);
-                    return;
-                }
-                if k.modifiers.platform
-                    && k.key == "b"
-                    && this.palette.mode == PaletteMode::Binary
-                    && this.editing.annotation.is_none()
-                {
-                    this.palette_toggle_bin_grammar(cx);
-                    return;
-                }
-                this.palette_handle_key(k, cx);
+                this.route_key_down(ev, cx);
             }))
             // Window-wide mouse tracking for the debug-dock
             // resize gesture. The 6px handle moves with the
