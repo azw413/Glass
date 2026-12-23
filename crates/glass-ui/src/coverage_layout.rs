@@ -17,12 +17,25 @@ pub fn build_mosaic_global(bundle: &LoadedBundle) -> MosaicLayout {
     // ---- Native candidates --------------------------------
     let mut all_native: Vec<(glass_db::ArtifactId, u64, SharedString, IslandKind)> = Vec::new();
     for (aid, sm) in bundle.symbol_maps.iter() {
-        let total_bytes: u64 = sm
+        let symbol_bytes: u64 = sm
             .iter()
             .filter(|s| matches!(s.kind, glass_arch_arm::SymbolKind::Function))
             .filter(|s| s.size > 0)
             .map(|s| s.size)
             .sum();
+        // Stripped binaries may expose no function symbols at all. Keep
+        // them visible as coarse executable-range islands rather than
+        // dropping them from the map entirely.
+        let total_bytes: u64 = if symbol_bytes != 0 {
+            symbol_bytes
+        } else {
+            bundle
+                .text_sections
+                .iter()
+                .filter(|((other_aid, _), _)| other_aid == aid)
+                .map(|(_, text)| text.bytes.len() as u64)
+                .sum()
+        };
         if total_bytes == 0 {
             continue;
         }
@@ -458,6 +471,25 @@ fn build_artifact_tiles(
             }
         })
         .collect();
+    // Coarse fallback for stripped binaries: no function symbols, but
+    // executable byte ranges are still known. Render one tile per text
+    // range; clicking it opens the range at its base address. This is
+    // intentionally less precise than function tiles and matches the
+    // milestone-1 segment fallback semantics.
+    if inputs.is_empty() {
+        inputs = bundle
+            .text_sections
+            .iter()
+            .filter(|((other_aid, _), _)| other_aid == artifact)
+            .map(|((_, section), text)| LayoutInput {
+                artifact: artifact.clone(),
+                section: section.clone(),
+                addr: text.base,
+                size: text.bytes.len() as u64,
+                name: SharedString::from(section.clone()),
+            })
+            .collect();
+    }
     if inputs.is_empty() || target_w <= 0. || target_h <= 0. {
         return Vec::new();
     }
@@ -692,4 +724,36 @@ fn find_containing_section(
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::build_mosaic_global;
+    use glass_arch_arm::Arm64Binary;
+    use std::path::PathBuf;
+
+    fn sectionless_x86_fixture() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/corpus/x86_64/libglass_x86_64-noshtab.so")
+    }
+
+    #[test]
+    fn stripped_binary_gets_coarse_executable_coverage_tile() {
+        let bin = Arm64Binary::open(sectionless_x86_fixture()).expect("open fixture");
+        let bundle = crate::loader::snapshot_arm64(bin).expect("snapshot");
+        let layout = build_mosaic_global(&bundle);
+        assert_eq!(layout.islands.len(), 1, "one native artifact island");
+        assert!(
+            layout
+                .tiles
+                .iter()
+                .any(|t| t.section.starts_with("LOAD[") && t.section.contains("r-x")),
+            "expected a coarse executable segment tile: {:?}",
+            layout
+                .tiles
+                .iter()
+                .map(|t| (&t.section, t.symbol_addr))
+                .collect::<Vec<_>>()
+        );
+    }
 }

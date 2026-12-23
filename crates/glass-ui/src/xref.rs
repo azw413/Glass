@@ -605,4 +605,24 @@ mod tests {
             assert_eq!(t & 1, 0);
         }
     }
+
+    #[test]
+    fn build_native_xrefs_sectionless_x86_uses_segment_listing_input() {
+        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/corpus/x86_64/libglass_x86_64-noshtab.so");
+        let bin = glass_arch_arm::Arm64Binary::open(path).expect("open fixture");
+        let bundle = crate::loader::snapshot_arm64(bin).expect("snapshot");
+        let artifact = bundle.artifact_ids[0].clone();
+        let progress = Arc::new(Mutex::new(XrefProgress {
+            label: "test".into(),
+            current: 0,
+            total: 0,
+        }));
+        let xrefs = build_native_xrefs(&bundle.text_sections, &bundle.data_sections, &progress);
+        let per_artifact = xrefs.get(&artifact).expect("artifact xref entry");
+        assert!(
+            !per_artifact.is_empty(),
+            "precomputed x86 segment instructions should produce xrefs"
+        );
+    }
 }

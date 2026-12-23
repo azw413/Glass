@@ -1,0 +1,108 @@
+//! Regression coverage for ELF binaries whose section-header table was
+//! stripped. The UI should fall back to PT_LOAD-backed analysis ranges
+//! instead of presenting the artifact as empty.
+
+use std::path::Path;
+
+use glass_arch_arm::Arm64Binary;
+use glass_ui::{LeafKind, NativeSectionKind, SectionProvenance};
+
+#[test]
+fn sectionless_elf_uses_load_segments_for_listing_and_hex() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/corpus/x86_64/libglass_x86_64-noshtab.so");
+    let bin = Arm64Binary::open(&path).expect("open stripped-section ELF");
+    assert!(
+        bin.container.sections.is_empty(),
+        "fixture must really have no container sections"
+    );
+
+    let bundle = glass_ui::snapshot_arm64(bin).expect("snapshot sectionless ELF");
+    let artifact = bundle.artifact_ids[0].clone();
+    let sections = bundle
+        .native_sections
+        .get(&artifact)
+        .expect("native section metadata");
+
+    assert!(bundle.uses_segment_fallback(&artifact));
+    assert!(sections.len() >= 3, "expected multiple PT_LOAD ranges");
+    assert!(sections
+        .iter()
+        .all(|s| s.provenance == SectionProvenance::ElfProgramHeader));
+    assert!(
+        sections.iter().all(|s| s.name.starts_with("LOAD[")),
+        "fallback ranges should carry segment-style names: {sections:?}"
+    );
+
+    let text = sections
+        .iter()
+        .find(|s| matches!(s.kind, NativeSectionKind::Text))
+        .expect("an executable PT_LOAD range");
+    assert!(text.name.contains("r-x"));
+    assert_eq!(text.address, 0x1000);
+    assert_eq!(text.size, 0x159);
+
+    let text_name = text.name.to_string();
+    let key = (artifact.clone(), text_name.clone());
+    let text_bytes = bundle
+        .text_sections
+        .get(&key)
+        .expect("fallback text range registered for listing");
+    assert_eq!(text_bytes.bytes.len(), 0x159);
+    assert!(
+        text_bytes
+            .precomputed
+            .as_ref()
+            .is_some_and(|insns| !insns.is_empty()),
+        "x86-64 fallback listing should have linearly swept instructions"
+    );
+
+    assert!(
+        sections
+            .iter()
+            .filter(|s| !matches!(s.kind, NativeSectionKind::Text))
+            .any(|s| bundle
+                .data_sections
+                .contains_key(&(artifact.clone(), s.name.to_string()))),
+        "at least one non-executable fallback range should be hex-viewable"
+    );
+
+    assert!(
+        bundle.kinds.iter().any(|kind| matches!(
+            kind,
+            LeafKind::Listing { section, .. } if section == &text_name
+        )),
+        "the tree should expose the executable segment as a listing leaf"
+    );
+
+    let search = glass_ui::build_search_index(&bundle);
+    assert!(
+        search
+            .entries
+            .iter()
+            .any(|entry| entry.display == text_name),
+        "fallback ranges should be searchable by their segment names"
+    );
+}
+
+#[test]
+fn normal_elf_sections_remain_authoritative() {
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/corpus/x86_64/libglass_x86_64.so");
+    let bin = Arm64Binary::open(&path).expect("open sectioned ELF");
+    let artifact = glass_db::ArtifactId::from_bytes(&bin.bytes);
+    let bundle = glass_ui::snapshot_arm64(bin).expect("snapshot sectioned ELF");
+    let sections = bundle
+        .native_sections
+        .get(&artifact)
+        .expect("native section metadata");
+
+    assert!(!bundle.uses_segment_fallback(&artifact));
+    assert!(sections
+        .iter()
+        .all(|s| s.provenance == SectionProvenance::SectionHeader));
+    assert!(sections.iter().any(|s| s.name.as_ref() == ".text"));
+    assert!(bundle
+        .text_sections
+        .contains_key(&(artifact, ".text".to_string())));
+}

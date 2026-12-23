@@ -402,6 +402,9 @@ pub struct SectionInfo {
     pub address: u64,
     pub size: u64,
     pub kind: NativeSectionKind,
+    /// Where this range came from. Real containers usually use section
+    /// headers; stripped ELFs fall back to loadable program segments.
+    pub provenance: SectionProvenance,
     /// Convenience: this section's percentage of the artifact's total
     /// section span. Precomputed so the renderer is O(N).
     pub fraction: f32,
@@ -413,11 +416,45 @@ pub struct SectionInfo {
 }
 
 impl SectionInfo {
+    /// True when this range was synthesized rather than read from a
+    /// container section header.
+    pub fn is_inferred(&self) -> bool {
+        self.provenance.is_inferred()
+    }
+
     /// True when this section's entropy crosses
     /// [`HIGH_ENTROPY_THRESHOLD`] — i.e. its contents look encrypted or
     /// packed and any disassembly is probably meaningless.
     pub fn likely_encrypted(&self) -> bool {
         self.entropy >= HIGH_ENTROPY_THRESHOLD
+    }
+}
+
+/// Provenance of a native analysis range shown as a "section" in the UI.
+///
+/// ELF section headers are optional in linked binaries. When they are
+/// absent, Glass synthesizes display ranges from PT_LOAD program headers
+/// instead of treating the artifact as empty. Keeping the provenance on
+/// the model lets the UI label those ranges as approximate rather than
+/// silently presenting them as real sections.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SectionProvenance {
+    /// Range came from a real container section header.
+    SectionHeader,
+    /// Range was synthesized from an ELF PT_LOAD program header.
+    ElfProgramHeader,
+}
+
+impl SectionProvenance {
+    pub fn is_inferred(self) -> bool {
+        !matches!(self, Self::SectionHeader)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::SectionHeader => "section",
+            Self::ElfProgramHeader => "segment",
+        }
     }
 }
 
@@ -561,6 +598,15 @@ pub enum LeafKind {
 }
 
 impl LoadedBundle {
+    /// True when this artifact's native ranges were synthesized from ELF
+    /// program headers because no section table was available.
+    pub fn uses_segment_fallback(&self, artifact: &glass_db::ArtifactId) -> bool {
+        self.native_sections
+            .get(artifact)
+            .map(|sections| sections.iter().any(SectionInfo::is_inferred))
+            .unwrap_or(false)
+    }
+
     /// The smali class to render for `(artifact, class_jni)` —
     /// returns the staged edit if any, otherwise the original
     /// parsed class. `None` if the artifact / jni pair isn't a

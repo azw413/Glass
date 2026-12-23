@@ -13,6 +13,7 @@ use glass_arch_arm::Arm64Binary;
 use glass_mobile::{ApkBundle, Bundle, IpaBundle};
 use gpui::SharedString;
 
+use crate::analysis_sections::{analysis_sections, AnalysisSection};
 use crate::{
     flatten_info_plist, flatten_manifest, DataSectionBytes, LeafId, LeafKind, LoadedBundle,
     ManifestRow, NativeSectionKind, Node, Progress, SectionInfo, TextSectionBytes, Tree,
@@ -123,50 +124,28 @@ fn snapshot_apk_with_progress(
         // disambiguating "the same lib for arm64 vs arm vs
         // x86_64" needs the ABI somewhere in the label.
         native_artifact_labels.insert(aid.clone(), format!("lib/{}/{}", lib.abi, lib.name));
-        native_sections.insert(aid.clone(), build_section_info(&lib.binary.container));
+        let sections = analysis_sections(&lib.binary.bytes, &lib.binary.container);
+        native_sections.insert(aid.clone(), build_section_info(&sections));
         symbol_maps.insert(
             aid.clone(),
             glass_arch_arm::SymbolMap::build(&lib.binary.container),
         );
         // mcforge parses the container regardless of architecture and
         // Glass produces typed listings for AArch64, ARMv7, and x86.
-        // Unsupported future architectures register every section —
+        // Unsupported future architectures register every range —
         // including text — as data so the UI routes clicks to the hex
         // view instead.
         let arch = lib.binary.container.architecture;
-        let listable = is_listable(arch);
-        let symbol_addresses_all: Vec<u64> = symbol_maps
-            .get(&aid)
-            .map(|sm| sm.iter().map(|s| s.address).collect())
-            .unwrap_or_default();
-        for (sec_idx, sec) in lib.binary.container.sections.iter().enumerate() {
-            let kind = NativeSectionKind::from_container(sec.kind);
-            let is_text = matches!(sec.kind, mcforge::container::SectionKind::Text);
-            if listable && is_text {
-                // Pre-compute the ARMv7 disassembly when we have one.
-                let symbol_addrs: Vec<u64> = symbol_addresses_all
-                    .iter()
-                    .copied()
-                    .filter(|&a| {
-                        let real = a & !1u64;
-                        real >= sec.address && real < sec.address + sec.size
-                    })
-                    .collect();
-                text_sections.insert(
-                    (aid.clone(), sec.name.clone()),
-                    build_text_section_bytes(&lib.binary.container, sec_idx, &symbol_addrs),
-                );
-            } else if !sec.bytes.is_empty() {
-                data_sections.insert(
-                    (aid.clone(), sec.name.clone()),
-                    DataSectionBytes {
-                        base: sec.address,
-                        bytes: Arc::new(sec.bytes.clone()),
-                        kind,
-                    },
-                );
-            }
-        }
+        let symbol_addresses_all =
+            analysis_entry_points(&lib.binary.container, symbol_maps.get(&aid));
+        register_analysis_sections(
+            &aid,
+            &sections,
+            arch,
+            &symbol_addresses_all,
+            &mut text_sections,
+            &mut data_sections,
+        );
         artifact_ids.push(aid);
     }
 
@@ -316,27 +295,28 @@ fn snapshot_apk_with_progress(
                 label: SharedString::from("Overview"),
                 leaf_id: overview_id,
             }];
-            for sec in &lib.binary.container.sections {
-                if !matches!(sec.kind, mcforge::container::SectionKind::Text) {
+            let section_infos = native_sections.get(&lib_aid).cloned().unwrap_or_default();
+            for sec in &section_infos {
+                if !matches!(sec.kind, NativeSectionKind::Text) {
                     continue;
                 }
                 let leaf_id = LeafId(bodies.len());
                 bodies.push(SharedString::from(""));
                 origins.push(SharedString::from(format!("lib/{}", lib.abi)));
-                labels.push(SharedString::from(sec.name.clone()));
+                labels.push(SharedString::from(sec.name.to_string()));
                 if listable {
                     kinds.push(LeafKind::Listing {
                         artifact: lib_aid.clone(),
-                        section: sec.name.clone(),
+                        section: sec.name.to_string(),
                     });
                 } else {
                     kinds.push(LeafKind::Hex {
                         artifact: lib_aid.clone(),
-                        section: sec.name.clone(),
+                        section: sec.name.to_string(),
                     });
                 }
                 children.push(Node::Leaf {
-                    label: SharedString::from(sec.name.clone()),
+                    label: SharedString::from(sec.name.to_string()),
                     leaf_id,
                 });
             }
@@ -515,42 +495,22 @@ fn snapshot_ipa_with_progress(
      -> (glass_db::ArtifactId, Node) {
         let aid = glass_db::ArtifactId::from_bytes(bytes);
         native_artifact_labels.insert(aid.clone(), display_name.clone());
-        native_sections.insert(aid.clone(), build_section_info(container));
+        let sections = analysis_sections(bytes, container);
+        let section_infos = build_section_info(&sections);
+        native_sections.insert(aid.clone(), section_infos.clone());
         symbol_maps.insert(aid.clone(), glass_arch_arm::SymbolMap::build(container));
 
         let arch = container.architecture;
         let listable = is_listable(arch);
-        let symbol_addresses_all: Vec<u64> = symbol_maps
-            .get(&aid)
-            .map(|sm| sm.iter().map(|s| s.address).collect())
-            .unwrap_or_default();
-        for (sec_idx, sec) in container.sections.iter().enumerate() {
-            let kind = NativeSectionKind::from_container(sec.kind);
-            let is_text = matches!(sec.kind, mcforge::container::SectionKind::Text);
-            if listable && is_text {
-                let symbol_addrs: Vec<u64> = symbol_addresses_all
-                    .iter()
-                    .copied()
-                    .filter(|&a| {
-                        let real = a & !1u64;
-                        real >= sec.address && real < sec.address + sec.size
-                    })
-                    .collect();
-                text_sections.insert(
-                    (aid.clone(), sec.name.clone()),
-                    build_text_section_bytes(container, sec_idx, &symbol_addrs),
-                );
-            } else if !sec.bytes.is_empty() {
-                data_sections.insert(
-                    (aid.clone(), sec.name.clone()),
-                    DataSectionBytes {
-                        base: sec.address,
-                        bytes: Arc::new(sec.bytes.clone()),
-                        kind,
-                    },
-                );
-            }
-        }
+        let symbol_addresses_all = analysis_entry_points(container, symbol_maps.get(&aid));
+        register_analysis_sections(
+            &aid,
+            &sections,
+            arch,
+            &symbol_addresses_all,
+            &mut text_sections,
+            &mut data_sections,
+        );
 
         let overview_id = LeafId(bodies.len());
         bodies.push(SharedString::from(""));
@@ -572,27 +532,27 @@ fn snapshot_ipa_with_progress(
             label: SharedString::from("Overview"),
             leaf_id: overview_id,
         }];
-        for sec in &container.sections {
-            if !matches!(sec.kind, mcforge::container::SectionKind::Text) {
+        for sec in &section_infos {
+            if !matches!(sec.kind, NativeSectionKind::Text) {
                 continue;
             }
             let leaf_id = LeafId(bodies.len());
             bodies.push(SharedString::from(""));
             origins.push(SharedString::from(origin.clone()));
-            labels.push(SharedString::from(sec.name.clone()));
+            labels.push(SharedString::from(sec.name.to_string()));
             if listable {
                 kinds.push(LeafKind::Listing {
                     artifact: aid.clone(),
-                    section: sec.name.clone(),
+                    section: sec.name.to_string(),
                 });
             } else {
                 kinds.push(LeafKind::Hex {
                     artifact: aid.clone(),
-                    section: sec.name.clone(),
+                    section: sec.name.to_string(),
                 });
             }
             children.push(Node::Leaf {
-                label: SharedString::from(sec.name.clone()),
+                label: SharedString::from(sec.name.to_string()),
                 leaf_id,
             });
         }
@@ -952,22 +912,22 @@ fn arch_label(arch: mcforge::container::Architecture) -> &'static str {
     }
 }
 
-/// Snapshot section metadata for a native artifact into a UI-friendly form.
-fn build_section_info(container: &mcforge::container::Container) -> Vec<SectionInfo> {
-    // Total on-disk + bss size across all sections — we draw the bar
-    // proportional to size rather than file offset because Mach-O segments
-    // and ELF sections have very different on-disk vs. virtual extents.
-    // Using `size` keeps the strip readable on a typical ARM64 .so where
-    // .text dominates.
-    let total: u64 = container.sections.iter().map(|s| s.size).sum();
-    container
-        .sections
+/// Snapshot analysis-range metadata for a native artifact into a UI-friendly form.
+fn build_section_info(sections: &[AnalysisSection]) -> Vec<SectionInfo> {
+    // Total memory size across all ranges — we draw the bar proportional
+    // to size rather than file offset because Mach-O segments, ELF sections,
+    // and PT_LOAD fallback ranges have very different on-disk vs. virtual
+    // extents. Using `size` keeps the strip readable on a typical native
+    // library where text dominates.
+    let total: u64 = sections.iter().map(|s| s.size).sum();
+    sections
         .iter()
         .map(|s| SectionInfo {
             name: SharedString::from(s.name.clone()),
             address: s.address,
             size: s.size,
-            kind: NativeSectionKind::from_container(s.kind),
+            kind: s.kind,
+            provenance: s.provenance,
             fraction: if total == 0 {
                 0.
             } else {
@@ -1011,37 +971,90 @@ fn is_listable(arch: mcforge::container::Architecture) -> bool {
     matches!(arch, A::Aarch64 | A::Arm | A::X86_64 | A::X86)
 }
 
-/// Build a `TextSectionBytes` for `section`. When the container is
-/// ARMv7, runs the upstream recursive-descent disassembler against
-/// the section's symbols and stashes the precomputed instruction
-/// list on the returned `TextSectionBytes` so the listing renderer
-/// doesn't try to decode 4-byte chunks of variable-width Thumb code.
-/// For AArch64 the precomputed slot is left empty — the listing
-/// path keeps its current behavior.
-fn build_text_section_bytes(
+/// Seed addresses used for ISA-dependent precomputation.
+///
+/// Symbol tables are the normal source. For a sectionless ELF there may be
+/// no symbols mcforge can recover yet, but `e_entry` is still useful for
+/// executable images and costs nothing to include when it is zero or outside
+/// every text range.
+fn analysis_entry_points(
     container: &mcforge::container::Container,
-    section_index: usize,
+    symbols: Option<&glass_arch_arm::SymbolMap>,
+) -> Vec<u64> {
+    let mut out: Vec<u64> = symbols
+        .map(|sm| sm.iter().map(|s| s.address).collect())
+        .unwrap_or_default();
+    if container.sections.is_empty() {
+        if let Some(elf) = container.elf_image.as_ref() {
+            if elf.e_entry != 0 {
+                out.push(elf.e_entry);
+            }
+        }
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// Register analysis ranges as either typed listing input or hex-view data.
+/// This is shared by the APK, IPA, and standalone loaders so sectionless ELF
+/// fallback ranges flow through exactly the same downstream model as real
+/// sections.
+fn register_analysis_sections(
+    aid: &glass_db::ArtifactId,
+    sections: &[AnalysisSection],
+    arch: mcforge::container::Architecture,
+    symbol_addresses_all: &[u64],
+    text_sections: &mut std::collections::HashMap<(glass_db::ArtifactId, String), TextSectionBytes>,
+    data_sections: &mut std::collections::HashMap<(glass_db::ArtifactId, String), DataSectionBytes>,
+) {
+    let listable = is_listable(arch);
+    for sec in sections {
+        if listable && sec.is_text() {
+            let symbol_addrs: Vec<u64> = symbol_addresses_all
+                .iter()
+                .copied()
+                .filter(|&a| sec.contains_symbol_addr(a))
+                .collect();
+            text_sections.insert(
+                (aid.clone(), sec.name.clone()),
+                build_text_section_bytes(arch, sec, &symbol_addrs),
+            );
+        } else if !sec.bytes.is_empty() {
+            data_sections.insert(
+                (aid.clone(), sec.name.clone()),
+                DataSectionBytes {
+                    base: sec.address,
+                    bytes: sec.bytes.clone(),
+                    kind: sec.kind,
+                },
+            );
+        }
+    }
+}
+
+/// Build a `TextSectionBytes` for an analysis range. ARMv7 and x86 need
+/// their variable-width instructions precomputed so the listing renderer
+/// doesn't try to decode fixed 4-byte chunks. AArch64 decodes on demand and
+/// leaves the slot empty.
+fn build_text_section_bytes(
+    arch: mcforge::container::Architecture,
+    sec: &AnalysisSection,
     symbol_addresses: &[u64],
 ) -> TextSectionBytes {
-    let sec = &container.sections[section_index];
-    // ARMv7 (variable-width Thumb) and x86/x86_64 (variable-length)
-    // both need their instructions precomputed so the listing renderer
-    // doesn't try to decode fixed 4-byte chunks. AArch64 decodes on
-    // demand and leaves the slot empty.
-    let precomputed = match container.architecture {
-        mcforge::container::Architecture::Arm
-        | mcforge::container::Architecture::X86_64
-        | mcforge::container::Architecture::X86 => {
-            glass_arch_arm::precompute_section_insns(container, section_index, symbol_addresses)
-                .map(Arc::new)
-        }
-        _ => None,
-    };
+    let precomputed = glass_arch_arm::precompute_range_insns(
+        arch,
+        sec.address,
+        sec.size,
+        &sec.bytes,
+        symbol_addresses,
+    )
+    .map(Arc::new);
     TextSectionBytes {
         base: sec.address,
-        bytes: Arc::new(sec.bytes.clone()),
+        bytes: sec.bytes.clone(),
         precomputed,
-        arch: container.architecture,
+        arch,
     }
 }
 
@@ -1063,7 +1076,9 @@ pub fn snapshot_arm64(bin: Arm64Binary) -> Result<LoadedBundle> {
         std::collections::HashMap::new();
     native_artifact_labels.insert(aid.clone(), display_label.clone());
     let mut native_sections = std::collections::HashMap::new();
-    native_sections.insert(aid.clone(), build_section_info(&bin.container));
+    let sections = analysis_sections(&bin.bytes, &bin.container);
+    let section_infos = build_section_info(&sections);
+    native_sections.insert(aid.clone(), section_infos.clone());
     let mut symbol_maps = std::collections::HashMap::new();
     symbol_maps.insert(
         aid.clone(),
@@ -1073,41 +1088,15 @@ pub fn snapshot_arm64(bin: Arm64Binary) -> Result<LoadedBundle> {
     let listable = is_listable(arch);
     let mut text_sections = std::collections::HashMap::new();
     let mut data_sections = std::collections::HashMap::new();
-    let symbol_addrs_all: Vec<u64> = symbol_maps
-        .get(&aid)
-        .map(|sm| sm.iter().map(|s| s.address).collect())
-        .unwrap_or_default();
-    for (sec_idx, sec) in bin.container.sections.iter().enumerate() {
-        let kind = NativeSectionKind::from_container(sec.kind);
-        let is_text = matches!(sec.kind, mcforge::container::SectionKind::Text);
-        // Only register as a disassemblable text section when the
-        // architecture is one we can decode. For unsupported arches
-        // the text bytes go in as data so the hex view can render
-        // them — mirrors the APK/IPA loaders.
-        if listable && is_text {
-            let symbol_addrs: Vec<u64> = symbol_addrs_all
-                .iter()
-                .copied()
-                .filter(|&a| {
-                    let real = a & !1u64;
-                    real >= sec.address && real < sec.address + sec.size
-                })
-                .collect();
-            text_sections.insert(
-                (aid.clone(), sec.name.clone()),
-                build_text_section_bytes(&bin.container, sec_idx, &symbol_addrs),
-            );
-        } else if !sec.bytes.is_empty() {
-            data_sections.insert(
-                (aid.clone(), sec.name.clone()),
-                DataSectionBytes {
-                    base: sec.address,
-                    bytes: Arc::new(sec.bytes.clone()),
-                    kind,
-                },
-            );
-        }
-    }
+    let symbol_addrs_all = analysis_entry_points(&bin.container, symbol_maps.get(&aid));
+    register_analysis_sections(
+        &aid,
+        &sections,
+        arch,
+        &symbol_addrs_all,
+        &mut text_sections,
+        &mut data_sections,
+    );
     // Build leaves: Overview + one Listing per actual text section.
     let mut tree_roots: Vec<Node> = Vec::new();
     let mut bodies: Vec<SharedString> = Vec::new();
@@ -1134,29 +1123,29 @@ pub fn snapshot_arm64(bin: Arm64Binary) -> Result<LoadedBundle> {
         leaf_id: LeafId(0),
     });
     let _ = body; // legacy: built earlier; no longer used now that Listing reads from text_sections
-    for sec in &bin.container.sections {
-        if !matches!(sec.kind, mcforge::container::SectionKind::Text) {
+    for sec in &section_infos {
+        if !matches!(sec.kind, NativeSectionKind::Text) {
             continue;
         }
         let leaf_id = LeafId(bodies.len());
         bodies.push(SharedString::from(""));
         origins.push(origin.clone());
-        labels_v.push(SharedString::from(sec.name.clone()));
+        labels_v.push(SharedString::from(sec.name.to_string()));
         // Disassemble only the arches we can decode; route unsupported
         // architectures to the hex view over the same section bytes.
         if listable {
             kinds_v.push(LeafKind::Listing {
                 artifact: aid.clone(),
-                section: sec.name.clone(),
+                section: sec.name.to_string(),
             });
         } else {
             kinds_v.push(LeafKind::Hex {
                 artifact: aid.clone(),
-                section: sec.name.clone(),
+                section: sec.name.to_string(),
             });
         }
         tree_roots.push(Node::Leaf {
-            label: SharedString::from(sec.name.clone()),
+            label: SharedString::from(sec.name.to_string()),
             leaf_id,
         });
     }

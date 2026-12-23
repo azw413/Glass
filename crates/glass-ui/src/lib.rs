@@ -9,6 +9,7 @@ use gpui::actions;
 
 mod about;
 mod about_panes;
+mod analysis_sections;
 mod annotation_editor;
 mod annotations;
 mod annotations_pane;
@@ -124,7 +125,7 @@ pub(crate) use model::{
 };
 pub use model::{
     DataSectionBytes, LeafId, LeafKind, LoadedBundle, NativeSectionKind, Node, Progress,
-    SectionInfo, TextSectionBytes, TextTooltip, Tree, HIGH_ENTROPY_THRESHOLD,
+    SectionInfo, SectionProvenance, TextSectionBytes, TextTooltip, Tree, HIGH_ENTROPY_THRESHOLD,
 };
 pub(crate) use shell_root_render::RowAction;
 pub(crate) use shell_state::{

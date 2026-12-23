@@ -6,7 +6,7 @@
 //! mode split are honored; x86/x86_64 uses mcforge's variable-length
 //! linear sweep over the byte range.
 
-use mcforge::container::{Architecture, Container, Section, SectionKind};
+use mcforge::container::{Architecture, Container, SectionKind};
 use mcforge::isa::aarch64;
 use mcforge::isa::armv7;
 use mcforge::isa::x86;
@@ -149,46 +149,70 @@ pub fn precompute_section_insns(
     if !matches!(section.kind, SectionKind::Text) {
         return None;
     }
-    match container.architecture {
-        Architecture::Arm => precompute_section_arm(section, entry_points),
-        Architecture::X86_64 | Architecture::X86 => {
-            precompute_section_x86(container.architecture, section)
-        }
+    precompute_range_insns(
+        container.architecture,
+        section.address,
+        section.size,
+        &section.bytes,
+        entry_points,
+    )
+}
+
+/// Disassemble a byte range that the UI is treating as text.
+///
+/// This is the range-shaped counterpart to [`precompute_section_insns`].
+/// It exists because a stripped ELF may have no section table: the UI can
+/// still synthesize executable analysis ranges from PT_LOAD program headers,
+/// but those ranges intentionally are not forged into mcforge `Section`s.
+/// For x86 the entry-point list is ignored and the whole range is linearly
+/// swept. For ARMv7 the list seeds recursive descent, exactly as for real
+/// sections.
+pub fn precompute_range_insns(
+    architecture: Architecture,
+    base: u64,
+    memory_size: u64,
+    bytes: &[u8],
+    entry_points: &[u64],
+) -> Option<Vec<DecodedInsn>> {
+    match architecture {
+        Architecture::Arm => precompute_arm_range(base, memory_size, bytes, entry_points),
+        Architecture::X86_64 | Architecture::X86 => precompute_x86_range(architecture, base, bytes),
         _ => None,
     }
 }
 
-/// Linear-sweep every instruction in an x86 text section. Unlike the
+/// Linear-sweep every instruction in an x86 byte range. Unlike the
 /// ARMv7 path there is no mode split and no recursive descent, so the
-/// `entry_points` list isn't needed — mcforge decodes the section as one
-/// contiguous stream from its base address. A mid-section decode
-/// failure truncates the result at that point (the tail is typically
-/// data/padding).
-fn precompute_section_x86(
+/// `entry_points` list isn't needed — mcforge decodes the range as one
+/// contiguous stream from its base address. A mid-range decode failure
+/// rejects the range (the tail is typically data/padding).
+fn precompute_x86_range(
     architecture: Architecture,
-    section: &Section,
+    base: u64,
+    bytes: &[u8],
 ) -> Option<Vec<DecodedInsn>> {
     let bitness = x86::bitness_for_architecture(architecture)?;
-    let decoded = match x86::disassemble_bytes(section.address, &section.bytes, bitness) {
+    let decoded = match x86::disassemble_bytes(base, bytes, bitness) {
         Ok(d) => d,
         // `disassemble_bytes` is all-or-nothing on error; fall back to
-        // None so the loader treats the section as non-precomputed
+        // None so the loader treats the range as non-precomputed
         // rather than dropping it silently.
         Err(_) => return None,
     };
     Some(decoded.into_iter().map(DecodedInsn::X86).collect())
 }
 
-fn precompute_section_arm(
-    section: &mcforge::container::Section,
+fn precompute_arm_range(
+    base: u64,
+    memory_size: u64,
+    bytes: &[u8],
     entry_points: &[u64],
 ) -> Option<Vec<DecodedInsn>> {
     use armv7::arm::recursive::disassemble_recursive as arm_recursive;
     use armv7::recursive::disassemble_recursive as thumb_recursive;
 
     // Partition entry points by mode (low-bit set = Thumb).
-    let base = section.address;
-    let end = base + section.size;
+    let end = base.saturating_add(memory_size);
     let in_section = |a: u64| {
         let real = a & !1u64;
         real >= base && real < end
@@ -204,7 +228,6 @@ fn precompute_section_arm(
         .filter(|&a| a & 1 == 1 && in_section(a))
         .collect();
 
-    let bytes = &section.bytes;
     let mut by_addr: std::collections::BTreeMap<u64, DecodedInsn> =
         std::collections::BTreeMap::new();
 

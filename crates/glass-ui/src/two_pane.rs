@@ -58,6 +58,53 @@ fn encryption_warning_banner(
     )
 }
 
+/// Warning banner for an ELF artifact whose ranges came from PT_LOAD
+/// program headers because the section table was absent.
+fn segment_fallback_banner(
+    bundle: &LoadedBundle,
+    artifact: &glass_db::ArtifactId,
+    border: gpui::Rgba,
+) -> Option<gpui::AnyElement> {
+    if !bundle.uses_segment_fallback(artifact) {
+        return None;
+    }
+    Some(
+        div()
+            .w_full()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap_2()
+            .px_2()
+            .py_1()
+            .bg(gpui::rgb(0x3A2A14))
+            .border_b_1()
+            .border_color(border)
+            .text_color(gpui::rgb(0xFFD38A))
+            .text_size(px(12.))
+            .child(concat!(
+                "ELF section headers are absent or invalid. Showing loadable ",
+                "segments; names and boundaries are approximate.",
+            ))
+            .into_any_element(),
+    )
+}
+
+fn native_view_warnings(
+    bundle: &LoadedBundle,
+    artifact: &glass_db::ArtifactId,
+    section: &str,
+    border: gpui::Rgba,
+) -> Vec<gpui::AnyElement> {
+    [
+        segment_fallback_banner(bundle, artifact, border),
+        encryption_warning_banner(bundle, artifact, section, border),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
 pub fn render_two_pane(
     shell: &mut Shell,
     bundle: LoadedBundle,
@@ -275,7 +322,7 @@ pub fn render_two_pane(
             .render_section_map(&bundle, &artifact, panel, border, fg, dim, cx)
             .into_any_element(),
         Some(TabKind::Hex { artifact, section }) => {
-            let warning = encryption_warning_banner(&bundle, &artifact, &section, border);
+            let warnings = native_view_warnings(&bundle, &artifact, &section, border);
             let (paged_opt, scroll_opt, h_offset, selected_row, selected_byte) =
                 match shell.active_tab.and_then(|i| shell.tabs.get(i)) {
                     Some(tab) => (
@@ -323,7 +370,7 @@ pub fn render_two_pane(
                 .flex()
                 .flex_col()
                 .min_h_0()
-                .children(warning)
+                .children(warnings)
                 .child(
                     div()
                         .flex_1()
@@ -366,7 +413,7 @@ pub fn render_two_pane(
                 .into_any_element()
         }
         Some(TabKind::Listing { artifact, section }) => {
-            let warning = encryption_warning_banner(&bundle, &artifact, &section, border);
+            let warnings = native_view_warnings(&bundle, &artifact, &section, border);
             let tab_view = shell.active_tab.and_then(|i| shell.tabs.get(i));
             let (paged_opt, scroll_opt, h_offset, selected_row) = match tab_view {
                 Some(tab) => (
@@ -402,7 +449,7 @@ pub fn render_two_pane(
                 .flex()
                 .flex_col()
                 .min_h_0()
-                .children(warning)
+                .children(warnings)
                 .child(
                     div()
                         .flex_1()

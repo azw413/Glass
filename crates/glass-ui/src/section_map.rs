@@ -429,7 +429,11 @@ pub fn render_section_map(
                         .items_center()
                         .gap_2()
                         .child(div().w(px(10.)).h(px(10.)).bg(rgb(sec.kind.colour())))
-                        .child(SharedString::from(sec.kind.label())),
+                        .child(SharedString::from(if sec.is_inferred() {
+                            format!("{} · {}", sec.kind.label(), sec.provenance.label())
+                        } else {
+                            sec.kind.label().to_string()
+                        })),
                 )
                 .into_any()
         }
@@ -467,6 +471,27 @@ pub fn render_section_map(
         None => div().flex_1().min_h_0().flex().flex_row().child(table),
     };
 
+    let fallback_banner = bundle.uses_segment_fallback(artifact).then(|| {
+        div()
+            .w_full()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap_2()
+            .px_2()
+            .py_1()
+            .bg(gpui::rgb(0x3A2A14))
+            .border_1()
+            .border_color(gpui::rgb(0x8A6A2A))
+            .rounded_sm()
+            .text_color(gpui::rgb(0xFFD38A))
+            .text_size(px(12.))
+            .child(concat!(
+                "ELF section headers are absent or invalid. Showing loadable ",
+                "segments instead; names and boundaries are approximate.",
+            ))
+    });
+
     div()
         .flex_1()
         .min_h_0()
@@ -475,6 +500,7 @@ pub fn render_section_map(
         .gap_3()
         .p_4()
         .bg(panel)
+        .when_some(fallback_banner, |this, banner| this.child(banner))
         .child(bar)
         .child(legend)
         .child(bottom)
@@ -545,6 +571,12 @@ fn build_section_tooltip(
         "0x{:x} – 0x{:x}   ({} bytes)",
         sec.address, end, sec.size,
     )));
+    if sec.is_inferred() {
+        body = body.child(div().text_color(gpui::rgb(0xFFD38A)).child(format!(
+            "inferred from PT_LOAD · approximate {} range",
+            sec.provenance.label()
+        )));
+    }
 
     if let Some(addr) = shell.coverage.bar_cursor_addr {
         let line = match covering {
