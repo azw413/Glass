@@ -96,6 +96,7 @@ mod smali_edits;
 mod smali_row_scope;
 mod string_edit_popover;
 mod swift_view;
+mod tab_lifecycle;
 mod text_input;
 mod theme;
 mod two_pane;
