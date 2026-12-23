@@ -21,6 +21,7 @@ mod checkbox;
 mod code_editor;
 mod colour_picker;
 mod context_menu;
+mod context_menu_dispatch;
 mod context_menus;
 mod copy;
 mod coverage_actions;
