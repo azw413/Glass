@@ -35,7 +35,8 @@ use gpui::{div, prelude::*, px, rgb, App, Context, SharedString};
 
 use crate::coverage_layout::build_mosaic_global;
 use crate::coverage_model::{
-    CoverageCamera, CoverageRecording, CoverageRecordingState, IslandKind, WorldTile,
+    ClassRect, CoverageCamera, CoverageRecording, CoverageRecordingState, IslandKind, MosaicLayout,
+    PackageRect, WorldTile,
 };
 use crate::{LoadedBundle, Shell};
 
@@ -394,18 +395,16 @@ pub fn render_coverage_tab(
         .into_any_element()
 }
 
-/// Build (or fetch the cached) global layout, project each
-/// tile + island header through the camera, and render the
-/// resulting screen elements plus the pan/zoom event handlers.
-fn render_canvas(
+enum CoverageLayoutResult {
+    Ready(Arc<MosaicLayout>),
+    Building,
+}
+
+fn ensure_coverage_layout(
     shell: &mut Shell,
-    bundle: LoadedBundle,
-    panel: gpui::Rgba,
-    border: gpui::Rgba,
-    dim: gpui::Rgba,
-    fg: gpui::Rgba,
+    bundle: &LoadedBundle,
     cx: &mut Context<Shell>,
-) -> gpui::AnyElement {
+) -> CoverageLayoutResult {
     // Layout once per bundle, stash on Shell. Key the cache
     // by `bundle_id` (or `display_label` as a fallback) so a
     // reopen invalidates it.
@@ -414,162 +413,120 @@ fn render_canvas(
         .as_ref()
         .map(|id| id.to_string())
         .unwrap_or_else(|| bundle.display_label.clone());
-
-    // The layout build can be expensive (squarified treemap
-    // over thousands of native symbols + DEX class trees), so
-    // we run it on a background task and show a progress
-    // placeholder until the result lands. The render path
-    // never blocks.
     let have_layout = shell
         .coverage
         .layout
         .as_ref()
         .map(|(k, _)| k == &cache_key)
         .unwrap_or(false);
-    if !have_layout {
-        let already_building = shell
-            .coverage
-            .layout_building
-            .as_ref()
-            .map(|k| k == &cache_key)
-            .unwrap_or(false);
-        if !already_building {
-            shell.coverage.layout_building = Some(cache_key.clone());
-            let bundle_for_build = bundle.clone();
-            let key_for_build = cache_key.clone();
-            cx.spawn(async move |this, cx| {
-                let layout = cx
-                    .background_executor()
-                    .spawn(async move { build_mosaic_global(&bundle_for_build) })
-                    .await;
-                let _ = this.update(cx, |shell, cx| {
-                    // Only commit the result if the key still
-                    // matches — guards against a bundle swap
-                    // mid-build.
-                    if shell.coverage.layout_building.as_deref() == Some(key_for_build.as_str()) {
-                        shell.coverage.layout = Some((key_for_build.clone(), Arc::new(layout)));
-                        shell.coverage.layout_building = None;
-                        cx.notify();
-                    }
-                });
-            })
-            .detach();
-        }
-        // First-frame: nothing to draw yet. Show a centred
-        // progress placeholder; the next frame after the
-        // background task finishes will have the layout.
-        return div()
-            .flex_1()
-            .flex()
-            .items_center()
-            .justify_center()
-            .gap_3()
-            .flex_col()
-            .text_color(dim)
-            .child(
-                div()
-                    .text_sm()
-                    .text_color(fg)
-                    .child(SharedString::from("Building coverage map…")),
-            )
-            .child(
-                // Indeterminate-style bar: 25%-wide fill that
-                // doesn't animate. Matches the disassembler's
-                // "no total yet" treatment in render_progress.
-                div()
-                    .w(px(360.))
-                    .h(px(6.))
-                    .bg(panel)
-                    .border_1()
-                    .border_color(border)
-                    .rounded_sm()
-                    .relative()
-                    .child(
-                        div()
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .h_full()
-                            .bg(rgb(0x6a8eff))
-                            .rounded_sm()
-                            .w(gpui::relative(0.25)),
-                    ),
-            )
-            .into_any_element();
+    if have_layout {
+        return CoverageLayoutResult::Ready(
+            shell
+                .coverage
+                .layout
+                .as_ref()
+                .map(|(_, layout)| layout.clone())
+                .expect("checked coverage layout cache"),
+        );
     }
-    let layout = shell
+
+    // The layout build can be expensive (squarified treemap
+    // over thousands of native symbols + DEX class trees), so
+    // we run it on a background task and show a progress
+    // placeholder until the result lands. The render path
+    // never blocks.
+    let already_building = shell
         .coverage
-        .layout
+        .layout_building
         .as_ref()
-        .map(|(_, l)| l.clone())
-        .unwrap();
-
-    // First fit-to-view: defer until the canvas hook has
-    // written real bounds. Once we've seen bounds and layout
-    // has dimensions, snap zoom + pan so the whole mosaic is
-    // visible.
-    if !shell.coverage.camera.initialised
-        && shell.coverage.camera.viewport_bounds.size.width.as_f32() > 0.
-        && layout.world_w > 0.
-        && layout.world_h > 0.
-    {
-        shell.coverage.camera.fit_to(layout.world_w, layout.world_h);
+        .map(|k| k == &cache_key)
+        .unwrap_or(false);
+    if !already_building {
+        shell.coverage.layout_building = Some(cache_key.clone());
+        let bundle_for_build = bundle.clone();
+        let key_for_build = cache_key.clone();
+        cx.spawn(async move |this, cx| {
+            let layout = cx
+                .background_executor()
+                .spawn(async move { build_mosaic_global(&bundle_for_build) })
+                .await;
+            let _ = this.update(cx, |shell, cx| {
+                // Only commit the result if the key still
+                // matches — guards against a bundle swap
+                // mid-build.
+                if shell.coverage.layout_building.as_deref() == Some(key_for_build.as_str()) {
+                    shell.coverage.layout = Some((key_for_build.clone(), Arc::new(layout)));
+                    shell.coverage.layout_building = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
+    CoverageLayoutResult::Building
+}
 
-    let camera = shell.coverage.camera.clone();
+fn render_layout_building(
+    panel: gpui::Rgba,
+    border: gpui::Rgba,
+    dim: gpui::Rgba,
+    fg: gpui::Rgba,
+) -> gpui::AnyElement {
+    // First-frame: nothing to draw yet. Show a centred
+    // progress placeholder; the next frame after the
+    // background task finishes will have the layout.
+    div()
+        .flex_1()
+        .flex()
+        .items_center()
+        .justify_center()
+        .gap_3()
+        .flex_col()
+        .text_color(dim)
+        .child(
+            div()
+                .text_sm()
+                .text_color(fg)
+                .child(SharedString::from("Building coverage map…")),
+        )
+        .child(
+            // Indeterminate-style bar: 25%-wide fill that
+            // doesn't animate. Matches the disassembler's
+            // "no total yet" treatment in render_progress.
+            div()
+                .w(px(360.))
+                .h(px(6.))
+                .bg(panel)
+                .border_1()
+                .border_color(border)
+                .rounded_sm()
+                .relative()
+                .child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .h_full()
+                        .bg(rgb(0x6a8eff))
+                        .rounded_sm()
+                        .w(gpui::relative(0.25)),
+                ),
+        )
+        .into_any_element()
+}
 
-    // Coverage recording — for native tiles, swap the kind
-    // tint for the hot/cold ramp keyed by (artifact, addr).
-    // DEX tiles can't be coloured this way (Stalker doesn't
-    // see DEX), so they keep their kind tint regardless.
-    let recording: Option<Arc<CoverageRecording>> = match &shell.coverage.recording {
-        CoverageRecordingState::Loaded(r) => Some(r.clone()),
-        _ => None,
-    };
-
-    // Project tiles. Empty layout → placeholder text.
-    if layout.tiles.is_empty() {
-        return div()
-            .flex_1()
-            .flex()
-            .items_center()
-            .justify_center()
-            .text_color(dim)
-            .child("No function symbols in this artifact.")
-            .into_any_element();
-    }
-
-    let weak = cx.entity().downgrade();
-
-    // Measure: capture bounds → push to camera.
-    let measure_weak = weak.clone();
-    let measure = gpui::canvas(
-        move |bounds, _window, cx| {
-            if let Some(entity) = measure_weak.upgrade() {
-                cx.update_entity(&entity, |shell, cx| {
-                    let cur = shell.coverage.camera.viewport_bounds;
-                    let changed = (cur.size.width.as_f32() - bounds.size.width.as_f32()).abs()
-                        + (cur.size.height.as_f32() - bounds.size.height.as_f32()).abs();
-                    shell.coverage.camera.viewport_bounds = bounds;
-                    if changed > 0.5 {
-                        cx.notify();
-                    }
-                });
-            }
-        },
-        |_, _, _, _| {},
-    )
-    .absolute()
-    .top_0()
-    .left_0()
-    .size_full();
-
+fn render_island_layer(
+    layout: &MosaicLayout,
+    camera: &CoverageCamera,
+    panel: gpui::Rgba,
+    border: gpui::Rgba,
+) -> gpui::Div {
     // Island layer: bounding rect + header strip per island.
     // Drawn under the tile layer so tiles sit on top of the
     // header tint.
     let mut island_layer = div().absolute().top_0().left_0().size_full();
     for isl in &layout.islands {
-        let Some(rect) = project_rect(isl.wx, isl.wy, isl.ww, isl.wh, &camera) else {
+        let Some(rect) = project_rect(isl.wx, isl.wy, isl.ww, isl.wh, camera) else {
             continue;
         };
         if rect.w < 4. || rect.h < 4. {
@@ -623,6 +580,16 @@ fn render_canvas(
         }
     }
 
+    island_layer
+}
+
+fn render_native_tile_layer(
+    layout: &MosaicLayout,
+    camera: &CoverageCamera,
+    recording: Option<Arc<CoverageRecording>>,
+    border: gpui::Rgba,
+    cx: &mut Context<Shell>,
+) -> gpui::Div {
     // Tile layer. Iterate islands (not the flat tile vec) so we
     // can apply a per-island level-of-detail cull before
     // emitting any per-tile div. Two thresholds:
@@ -650,7 +617,7 @@ fn render_canvas(
         let Some(isl) = layout.islands.get(idx) else {
             continue;
         };
-        let Some(isl_screen) = project_rect(isl.wx, isl.wy, isl.ww, isl.wh, &camera) else {
+        let Some(isl_screen) = project_rect(isl.wx, isl.wy, isl.ww, isl.wh, camera) else {
             continue;
         };
         if isl_screen.w < ISLAND_TILE_LOD_PX || isl_screen.h < ISLAND_TILE_LOD_PX {
@@ -660,7 +627,7 @@ fn render_canvas(
             continue;
         }
         for world in &layout.tiles[start as usize..end as usize] {
-            let Some(s) = project_tile(world, &camera) else {
+            let Some(s) = project_tile(world, camera) else {
                 continue;
             };
             if s.w < 0.5 || s.h < 0.5 {
@@ -732,6 +699,162 @@ fn render_canvas(
         }
     }
 
+    tile_layer
+}
+
+fn render_dex_class_tile(
+    class: &ClassRect,
+    camera: &CoverageCamera,
+    border: gpui::Rgba,
+    cx: &mut Context<Shell>,
+) -> Option<gpui::Div> {
+    let cs = project_rect(class.wx, class.wy, class.ww, class.wh, camera)?;
+    if cs.w < 0.5 || cs.h < 0.5 {
+        return None;
+    }
+    let label = if cs.w >= 50. && cs.h >= 14. {
+        Some(class.display_name.clone())
+    } else {
+        None
+    };
+    let jni_for_click = class.class_jni.clone();
+    let mut tile = div()
+        .absolute()
+        .left(px(cs.x))
+        .top(px(cs.y))
+        .w(px(cs.w.max(1.0)))
+        .h(px(cs.h.max(1.0)))
+        .bg(rgb(ISLAND_BG_DEX))
+        .border_1()
+        .border_color(border)
+        .cursor_pointer()
+        .on_mouse_down(
+            gpui::MouseButton::Left,
+            cx.listener(move |this, _ev: &gpui::MouseDownEvent, _w, cx| {
+                this.open_smali_editor_for_class(&jni_for_click, cx);
+                cx.stop_propagation();
+            }),
+        );
+    if let Some(text) = label {
+        tile = tile.child(
+            div()
+                .px_1()
+                .text_xs()
+                .text_color(rgb(0xffffff))
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .child(text),
+        );
+    }
+    Some(tile)
+}
+
+fn dex_package_label(name: &SharedString) -> SharedString {
+    if name.is_empty() {
+        SharedString::from("(default)")
+    } else {
+        name.clone()
+    }
+}
+
+fn render_dex_package_summary(
+    pkg: &PackageRect,
+    pkg_screen: ScreenRect,
+    border: gpui::Rgba,
+) -> gpui::Div {
+    // Zoomed-out branch: one tile per package.
+    // Drop the border quad on tiles too small to
+    // read — same TILE_CHROME_MIN_PX reasoning as
+    // the native side.
+    const PKG_CHROME_MIN_PX: f32 = 12.0;
+    let want_chrome = pkg_screen.w >= PKG_CHROME_MIN_PX && pkg_screen.h >= PKG_CHROME_MIN_PX;
+    let label = if pkg_screen.w >= 60. && pkg_screen.h >= 14. {
+        Some(dex_package_label(&pkg.name))
+    } else {
+        None
+    };
+    let mut tile = div()
+        .absolute()
+        .left(px(pkg_screen.x))
+        .top(px(pkg_screen.y))
+        .w(px(pkg_screen.w.max(1.0)))
+        .h(px(pkg_screen.h.max(1.0)))
+        .bg(rgb(ISLAND_BG_DEX));
+    if want_chrome {
+        tile = tile.border_1().border_color(border);
+    }
+    if let Some(text) = label {
+        tile = tile.child(
+            div()
+                .px_1()
+                .text_xs()
+                .text_color(rgb(0xffffff))
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .child(text),
+        );
+    }
+    tile
+}
+
+fn render_dex_package_detail(
+    mut tile_layer: gpui::Div,
+    pkg: &PackageRect,
+    pkg_screen: ScreenRect,
+    camera: &CoverageCamera,
+    panel: gpui::Rgba,
+    border: gpui::Rgba,
+    cx: &mut Context<Shell>,
+) -> gpui::Div {
+    // Zoomed-in branch: render every class.
+    for class in &pkg.classes {
+        if let Some(tile) = render_dex_class_tile(class, camera, border, cx) {
+            tile_layer = tile_layer.child(tile);
+        }
+    }
+    // Faint package outline so the user can see
+    // where packages start/end when classes fill
+    // them. No bg — just a border.
+    let outline = div()
+        .absolute()
+        .left(px(pkg_screen.x))
+        .top(px(pkg_screen.y))
+        .w(px(pkg_screen.w))
+        .h(px(pkg_screen.h))
+        .border_1()
+        .border_color(rgba_dim_border());
+    tile_layer = tile_layer.child(outline);
+    // Package label badge if the package rect is
+    // big enough — drawn at the top-left as a
+    // small chip so it doesn't fight the class
+    // labels.
+    if pkg_screen.w >= 100. && pkg_screen.h >= 24. {
+        let pkg_label = dex_package_label(&pkg.name);
+        // Chip = panel-colour pill so it reads as
+        // a label badge over the green tiles
+        // underneath.
+        let chip = div()
+            .absolute()
+            .left(px(pkg_screen.x + 2.))
+            .top(px(pkg_screen.y + 2.))
+            .px_1()
+            .text_xs()
+            .text_color(rgb(0xcccccc))
+            .bg(panel)
+            .child(pkg_label);
+        tile_layer = tile_layer.child(chip);
+    }
+    tile_layer
+}
+
+fn render_dex_tile_layer(
+    layout: &MosaicLayout,
+    camera: &CoverageCamera,
+    panel: gpui::Rgba,
+    border: gpui::Rgba,
+    cx: &mut Context<Shell>,
+) -> gpui::Div {
+    let mut tile_layer = div().absolute().top_0().left_0().size_full();
     // DEX content layer. For each DEX island, render its
     // packages — and within each package, either the
     // individual class tiles (when zoomed in enough that
@@ -763,14 +886,14 @@ fn render_canvas(
         // Per-island culling — if the island isn't on screen
         // at all, or is too small for per-package detail, skip
         // its content entirely.
-        let Some(isl_screen) = project_rect(isl.wx, isl.wy, isl.ww, isl.wh, &camera) else {
+        let Some(isl_screen) = project_rect(isl.wx, isl.wy, isl.ww, isl.wh, camera) else {
             continue;
         };
         if isl_screen.w < DEX_ISLAND_LOD_PX || isl_screen.h < DEX_ISLAND_LOD_PX {
             continue;
         }
         for pkg in &content.packages {
-            let Some(pkg_screen) = project_rect(pkg.wx, pkg.wy, pkg.ww, pkg.wh, &camera) else {
+            let Some(pkg_screen) = project_rect(pkg.wx, pkg.wy, pkg.ww, pkg.wh, camera) else {
                 continue;
             };
             if pkg_screen.w < PKG_TILE_MIN_PX || pkg_screen.h < PKG_TILE_MIN_PX {
@@ -778,132 +901,101 @@ fn render_canvas(
             }
             let render_classes = pkg_screen.w >= CLASS_LOD_PX && pkg_screen.h >= CLASS_LOD_PX;
             if render_classes {
-                // Zoomed-in branch: render every class.
-                for class in &pkg.classes {
-                    let Some(cs) = project_rect(class.wx, class.wy, class.ww, class.wh, &camera)
-                    else {
-                        continue;
-                    };
-                    if cs.w < 0.5 || cs.h < 0.5 {
-                        continue;
-                    }
-                    let bg = ISLAND_BG_DEX;
-                    let label = if cs.w >= 50. && cs.h >= 14. {
-                        Some(class.display_name.clone())
-                    } else {
-                        None
-                    };
-                    let jni_for_click = class.class_jni.clone();
-                    let mut t = div()
-                        .absolute()
-                        .left(px(cs.x))
-                        .top(px(cs.y))
-                        .w(px(cs.w.max(1.0)))
-                        .h(px(cs.h.max(1.0)))
-                        .bg(rgb(bg))
-                        .border_1()
-                        .border_color(border)
-                        .cursor_pointer()
-                        .on_mouse_down(
-                            gpui::MouseButton::Left,
-                            cx.listener(move |this, _ev: &gpui::MouseDownEvent, _w, cx| {
-                                this.open_smali_editor_for_class(&jni_for_click, cx);
-                                cx.stop_propagation();
-                            }),
-                        );
-                    if let Some(text) = label {
-                        t = t.child(
-                            div()
-                                .px_1()
-                                .text_xs()
-                                .text_color(rgb(0xffffff))
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .child(text),
-                        );
-                    }
-                    tile_layer = tile_layer.child(t);
-                }
-                // Faint package outline so the user can see
-                // where packages start/end when classes fill
-                // them. No bg — just a border.
-                let outline = div()
-                    .absolute()
-                    .left(px(pkg_screen.x))
-                    .top(px(pkg_screen.y))
-                    .w(px(pkg_screen.w))
-                    .h(px(pkg_screen.h))
-                    .border_1()
-                    .border_color(rgba_dim_border());
-                tile_layer = tile_layer.child(outline);
-                // Package label badge if the package rect is
-                // big enough — drawn at the top-left as a
-                // small chip so it doesn't fight the class
-                // labels.
-                if pkg_screen.w >= 100. && pkg_screen.h >= 24. {
-                    let pkg_label = if pkg.name.is_empty() {
-                        SharedString::from("(default)")
-                    } else {
-                        pkg.name.clone()
-                    };
-                    // Chip = panel-colour pill so it reads as
-                    // a label badge over the green tiles
-                    // underneath.
-                    let chip = div()
-                        .absolute()
-                        .left(px(pkg_screen.x + 2.))
-                        .top(px(pkg_screen.y + 2.))
-                        .px_1()
-                        .text_xs()
-                        .text_color(rgb(0xcccccc))
-                        .bg(panel)
-                        .child(pkg_label);
-                    tile_layer = tile_layer.child(chip);
-                }
+                tile_layer = render_dex_package_detail(
+                    tile_layer, pkg, pkg_screen, camera, panel, border, cx,
+                );
             } else {
-                // Zoomed-out branch: one tile per package.
-                // Drop the border quad on tiles too small to
-                // read — same TILE_CHROME_MIN_PX reasoning as
-                // the native side.
-                const PKG_CHROME_MIN_PX: f32 = 12.0;
-                let bg = ISLAND_BG_DEX;
-                let want_chrome =
-                    pkg_screen.w >= PKG_CHROME_MIN_PX && pkg_screen.h >= PKG_CHROME_MIN_PX;
-                let label = if pkg_screen.w >= 60. && pkg_screen.h >= 14. {
-                    let pkg_label = if pkg.name.is_empty() {
-                        SharedString::from("(default)")
-                    } else {
-                        pkg.name.clone()
-                    };
-                    Some(pkg_label)
-                } else {
-                    None
-                };
-                let mut t = div()
-                    .absolute()
-                    .left(px(pkg_screen.x))
-                    .top(px(pkg_screen.y))
-                    .w(px(pkg_screen.w.max(1.0)))
-                    .h(px(pkg_screen.h.max(1.0)))
-                    .bg(rgb(bg));
-                if want_chrome {
-                    t = t.border_1().border_color(border);
-                }
-                if let Some(text) = label {
-                    t = t.child(
-                        div()
-                            .px_1()
-                            .text_xs()
-                            .text_color(rgb(0xffffff))
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .child(text),
-                    );
-                }
-                tile_layer = tile_layer.child(t);
+                tile_layer = tile_layer.child(render_dex_package_summary(pkg, pkg_screen, border));
             }
         }
     }
+
+    tile_layer
+}
+
+/// Build (or fetch the cached) global layout, project each
+/// tile + island header through the camera, and render the
+/// resulting screen elements plus the pan/zoom event handlers.
+fn render_canvas(
+    shell: &mut Shell,
+    bundle: LoadedBundle,
+    panel: gpui::Rgba,
+    border: gpui::Rgba,
+    dim: gpui::Rgba,
+    fg: gpui::Rgba,
+    cx: &mut Context<Shell>,
+) -> gpui::AnyElement {
+    let layout = match ensure_coverage_layout(shell, &bundle, cx) {
+        CoverageLayoutResult::Ready(layout) => layout,
+        CoverageLayoutResult::Building => {
+            return render_layout_building(panel, border, dim, fg);
+        }
+    };
+
+    // First fit-to-view: defer until the canvas hook has
+    // written real bounds. Once we've seen bounds and layout
+    // has dimensions, snap zoom + pan so the whole mosaic is
+    // visible.
+    if !shell.coverage.camera.initialised
+        && shell.coverage.camera.viewport_bounds.size.width.as_f32() > 0.
+        && layout.world_w > 0.
+        && layout.world_h > 0.
+    {
+        shell.coverage.camera.fit_to(layout.world_w, layout.world_h);
+    }
+
+    let camera = shell.coverage.camera.clone();
+
+    // Coverage recording — for native tiles, swap the kind
+    // tint for the hot/cold ramp keyed by (artifact, addr).
+    // DEX tiles can't be coloured this way (Stalker doesn't
+    // see DEX), so they keep their kind tint regardless.
+    let recording: Option<Arc<CoverageRecording>> = match &shell.coverage.recording {
+        CoverageRecordingState::Loaded(r) => Some(r.clone()),
+        _ => None,
+    };
+
+    // Project tiles. Empty layout → placeholder text.
+    if layout.tiles.is_empty() {
+        return div()
+            .flex_1()
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_color(dim)
+            .child("No function symbols in this artifact.")
+            .into_any_element();
+    }
+
+    let weak = cx.entity().downgrade();
+
+    // Measure: capture bounds → push to camera.
+    let measure_weak = weak.clone();
+    let measure = gpui::canvas(
+        move |bounds, _window, cx| {
+            if let Some(entity) = measure_weak.upgrade() {
+                cx.update_entity(&entity, |shell, cx| {
+                    let cur = shell.coverage.camera.viewport_bounds;
+                    let changed = (cur.size.width.as_f32() - bounds.size.width.as_f32()).abs()
+                        + (cur.size.height.as_f32() - bounds.size.height.as_f32()).abs();
+                    shell.coverage.camera.viewport_bounds = bounds;
+                    if changed > 0.5 {
+                        cx.notify();
+                    }
+                });
+            }
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full();
+
+    let island_layer = render_island_layer(&layout, &camera, panel, border);
+
+    let native_tile_layer = render_native_tile_layer(&layout, &camera, recording, border, cx);
+    let dex_tile_layer = render_dex_tile_layer(&layout, &camera, panel, border, cx);
 
     // Event-handler wrapper: wheel pan / mod-wheel zoom /
     // middle-drag pan / left-drag-on-background pan.
@@ -919,7 +1011,8 @@ fn render_canvas(
         .overflow_hidden()
         .child(measure)
         .child(island_layer)
-        .child(tile_layer)
+        .child(native_tile_layer)
+        .child(dex_tile_layer)
         .on_scroll(move |ev: &gpui::ScrollEvent, _w, cx: &mut App| {
             let Some(entity) = wheel_weak.upgrade() else {
                 return;
