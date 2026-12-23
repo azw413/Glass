@@ -87,6 +87,7 @@ mod section_map;
 mod shell_actions;
 mod shell_analysis;
 mod shell_edit_actions;
+mod shell_persistence;
 mod shell_render;
 mod smali;
 mod smali_annotation_editor;
