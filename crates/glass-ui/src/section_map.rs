@@ -11,7 +11,7 @@ use std::sync::Arc;
 use gpui::{div, list, prelude::*, px, rgb, App, Context, SharedString};
 
 use crate::scrollbar::list_scrollbar;
-use crate::{LoadedBundle, NativeSectionKind, SectionInfo, Shell};
+use crate::{LoadedBundle, NativeSectionKind, SectionInfo, SectionProvenance, Shell};
 
 /// Brighten a packed `0xRRGGBB` colour by lifting each channel a
 /// quarter of the way toward 0xff. Used for the hover highlight on
@@ -488,7 +488,7 @@ pub fn render_section_map(
             .text_size(px(12.))
             .child(concat!(
                 "ELF section headers are absent or invalid. Showing loadable ",
-                "segments instead; names and boundaries are approximate.",
+                "segments and dynamic tables; segment boundaries are approximate.",
             ))
     });
 
@@ -572,10 +572,16 @@ fn build_section_tooltip(
         sec.address, end, sec.size,
     )));
     if sec.is_inferred() {
-        body = body.child(div().text_color(gpui::rgb(0xFFD38A)).child(format!(
-            "inferred from PT_LOAD · approximate {} range",
-            sec.provenance.label()
-        )));
+        let detail = match sec.provenance {
+            SectionProvenance::ElfProgramHeader => {
+                "inferred from PT_LOAD · approximate segment range".to_string()
+            }
+            SectionProvenance::ElfDynamic => {
+                "recovered from PT_DYNAMIC · loader table range".to_string()
+            }
+            SectionProvenance::SectionHeader => format!("{} range", sec.provenance.label()),
+        };
+        body = body.child(div().text_color(gpui::rgb(0xFFD38A)).child(detail));
         if let (Some(file_offset), Some(file_size)) = (sec.file_offset, sec.file_size) {
             let file_end = file_offset.saturating_add(file_size);
             let zero_fill = sec.size.saturating_sub(file_size);

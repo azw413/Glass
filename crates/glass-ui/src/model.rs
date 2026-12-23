@@ -439,15 +439,18 @@ impl SectionInfo {
 ///
 /// ELF section headers are optional in linked binaries. When they are
 /// absent, Glass synthesizes display ranges from PT_LOAD program headers
-/// instead of treating the artifact as empty. Keeping the provenance on
-/// the model lets the UI label those ranges as approximate rather than
-/// silently presenting them as real sections.
+/// and recovers dynamic-linker tables through PT_DYNAMIC instead of
+/// treating the artifact as empty. Keeping the provenance on the model
+/// lets the UI label those ranges rather than silently presenting them
+/// as real sections.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SectionProvenance {
     /// Range came from a real container section header.
     SectionHeader,
     /// Range was synthesized from an ELF PT_LOAD program header.
     ElfProgramHeader,
+    /// Range was recovered from ELF `.dynamic` tags rather than a section header.
+    ElfDynamic,
 }
 
 impl SectionProvenance {
@@ -459,6 +462,7 @@ impl SectionProvenance {
         match self {
             Self::SectionHeader => "section",
             Self::ElfProgramHeader => "segment",
+            Self::ElfDynamic => "dynamic",
         }
     }
 }

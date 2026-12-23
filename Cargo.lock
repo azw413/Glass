@@ -3524,9 +3524,8 @@ dependencies = [
 
 [[package]]
 name = "mcforge"
-version = "0.5.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "522d1890f0b6b8c53f8bf5ecf4f9910b667584d8120b46105e39f176c86f1d5a"
+version = "0.5.9"
+source = "git+https://github.com/azw413/mcforge.git?rev=6c98b69bcb9535b5a60533d9e06a2811a5b9f454#6c98b69bcb9535b5a60533d9e06a2811a5b9f454"
 dependencies = [
  "gimli 0.31.1",
  "iced-x86",

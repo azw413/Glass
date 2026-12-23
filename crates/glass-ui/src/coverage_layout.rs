@@ -737,9 +737,27 @@ mod tests {
             .join("../../tests/corpus/x86_64/libglass_x86_64-noshtab.so")
     }
 
+    fn sectionless_x86_without_dynamic_bytes() -> Vec<u8> {
+        let mut bytes = std::fs::read(sectionless_x86_fixture()).expect("read fixture");
+        let phoff = u64::from_le_bytes(bytes[0x20..0x28].try_into().unwrap()) as usize;
+        let phentsize = u16::from_le_bytes(bytes[0x36..0x38].try_into().unwrap()) as usize;
+        let phnum = u16::from_le_bytes(bytes[0x38..0x3a].try_into().unwrap()) as usize;
+        for index in 0..phnum {
+            let offset = phoff + index * phentsize;
+            if u32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap()) == 2 {
+                bytes[offset..offset + 4].fill(0);
+            }
+        }
+        bytes
+    }
+
     #[test]
-    fn stripped_binary_gets_coarse_executable_coverage_tile() {
-        let bin = Arm64Binary::open(sectionless_x86_fixture()).expect("open fixture");
+    fn stripped_binary_without_dynamic_metadata_gets_coarse_executable_coverage_tile() {
+        let bin = Arm64Binary::from_bytes(
+            "libglass_x86_64-no-dynamic.so".into(),
+            sectionless_x86_without_dynamic_bytes(),
+        )
+        .expect("open fixture");
         let bundle = crate::loader::snapshot_arm64(bin).expect("snapshot");
         let layout = build_mosaic_global(&bundle);
         assert_eq!(layout.islands.len(), 1, "one native artifact island");
@@ -753,6 +771,26 @@ mod tests {
                 .tiles
                 .iter()
                 .map(|t| (&t.section, t.symbol_addr))
+                .collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn stripped_binary_recovers_dynamic_symbol_coverage_tiles() {
+        let bin = Arm64Binary::open(sectionless_x86_fixture()).expect("open fixture");
+        let bundle = crate::loader::snapshot_arm64(bin).expect("snapshot");
+        let layout = build_mosaic_global(&bundle);
+        assert_eq!(layout.islands.len(), 1, "one native artifact island");
+        assert!(
+            layout
+                .tiles
+                .iter()
+                .any(|tile| tile.display_name.as_ref() == "glass_add"),
+            "expected a recovered dynamic-symbol tile: {:?}",
+            layout
+                .tiles
+                .iter()
+                .map(|tile| (&tile.display_name, tile.symbol_addr))
                 .collect::<Vec<_>>()
         );
     }

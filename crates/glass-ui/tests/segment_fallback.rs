@@ -6,6 +6,7 @@ use std::path::Path;
 
 use glass_arch_arm::Arm64Binary;
 use glass_ui::{LeafKind, NativeSectionKind, SectionProvenance};
+use mcforge::mc::InstructionInfo;
 
 #[test]
 fn sectionless_elf_uses_load_segments_for_listing_and_hex() {
@@ -25,17 +26,19 @@ fn sectionless_elf_uses_load_segments_for_listing_and_hex() {
         .expect("native section metadata");
 
     assert!(bundle.uses_segment_fallback(&artifact));
-    assert!(sections.len() >= 3, "expected multiple PT_LOAD ranges");
-    assert!(sections
+    let load_sections: Vec<_> = sections
         .iter()
-        .all(|s| s.provenance == SectionProvenance::ElfProgramHeader));
+        .filter(|s| s.provenance == SectionProvenance::ElfProgramHeader)
+        .collect();
+    assert!(load_sections.len() >= 3, "expected multiple PT_LOAD ranges");
     assert!(
-        sections.iter().all(|s| s.name.starts_with("LOAD[")),
+        load_sections.iter().all(|s| s.name.starts_with("LOAD[")),
         "fallback ranges should carry segment-style names: {sections:?}"
     );
 
-    let text = sections
+    let text = load_sections
         .iter()
+        .copied()
         .find(|s| matches!(s.kind, NativeSectionKind::Text))
         .expect("an executable PT_LOAD range");
     assert!(text.name.contains("r-x"));
@@ -43,6 +46,43 @@ fn sectionless_elf_uses_load_segments_for_listing_and_hex() {
     assert_eq!(text.size, 0x159);
     assert_eq!(text.file_offset, Some(0x1000));
     assert_eq!(text.file_size, Some(0x159));
+
+    let dynamic_names: Vec<_> = sections
+        .iter()
+        .filter(|s| s.provenance == SectionProvenance::ElfDynamic)
+        .map(|s| s.name.as_ref())
+        .collect();
+    for expected in [".dynamic", ".dynsym", ".dynstr", ".gnu.hash"] {
+        assert!(
+            dynamic_names.contains(&expected),
+            "missing recovered {expected}; dynamic ranges were {dynamic_names:?}"
+        );
+    }
+    let dynsym = sections
+        .iter()
+        .find(|s| s.name.as_ref() == ".dynsym")
+        .expect("recovered dynsym range");
+    assert!(dynsym.file_offset.is_some());
+    assert!(dynsym.file_size.is_some_and(|size| size > 0));
+    assert!(
+        bundle
+            .data_sections
+            .contains_key(&(artifact.clone(), ".dynsym".to_string())),
+        "recovered dynsym table should be hex-viewable"
+    );
+
+    let symbols = bundle
+        .symbol_maps
+        .get(&artifact)
+        .expect("merged symbol map");
+    assert!(
+        symbols.iter().any(|symbol| symbol.name == "glass_add"),
+        "recovered dynamic symbols should seed analysis: {:?}",
+        symbols
+            .iter()
+            .map(|symbol| &symbol.name)
+            .collect::<Vec<_>>()
+    );
 
     let text_name = text.name.to_string();
     let key = (artifact.clone(), text_name.clone());
@@ -57,6 +97,22 @@ fn sectionless_elf_uses_load_segments_for_listing_and_hex() {
             .as_ref()
             .is_some_and(|insns| !insns.is_empty()),
         "x86-64 fallback listing should have linearly swept instructions"
+    );
+    let rows = glass_ui::build_listing_rows(
+        text_bytes,
+        bundle
+            .symbol_maps
+            .get(&artifact)
+            .expect("merged symbol map"),
+        &glass_ui::DataPeek::empty(),
+        None,
+    );
+    assert!(
+        rows.iter().any(|row| matches!(
+            row,
+            glass_ui::ListingRow::SymbolHeader { name } if name.as_ref() == "glass_add"
+        )),
+        "recovered dynamic symbols should label the listing"
     );
 
     assert!(
@@ -84,6 +140,13 @@ fn sectionless_elf_uses_load_segments_for_listing_and_hex() {
         )),
         "the tree should expose non-executable segments as hex leaves"
     );
+    assert!(
+        bundle.kinds.iter().any(|kind| matches!(
+            kind,
+            LeafKind::Hex { section, .. } if section == ".dynsym"
+        )),
+        "the tree should expose the recovered dynsym table as a hex leaf"
+    );
 
     let search = glass_ui::build_search_index(&bundle);
     assert!(
@@ -92,6 +155,70 @@ fn sectionless_elf_uses_load_segments_for_listing_and_hex() {
             .iter()
             .any(|entry| entry.display == text_name),
         "fallback ranges should be searchable by their segment names"
+    );
+}
+
+#[test]
+fn sectionless_armv7_dynamic_symbols_seed_precomputation() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/corpus/armv7/libtool-checker-noshtab.so");
+    let bin = Arm64Binary::open(&path).expect("open sectionless ARM fixture");
+    assert!(
+        bin.container.sections.is_empty(),
+        "ARM fixture must really have no container sections"
+    );
+    assert!(
+        bin.container
+            .defined_symbols()
+            .any(|symbol| symbol.name == "_Z6existsPKc"),
+        "mcforge should recover the exported ARM dynamic symbol"
+    );
+    assert!(
+        !bin.container
+            .elf_image
+            .as_ref()
+            .expect("elf image")
+            .recovered_dynamic_relocations
+            .is_empty(),
+        "mcforge should recover sectionless ARM dynamic relocations"
+    );
+
+    let bundle = glass_ui::snapshot_arm64(bin).expect("snapshot sectionless ARM ELF");
+    let artifact = bundle.artifact_ids[0].clone();
+    let symbols = bundle
+        .symbol_maps
+        .get(&artifact)
+        .expect("merged symbol map");
+    assert!(symbols.iter().any(|symbol| symbol.display_name == "exists"));
+
+    let sections = bundle
+        .native_sections
+        .get(&artifact)
+        .expect("native section metadata");
+    let text = sections
+        .iter()
+        .find(|section| matches!(section.kind, NativeSectionKind::Text))
+        .expect("executable PT_LOAD range");
+    let key = (artifact.clone(), text.name.to_string());
+    let text_bytes = bundle
+        .text_sections
+        .get(&key)
+        .expect("ARM text range registered for listing");
+    let precomputed = text_bytes
+        .precomputed
+        .as_ref()
+        .expect("ARM text range should carry recursive-descent instructions");
+    assert!(
+        precomputed
+            .iter()
+            .any(|instruction| instruction.address() == 0x11b8),
+        "recursive descent should decode from the recovered exported function"
+    );
+    assert!(
+        precomputed
+            .iter()
+            .any(|instruction| matches!(instruction.address(), 0x113c | 0x1150)),
+        "fini-array entries should seed additional sectionless analysis"
     );
 }
 

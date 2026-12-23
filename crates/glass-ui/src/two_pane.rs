@@ -58,8 +58,8 @@ fn encryption_warning_banner(
     )
 }
 
-/// Warning banner for an ELF artifact whose ranges came from PT_LOAD
-/// program headers because the section table was absent.
+/// Warning banner for an ELF artifact whose ranges came from program
+/// headers and dynamic tags because the section table was absent.
 fn segment_fallback_banner(
     bundle: &LoadedBundle,
     artifact: &glass_db::ArtifactId,
@@ -84,7 +84,7 @@ fn segment_fallback_banner(
             .text_size(px(12.))
             .child(concat!(
                 "ELF section headers are absent or invalid. Showing loadable ",
-                "segments; names and boundaries are approximate.",
+                "segments and dynamic tables; segment boundaries are approximate.",
             ))
             .into_any_element(),
     )

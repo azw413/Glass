@@ -69,7 +69,7 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("cargo-cli
 # via `object`). Provides the x86/x86_64 ISA and PE/COFF container support
 # on top of the AArch64/ARMv7 backends. Since 0.5.0 the x86 decoded-
 # instruction facade encapsulates iced-x86, so Glass does not depend on it.
-mcforge = "=0.5.6"
+mcforge = { git = "https://github.com/azw413/mcforge.git", rev = "6c98b69bcb9535b5a60533d9e06a2811a5b9f454" }
 # Android: APK / DEX / smali. GPL-3.0-only — propagates to the whole workspace.
 smali = "=0.7.0"
 # UI framework. Pin gpui to the same Zed commit as rope/text so all

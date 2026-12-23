@@ -13,7 +13,7 @@ use glass_arch_arm::Arm64Binary;
 use glass_mobile::{ApkBundle, Bundle, IpaBundle};
 use gpui::SharedString;
 
-use crate::analysis_sections::{analysis_sections, AnalysisSection};
+use crate::analysis_sections::{analysis_entry_points, analysis_sections, AnalysisSection};
 use crate::{
     flatten_info_plist, flatten_manifest, DataSectionBytes, LeafId, LeafKind, LoadedBundle,
     ManifestRow, NativeSectionKind, Node, Progress, SectionInfo, TextSectionBytes, Tree,
@@ -136,8 +136,11 @@ fn snapshot_apk_with_progress(
         // including text — as data so the UI routes clicks to the hex
         // view instead.
         let arch = lib.binary.container.architecture;
-        let symbol_addresses_all =
-            analysis_entry_points(&lib.binary.container, symbol_maps.get(&aid));
+        let symbol_addresses_all = analysis_entry_points(
+            &lib.binary.bytes,
+            &lib.binary.container,
+            symbol_maps.get(&aid),
+        );
         register_analysis_sections(
             &aid,
             &sections,
@@ -492,7 +495,7 @@ fn snapshot_ipa_with_progress(
 
         let arch = container.architecture;
         let listable = is_listable(arch);
-        let symbol_addresses_all = analysis_entry_points(container, symbol_maps.get(&aid));
+        let symbol_addresses_all = analysis_entry_points(bytes, container, symbol_maps.get(&aid));
         register_analysis_sections(
             &aid,
             &sections,
@@ -989,31 +992,6 @@ fn native_section_leaf_kind(
     None
 }
 
-/// Seed addresses used for ISA-dependent precomputation.
-///
-/// Symbol tables are the normal source. For a sectionless ELF there may be
-/// no symbols mcforge can recover yet, but `e_entry` is still useful for
-/// executable images and costs nothing to include when it is zero or outside
-/// every text range.
-fn analysis_entry_points(
-    container: &mcforge::container::Container,
-    symbols: Option<&glass_arch_arm::SymbolMap>,
-) -> Vec<u64> {
-    let mut out: Vec<u64> = symbols
-        .map(|sm| sm.iter().map(|s| s.address).collect())
-        .unwrap_or_default();
-    if container.sections.is_empty() {
-        if let Some(elf) = container.elf_image.as_ref() {
-            if elf.e_entry != 0 {
-                out.push(elf.e_entry);
-            }
-        }
-    }
-    out.sort_unstable();
-    out.dedup();
-    out
-}
-
 /// Register analysis ranges as either typed listing input or hex-view data.
 /// This is shared by the APK, IPA, and standalone loaders so sectionless ELF
 /// fallback ranges flow through exactly the same downstream model as real
@@ -1106,7 +1084,7 @@ pub fn snapshot_arm64(bin: Arm64Binary) -> Result<LoadedBundle> {
     let listable = is_listable(arch);
     let mut text_sections = std::collections::HashMap::new();
     let mut data_sections = std::collections::HashMap::new();
-    let symbol_addrs_all = analysis_entry_points(&bin.container, symbol_maps.get(&aid));
+    let symbol_addrs_all = analysis_entry_points(&bin.bytes, &bin.container, symbol_maps.get(&aid));
     register_analysis_sections(
         &aid,
         &sections,
